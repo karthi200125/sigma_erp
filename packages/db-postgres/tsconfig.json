@@ -1,0 +1,5 @@
+{
+  "extends": "@saree/config/base.json",
+  "include": ["src", "*.ts", "tests", "tools"],
+  "compilerOptions": { "types": ["node"] }
+}

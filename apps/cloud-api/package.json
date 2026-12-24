@@ -1,0 +1,34 @@
+{
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "name": "@saree/cloud-api",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "dev": "wrangler dev --local",
+    "build": "wrangler deploy --dry-run --outdir dist",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@saree/api-contracts": "workspace:*",
+    "hono": "^4",
+    "@hono/zod-openapi": "^1",
+    "zod": "^4",
+    "drizzle-orm": "^0.45",
+    "@saree/db-postgres": "workspace:*",
+    "@neondatabase/serverless": "^1",
+    "@saree/validation": "workspace:*",
+    "@saree/permissions": "workspace:*",
+    "@simplewebauthn/server": "^13",
+    "otpauth": "^9"
+  },
+  "devDependencies": {
+    "wrangler": "^4",
+    "@cloudflare/workers-types": "^4",
+    "@saree/config": "workspace:*",
+    "pg": "^8",
+    "@types/pg": "^8",
+    "@electric-sql/pglite": "^0.3"
+  }
+}

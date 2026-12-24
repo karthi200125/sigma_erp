@@ -1,0 +1,25 @@
+{
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "name": "@saree/ui-desktop",
+  "exports": {
+    ".": "./src/index.ts",
+    "./lib/*": "./src/lib/*.ts",
+    "./components/*": "./src/components/*.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "react": "19.1.0",
+    "clsx": "^2",
+    "tailwind-merge": "^3",
+    "lucide-react": "^0.545"
+  },
+  "devDependencies": {
+    "@types/react": "~19.1.10",
+    "@saree/config": "workspace:*"
+  }
+}

@@ -1,0 +1,19 @@
+import { neon } from '@neondatabase/serverless'
+import { drizzle } from 'drizzle-orm/neon-http'
+import * as schema from '@saree/db-postgres'
+import { z } from 'zod'
+export interface Bindings {
+  DATABASE_URL?: string
+  ADMIN_ORIGIN?: string
+  ADMIN_MFA_KEY?: string
+  ADMIN_ENROLLMENT_KEY?: string
+  AUTH_MODE?: string
+  DEV_COMPANY_ID?: string
+  DEV_BRANCH_ID?: string
+  FILES?: R2Bucket
+}
+export function database(env: Bindings) {
+  const url = z.url({ protocol: /^postgres(ql)?$/ }).safeParse(env.DATABASE_URL)
+  if (!url.success) throw new Error('Missing or invalid database configuration')
+  return drizzle(neon(url.data), { schema })
+}

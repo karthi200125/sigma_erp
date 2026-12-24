@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+**/out
+**/dist
+**/.expo
+**/.wrangler
+**/.turbo
+**/release
+**/.data
+**/test-results

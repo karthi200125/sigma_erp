@@ -1,0 +1,56 @@
+# Identity and tenancy
+
+Phase 2.2 adds cloud authentication and scoped branch grants.
+
+```mermaid
+erDiagram
+  users ||--o{ company_memberships : joins
+  companies ||--o{ company_memberships : has
+  companies ||--o{ branches : operates
+  branches ||--o{ branch_memberships : permits
+  company_memberships ||--o{ branch_memberships : receives
+  companies ||--o{ roles : defines
+  company_memberships ||--o{ membership_roles : receives
+  roles ||--o{ membership_roles : grants
+  roles ||--o{ role_permissions : contains
+  permissions ||--o{ role_permissions : identifies
+  company_memberships ||--o| employee_credentials : authenticates
+  branch_memberships ||--o{ branch_roles : receives
+  roles ||--o{ branch_roles : grants
+  users o|--o{ auth_events : records
+  users ||--o{ sessions : opens
+  users ||--o{ platform_user_roles : receives
+  platform_roles ||--o{ platform_user_roles : grants
+  platform_roles ||--o{ platform_role_permissions : contains
+  platform_permissions ||--o{ platform_role_permissions : identifies
+```
+
+## Ownership
+
+One global user can join many companies, once per company. Company codes are globally unique. Branch codes and role keys are unique within a company. Codes are case-sensitive. No head office count rule is assumed. Branches declare LOCAL or CLOUD authority. Each tenant join carries company_id. Composite foreign keys pair it with each branch, membership and role ID. Use the same pattern on new branch data. Reverse indexes support membership and grant lookups.
+
+A company membership can have many roles and explicit branch assignments. A role does not confer branch membership. The tenant permission catalog is global reference data. The platform catalog, grants and sessions exist only in PostgreSQL. Platform assignments have no implicit company access. See [security](SECURITY.md) for pending read protection.
+
+Use application-generated UUIDs (crypto.randomUUID on Node) for entities. Join tables use composite identities and catalogs use stable keys. Preserve IDs across replicas. Write UTC instants at millisecond precision as timestamptz(3) on PostgreSQL and epoch milliseconds on SQLite. Writers supply creation, join and update times, and advance updated_at on changes. Exchange ISO UTC strings over the wire. Status is ACTIVE or INACTIVE. No lifecycle transitions are automated.
+
+## Authentication migration
+
+0001 preserves existing rows and makes users.email, username and password_hash nullable. Email remains unique. The old global username is a legacy profile field. Global sign-in requires an email verifier pair. PostgreSQL employee_credentials references a company membership, with a unique company and username pair and independent version, verifier and temporary-password flag. Existing employee records require explicit provisioning. Sessions carry optional composite workspace references, access digests and credential versions. Legacy unversioned sessions cannot authenticate. login_limits is a global throttle and auth_events stores security events.
+
+Both dialects add branch_roles referencing a specific assignment and same-company role. COMPANY_OWNER and COMPANY_ADMIN come from membership_roles. Other keys, including custom roles, require branch_roles. Earlier non-company role assignments are retained but no longer grant access until an operator explicitly assigns the intended branches. No branch is inferred. Even owners need explicit branch membership for branch access.
+
+## Development fixtures
+
+The platform catalog maps SUPER_ADMIN to companies.create, companies.read and companies.update. The shared templates are COMPANY_OWNER, COMPANY_ADMIN, BRANCH_MANAGER, ACCOUNTANT, DATA_ENTRY_OPERATOR and INVENTORY_MANAGER. With an explicit existing company UUID the seed creates tenant roles. Only a newly inserted COMPANY_OWNER receives branches and employees create/read/update plus roles.manage. Other templates have no initial grants pending policy approval. Existing tenant roles and edited grants are preserved. Additional role keys can be defined per company. Without a company argument only catalogs and applicable platform mappings are seeded. No company, user or membership is synthesized.
+
+## Schema changes
+
+Node owns branch.sqlite and the adjacent files directory under DATA_DIR. Keep them on a local disk with restricted ACLs. Each open enables WAL and foreign keys and runs pending SQLite migrations. The build copies migrations beside the server. PostgreSQL migrations are explicit operator actions. See [commands](DEVELOPMENT.md). Review SQL and commit metadata with each dialect. Test upgrades and restore before release. Backup automation is pending. Avoid SQLite REAL for money.
+
+## 0002_admin
+
+Review the additive migration and Drizzle snapshot. Existing rows retain their flags. Company suspension and archival both set status INACTIVE so previous cloud guards deny access. Restoring returns to inactive for explicit activation. Branch authority is immutable here. The setup indicator derives from active owners with a password. Admin MFA timestamps extend sessions. Factors, expiring challenges, invitations, preferences, plan terms, subscription snapshots, manual payments and audit fields live only in PostgreSQL.
+
+Prices and manual amounts are validated decimal strings with up to two fractional digits. Extra digits are rejected. There is no automatic rounding, conversion, tax, invoice or collection. Manual references are unique per company and amounts must be positive. The command UUID is also the audit primary key and prevents duplicate commits. Retries with the same key conflict. Read back before retrying with another key. Published plans cannot be edited. Each assignment copies terms and records a history snapshot. Only initial assignments are enabled.
+
+No active-only counting policy has been approved. Additional branches and staff need capacity even counting every stored branch or membership respectively. Inactive rows are not automatically credited. Initial owner creation is separate. Consult the operator before expanding access where the counting rule is ambiguous. No automatic subscription-driven access or lifecycle changes run.

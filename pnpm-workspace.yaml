@@ -1,0 +1,11 @@
+packages:
+  - apps/*
+  - packages/*
+allowBuilds:
+  better-sqlite3: true
+  electron: true
+  esbuild: true
+  sharp: true
+  workerd: true
+  protobufjs: false
+  unrs-resolver: false

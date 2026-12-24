@@ -1,0 +1,289 @@
+import { and, eq, gt, sql, isNull } from 'drizzle-orm'
+import * as s from '@saree/db-postgres'
+import { terms, type Command } from '@saree/api-contracts/admin'
+import { templates } from '@saree/permissions'
+import type { Principal } from '../auth/store'
+import { changePassword } from '../auth/sessions'
+import { codes } from './mfa'
+import { Conflict, isAdmin, requireRow, type Tx } from './core'
+import { manageMember, invite } from './members'
+export { redeem } from './members'
+import { stamp, capacity } from './capacity'
+type Assignment = Extract<Command, { action: 'company.create' | 'subscription.assign' }>
+async function assign(db: Tx, companyId: string, x: Assignment) {
+  const [plan] = await db.select().from(s.plans).where(eq(s.plans.id, x.planId)).for('share')
+  if (
+    plan?.status !== 'PUBLISHED' ||
+    new Date(x.ends) <= new Date(x.starts) ||
+    terms.parse(plan.terms).maxBranches < 1
+  )
+    throw new Conflict()
+  const [sub] = await db
+    .insert(s.subscriptions)
+    .values({
+      companyId,
+      planId: plan.id,
+      status: x.status,
+      terms: plan.terms,
+      starts: new Date(x.starts),
+      ends: new Date(x.ends),
+    })
+    .returning()
+  await db.insert(s.history).values({ companyId, snapshot: { ...sub, plan: plan.name } })
+}
+async function provision(db: Tx, id: string, x: Extract<Command, { action: 'company.create' }>) {
+  await db.insert(s.companies).values({ id, ...x.company, ...stamp() })
+  await assign(db, id, x)
+  const branchId = crypto.randomUUID()
+  await db.insert(s.branches).values({ id: branchId, companyId: id, ...x.branch, ...stamp() })
+  for (const template of templates) {
+    const roleId = crypto.randomUUID()
+    await db.insert(s.roles).values({ id: roleId, companyId: id, key: template.key })
+    if (template.permissions.length)
+      await db
+        .insert(s.rolePermissions)
+        .values(
+          template.permissions.map((permissionKey) => ({ permissionKey, roleId, companyId: id })),
+        )
+  }
+  return manageMember(db, {
+    action: 'member.create',
+    companyId: id,
+    role: 'COMPANY_OWNER',
+    ...x.owner,
+    branches: [branchId],
+  })
+}
+export async function execute(db: Tx, p: Principal, x: Command, requestId: string) {
+  const actor = p.account.user.id,
+    now = new Date()
+  if ('companyId' in x) {
+    const [company] = await db
+      .select()
+      .from(s.companies)
+      .where(eq(s.companies.id, x.companyId))
+      .for('update')
+    if (!company || company.archived !== (x.action === 'company.status' && x.status === 'RESTORE'))
+      throw new Conflict()
+  }
+  switch (x.action) {
+    case 'company.create':
+      return provision(db, requestId, x)
+    case 'company.edit':
+      await db
+        .update(s.companies)
+        .set({ ...x.company, updatedAt: now })
+        .where(eq(s.companies.id, x.companyId))
+      break
+    case 'company.status':
+      await db
+        .update(s.companies)
+        .set({
+          status: x.status === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE',
+          archived: x.status === 'ARCHIVED',
+          suspended: x.status === 'SUSPENDED',
+          updatedAt: now,
+        })
+        .where(eq(s.companies.id, x.companyId))
+      if (x.status !== 'ACTIVE')
+        await db
+          .update(s.sessions)
+          .set({ revokedAt: now })
+          .where(eq(s.sessions.companyId, x.companyId))
+      break
+    case 'branch.save': {
+      if (!x.id) {
+        await capacity(db, x.companyId, 'branches')
+        await db
+          .insert(s.branches)
+          .values({ id: requestId, companyId: x.companyId, ...stamp(), ...x.branch })
+      } else
+        requireRow(
+          (
+            await db
+              .update(s.branches)
+              .set({ ...x.branch, updatedAt: now })
+              .where(
+                and(
+                  eq(s.branches.companyId, x.companyId),
+                  eq(s.branches.id, x.id),
+                  eq(s.branches.archived, false),
+                  eq(s.branches.deploymentMode, x.branch.deploymentMode),
+                ),
+              )
+              .returning()
+          )[0],
+        )
+      break
+    }
+    case 'branch.status': {
+      const b = s.branches,
+        where = and(eq(b.companyId, x.companyId), eq(b.id, x.id))
+      const old = requireRow((await db.select().from(b).where(where))[0])
+      if (old.archived !== (x.status === 'RESTORE')) throw new Conflict()
+      requireRow(
+        (
+          await db
+            .update(b)
+            .set({
+              archived: x.status === 'ARCHIVED',
+              status: x.status === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE',
+              updatedAt: now,
+            })
+            .where(where)
+            .returning()
+        )[0],
+      )
+      if (x.status !== 'ACTIVE')
+        await db
+          .update(s.sessions)
+          .set({ revokedAt: now })
+          .where(and(eq(s.sessions.companyId, x.companyId), eq(s.sessions.branchId, x.id)))
+      break
+    }
+    case 'member.create':
+    case 'member.edit':
+    case 'member.access':
+      return manageMember(db, x, requestId)
+    case 'plan.save':
+      if (x.id)
+        requireRow(
+          (
+            await db
+              .update(s.plans)
+              .set({ name: x.name, terms: x.terms })
+              .where(and(eq(s.plans.id, x.id), eq(s.plans.status, 'DRAFT')))
+              .returning()
+          )[0],
+        )
+      else
+        await db
+          .insert(s.plans)
+          .values({ id: requestId, name: x.name, terms: x.terms, status: 'DRAFT' })
+      break
+    case 'plan.status':
+      requireRow(
+        (
+          await db
+            .update(s.plans)
+            .set({ status: x.status })
+            .where(
+              and(
+                eq(s.plans.id, x.id),
+                x.status === 'PUBLISHED' ? eq(s.plans.status, 'DRAFT') : sql`status <> 'ARCHIVED'`,
+              ),
+            )
+            .returning()
+        )[0],
+      )
+      break
+    case 'subscription.assign':
+      await assign(db, x.companyId, x)
+      break
+    case 'subscription.status':
+      throw new Conflict()
+    case 'payment.record': {
+      const sub = requireRow(
+        (
+          await db.select().from(s.subscriptions).where(eq(s.subscriptions.companyId, x.companyId))
+        )[0],
+      )
+      await db.insert(s.payments).values({
+        id: requestId,
+        companyId: x.companyId,
+        subscriptionId: sub.id,
+        currency: terms.parse(sub.terms).currency,
+        amount: x.amount,
+        paid: new Date(x.paid),
+        method: x.method,
+        reference: x.reference,
+      })
+      break
+    }
+    case 'settings.save':
+      await db
+        .insert(s.settings)
+        .values({ key: 'general', value: x.value })
+        .onConflictDoUpdate({ target: s.settings.key, set: { value: x.value } })
+      break
+    case 'platform.invite': {
+      const id = requestId
+      await db.insert(s.users).values({
+        id,
+        email: x.email,
+        fullName: x.fullName,
+        phone: x.phone,
+        ...stamp(),
+        status: 'INACTIVE',
+      })
+      await db.insert(s.platformUserRoles).values({ userId: id, roleKey: 'SUPER_ADMIN' })
+      return invite(db, id, 'platform')
+    }
+    case 'platform.edit':
+      if (!(await isAdmin(db, x.id))) throw new Conflict()
+      await db
+        .update(s.users)
+        .set({ fullName: x.fullName, phone: x.phone, updatedAt: now })
+        .where(eq(s.users.id, x.id))
+      break
+    case 'platform.access':
+      await db.execute(sql`lock table platform_user_roles in share row exclusive mode`)
+      if (actor === x.id || !(await isAdmin(db, x.id)) || !(await isAdmin(db, actor)))
+        throw new Conflict()
+      requireRow(
+        (
+          await db
+            .select()
+            .from(s.users)
+            .where(and(eq(s.users.id, actor), eq(s.users.status, 'ACTIVE')))
+        )[0],
+      )
+      if (x.operation !== 'REVOKE')
+        requireRow(
+          (
+            await db
+              .update(s.users)
+              .set({ status: x.operation, updatedAt: now, version: sql`version+1` })
+              .where(and(eq(s.users.id, x.id), sql`password_hash is not null`))
+              .returning()
+          )[0],
+        )
+      await db.update(s.sessions).set({ revokedAt: now }).where(eq(s.sessions.userId, x.id))
+      break
+    case 'session.revoke':
+      requireRow(
+        (
+          await db
+            .update(s.sessions)
+            .set({ revokedAt: now })
+            .where(
+              and(
+                eq(s.sessions.userId, actor),
+                eq(s.sessions.id, x.id),
+                isNull(s.sessions.revokedAt),
+                gt(s.sessions.expiresAt, now),
+              ),
+            )
+            .returning()
+        )[0],
+      )
+      break
+    case 'password.change':
+      if (
+        x.currentPassword === x.newPassword ||
+        !(await s.verifyPassword(x.currentPassword, p.account.hash))
+      )
+        return { invalidPassword: true }
+      if (!(await changePassword(db, p, x.newPassword))) throw new Conflict()
+      break
+    case 'recovery.replace': {
+      const recovery = await codes()
+      await db
+        .update(s.factors)
+        .set({ recovery: recovery.hashes })
+        .where(eq(s.factors.userId, actor))
+      return { codes: recovery.raw }
+    }
+  }
+  return {}
+}

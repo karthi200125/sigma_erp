@@ -1,0 +1,18 @@
+{
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "name": "@saree/domain",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "decimal.js": "^10"
+  },
+  "devDependencies": {
+    "@saree/config": "workspace:*"
+  }
+}

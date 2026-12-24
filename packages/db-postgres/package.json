@@ -1,0 +1,29 @@
+{
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "name": "@saree/db-postgres",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "generate": "drizzle-kit generate",
+    "db": "tsx tools/manage.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45",
+    "@saree/permissions": "workspace:*",
+    "@saree/types": "workspace:*"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31",
+    "@saree/config": "workspace:*",
+    "pg": "^8",
+    "@types/pg": "^8",
+    "tsx": "^4",
+    "zod": "^4",
+    "@saree/validation": "workspace:*",
+    "@cloudflare/workers-types": "^4"
+  }
+}

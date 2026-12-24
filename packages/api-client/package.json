@@ -1,0 +1,19 @@
+{
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "name": "@saree/api-client",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@saree/api-contracts": "workspace:*",
+    "@saree/validation": "workspace:*"
+  },
+  "devDependencies": {
+    "@saree/config": "workspace:*"
+  }
+}

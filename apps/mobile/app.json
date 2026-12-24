@@ -1,0 +1,9 @@
+{
+  "expo": {
+    "name": "Sigma ERP",
+    "slug": "saree-erp",
+    "scheme": "sareeerp",
+    "plugins": ["expo-router", "expo-secure-store", "expo-sqlite"],
+    "orientation": "portrait"
+  }
+}

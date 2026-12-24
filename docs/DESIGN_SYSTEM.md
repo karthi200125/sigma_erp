@@ -1,0 +1,9 @@
+# Sigma ERP design system
+
+Sigma Software uses the supplied Sigma ERP wordmark and the tagline “Textile Business Management System”. The original PNG lives in packages/ui-desktop/src. Render SigmaLogo with the tagline on sign-in, use the compact full wordmark in expanded navigation and SigmaIcon for icon-only branding. The components use viewports on the original artwork. Keep its proportions, white background and colors. The browser favicon uses the same symbol viewport.
+
+Edit packages/design-tokens/src/index.ts for the palette and numeric scale. The exported theme maps them to CSS custom properties for both web renderers. Mobile uses the numeric values directly. Inter Variable is bundled on the web and desktop. Mobile still uses native typography. Keep native controls accessible and avoid using color alone to explain status.
+
+Use primary and primaryHover for actions, primarySoft for selected surfaces, background behind white cards, text for headings, secondary for supporting copy and border for dividers. Warning and danger roles identify trials, pending setup and suspended accounts. The page scale is 26px semibold headings, 15px sections, 14px body, 13px grids, 12px captions and 30px bold statistics. Navigation is 248px expanded, header 56px, controls at least 36px, rows about 46px, radius 8px, page inset 24px and standard gaps 12–16px.
+
+Admin layout and interaction styles live in apps/admin/src/style.css. Reuse the shared Card, modal, form editor, filters, status and data table. Keep page-specific values out of JSX. Desktop navigation collapses to the mark. At 900px and below navigation opens as a drawer. Large tables scroll inside their card. Expensive operations need progress and failure states. Show empty data explicitly, including metrics that lack a configured renewal window.

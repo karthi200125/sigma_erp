@@ -1,0 +1,193 @@
+import { z } from 'zod'
+import { emailSchema, usernameSchema, changePasswordSchema } from '@saree/validation'
+export const adminPath = '/api/v1/admin'
+const name = z.string().trim().min(1).max(160),
+  id = z.uuid(),
+  optional = z.string().trim().max(300).default('')
+const contact = {
+  name,
+  code: name,
+  address: optional,
+  email: z.union([emailSchema, z.literal('')]).default(''),
+  phone: optional,
+}
+export const company = z.strictObject({
+  ...contact,
+  legalName: optional,
+  city: optional,
+  district: optional,
+  state: optional,
+  pin: optional,
+  country: optional,
+  gstin: optional,
+})
+export const branch = z.strictObject({
+  ...contact,
+  isHeadOffice: z.boolean(),
+  deploymentMode: z.enum(['LOCAL', 'CLOUD']),
+})
+const count = z.int().min(0).max(2147483647)
+const decimal = z
+  .string()
+  .max(100)
+  .regex(/^(0|[1-9]\d*)(\.\d{1,2})?$/)
+const currency = z.string().regex(/^[A-Z]{3}$/)
+export const terms = z.strictObject({
+  monthly: decimal,
+  yearly: decimal,
+  currency,
+  trialDays: count,
+  maxBranches: count,
+  maxEmployees: count,
+  maxDevices: count,
+  storageMB: count,
+  modules: optional,
+  offline: z.boolean(),
+  mobile: z.boolean(),
+  description: optional,
+})
+export const preferences = z.strictObject({
+  name,
+  email: emailSchema,
+  phone: name,
+  trialDays: count,
+  currency,
+  timezone: name.refine((v) => {
+    try {
+      new Intl.DateTimeFormat('en', { timeZone: v })
+      return true
+    } catch {
+      return false
+    }
+  }),
+  renewalDays: count,
+})
+const dates = { starts: z.iso.datetime(), ends: z.iso.datetime() }
+const assignment = { planId: id, status: z.enum(['TRIAL', 'ACTIVE']), ...dates }
+const owner = { fullName: name, email: emailSchema, phone: optional }
+const roles = z.enum(['COMPANY_OWNER', 'COMPANY_ADMIN', 'EMPLOYEE'])
+const member = {
+  fullName: name,
+  role: roles,
+  branches: z.array(id).min(1).max(250),
+  phone: optional,
+}
+const scope = { companyId: id },
+  target = { ...scope, id }
+export const command = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('company.create'),
+    company,
+    owner: z.strictObject(owner),
+    branch,
+    ...assignment,
+  }),
+  z.strictObject({ action: z.literal('company.edit'), ...scope, company }),
+  z.strictObject({
+    action: z.literal('company.status'),
+    ...scope,
+    status: z.enum(['ACTIVE', 'INACTIVE', 'ARCHIVED', 'SUSPENDED', 'RESTORE']),
+  }),
+  z.strictObject({ action: z.literal('branch.save'), ...scope, id: id.optional(), branch }),
+  z.strictObject({
+    action: z.literal('branch.status'),
+    ...target,
+    status: z.enum(['ACTIVE', 'INACTIVE', 'ARCHIVED', 'RESTORE']),
+  }),
+  z.strictObject({
+    action: z.literal('member.create'),
+    ...scope,
+    ...member,
+    email: emailSchema.optional(),
+    username: usernameSchema.max(128).optional(),
+  }),
+  z.strictObject({ action: z.literal('member.edit'), ...target, ...member }),
+  z.strictObject({
+    action: z.literal('member.access'),
+    ...target,
+    operation: z.enum(['ACTIVE', 'INACTIVE', 'REVOKE', 'RESET', 'REMOVE']),
+  }),
+  z.strictObject({ action: z.literal('plan.save'), id: id.optional(), name, terms }),
+  z.strictObject({
+    action: z.literal('plan.status'),
+    id,
+    status: z.enum(['PUBLISHED', 'ARCHIVED']),
+  }),
+  z.strictObject({ action: z.literal('subscription.assign'), ...scope, ...assignment }),
+  z.strictObject({
+    action: z.literal('subscription.status'),
+    ...scope,
+    status: z.enum(['SUSPENDED', 'CANCELLED', 'RESUME']),
+  }),
+  z.strictObject({
+    action: z.literal('payment.record'),
+    ...scope,
+    amount: decimal.refine((v) => /[1-9]/.test(v)),
+    paid: z.iso.datetime(),
+    method: name,
+    reference: name,
+  }),
+  z.strictObject({ action: z.literal('platform.invite'), ...owner }),
+  z.strictObject({ action: z.literal('platform.edit'), id, fullName: name, phone: optional }),
+  z.strictObject({
+    action: z.literal('platform.access'),
+    id,
+    operation: z.enum(['ACTIVE', 'INACTIVE', 'REVOKE']),
+  }),
+  z.strictObject({ action: z.literal('settings.save'), value: preferences }),
+  z.strictObject({ action: z.literal('session.revoke'), id }),
+  z.strictObject({ action: z.literal('password.change'), ...changePasswordSchema.shape }),
+  z.strictObject({ action: z.literal('recovery.replace') }),
+])
+export type Command = z.infer<typeof command>
+export const request = z.strictObject({ requestId: id, command, confirm: name })
+export const query = z.strictObject({
+  page: z.int().min(1).max(1000000).default(1),
+  size: z.int().min(1).max(250).default(20),
+  search: optional,
+  status: optional,
+  planId: id.optional(),
+  subscription: optional,
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+  sort: z.enum(['name', 'code', 'createdAt', 'status']).default('createdAt'),
+  desc: z.boolean().default(true),
+  companyId: id.optional(),
+  actor: id.optional(),
+  renewalDays: count.max(36500).optional(),
+})
+export type Query = z.infer<typeof query>
+export const lists = [
+  'dashboard',
+  'companies',
+  'branches',
+  'members',
+  'plans',
+  'subscriptions',
+  'history',
+  'payments',
+  'platform',
+  'audit',
+  'settings',
+  'sessions',
+] as const
+export const listName = z.enum(lists)
+export type List = z.infer<typeof listName>
+export const result = z.object({
+  rows: z.array(z.record(z.string(), z.unknown())),
+  total: z.number(),
+})
+export type Row = z.infer<typeof result>['rows'][number]
+export const login = z.strictObject({
+  email: emailSchema,
+  password: z.string().min(1).max(1024),
+  enrollmentKey: z.string().max(256).optional(),
+})
+export const setup = z.strictObject({
+  token: z.string().regex(/^[a-f0-9]{64}$/),
+  password: z.string().min(16).max(1024),
+})
+export const proof = z.strictObject({
+  code: z.string().max(64).optional(),
+  response: z.record(z.string(), z.unknown()).optional(),
+})

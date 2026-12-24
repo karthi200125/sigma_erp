@@ -1,0 +1,17 @@
+node_modules/
+.turbo/
+dist/
+out/
+release/
+.expo/
+.wrangler/
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+*.tsbuildinfo
+*.log
+.data/
+coverage/
+test-results/
+playwright-report/

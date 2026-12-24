@@ -1,0 +1,37 @@
+@import 'tailwindcss';
+@theme inline {
+  --color-primary: var(--primary);
+  --color-primarySoft: var(--primarySoft);
+  --color-secondary: var(--secondary);
+  --color-card: var(--surface);
+  --color-border: var(--border);
+}
+body {
+  font-family: 'Inter Variable', 'Nirmala UI', 'Noto Sans Tamil', sans-serif;
+  background: var(--background);
+  color: var(--text);
+  font-size: var(--body);
+}
+aside {
+  width: var(--sidebar);
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+a,
+input {
+  height: var(--input);
+}
+a:hover {
+  color: var(--primaryHover);
+}
+h1 {
+  font-size: var(--heading);
+}
+
+.weave {
+  height: 16px;
+  background:
+    repeating-linear-gradient(45deg, transparent 0 5px, #ffffff40 5px 7px),
+    repeating-linear-gradient(-45deg, var(--primaryHover) 0 5px, var(--primary) 5px 10px);
+}
+@source "../../../../../packages/ui-desktop/src";

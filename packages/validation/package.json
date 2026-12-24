@@ -1,0 +1,19 @@
+{
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "name": "@saree/validation",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "zod": "^4",
+    "@saree/types": "workspace:*",
+    "@saree/permissions": "workspace:*"
+  },
+  "devDependencies": {
+    "@saree/config": "workspace:*"
+  }
+}

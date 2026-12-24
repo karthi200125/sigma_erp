@@ -1,0 +1,35 @@
+{
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "name": "@saree/local-server",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "dev": "tsx watch src/main.ts",
+    "build": "tsup src/main.ts --format esm",
+    "start": "node dist/main.js",
+    "test": "vitest run",
+    "db": "tsx src/manage.ts"
+  },
+  "dependencies": {
+    "@saree/api-contracts": "workspace:*",
+    "hono": "^4",
+    "@hono/zod-openapi": "^1",
+    "zod": "^4",
+    "drizzle-orm": "^0.45",
+    "@saree/db-sqlite": "workspace:*",
+    "@hono/node-server": "^1",
+    "better-sqlite3": "^12",
+    "sharp": "^0.34",
+    "dotenv": "^17",
+    "@saree/permissions": "workspace:*",
+    "@saree/validation": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7",
+    "tsx": "^4",
+    "tsup": "^8",
+    "@saree/config": "workspace:*"
+  }
+}

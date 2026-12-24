@@ -1,0 +1,42 @@
+# Architecture
+
+## Implemented
+
+Electron owns native window lifecycle. Its sandboxed React renderer reads the application version through preload. Expo Router owns a separate mobile view. Neither UI needs a reachable API to launch.
+
+Both Hono apps expose GET /api/v1/health and /api/v1/openapi.json. Health reports process liveness only. Node initializes SQLite and a files directory before serving. Wrangler uses local R2 emulation. The optional Neon factory is deferred until data access is needed.
+
+## Deployment targets
+
+| Mode       | Planned path                                           | Authoritative write location |
+| ---------- | ------------------------------------------------------ | ---------------------------- |
+| LAN        | Multiple desktop clients to one branch Windows service | Branch SQLite                |
+| Standalone | Desktop to same-machine service over loopback          | Branch SQLite                |
+| Cloud only | Desktop to Worker                                      | Neon                         |
+| Mobile     | Expo to Worker                                         | Subject to branch authority  |
+
+No service installation, discovery, endpoint enrollment, remote writes or replication is active. Future LAN events originate at the service. Cloudflare Durable Objects could coordinate WebSocket connections by authenticated company and branch. Reconnects must recover missed changes via REST cursors.
+
+## Package boundaries
+
+- types describes scope. validation validates runtime shapes. domain holds pure calculations. permissions reserves pure policy evaluation. utils is reserved for general helpers.
+- api-contracts owns HTTP paths and OpenAPI routes. api-client consumes path-only exports and validates responses. Keep server imports out of that entry point.
+- db-sqlite and db-postgres own dialect-specific tables and migrations. Apps supply drivers. sync-core reserves transport-independent sync types and replay logic.
+- design-tokens shares values. ui-desktop holds shadcn-style components. Mobile uses React Native primitives. Keep text separate from identifiers and allow Tamil fallback fonts, multiline labels and locale-aware formatting when translations are introduced.
+- config supplies strict TypeScript settings. Root tooling owns lint and formatting.
+
+## Identity foundation
+
+The company is the tenant. Shared types and Zod contracts describe client-safe profiles, membership and scope. The permissions package owns stable keys and development templates. Database models stay server-side. Local Node applies branch migrations before listening. PostgreSQL management runs in a separate Node CLI. Customer requests use Neon HTTP. Interactive admin transactions use a per-request Neon WebSocket pool. See [database](DATABASE.md) for ownership. The Worker now exposes cloud authentication.
+
+## Planned product workflow
+
+Company registration -> Owner invitation -> Trial or subscription -> Device activation -> Owner onboarding -> Employee creation -> Daily employee login.
+
+Registration will issue a one-use, expiring invitation tied to the intended company and owner email. Redeeming it must establish the initial owner securely. The portal now creates companies and issues setup invitations. Each computer will redeem a separate single-use activation code under subscription device limits. The resulting trusted device record selects the company, branch, connection mode and company-branded login. A computer never receives user roles.
+
+In server mode an independent Windows Service will own local storage and authentication. LAN clients will use the enrolled service over authenticated TLS. Cloud clients will connect directly to the Worker. Logout must leave device registration and the service running. Offline license validation, revocation windows, subscription enforcement, activation, onboarding and the Windows installer remain planned.
+
+## Online administration
+
+apps/admin is an independent SPA. It shares branding, design tokens, the browser client and Zod contracts. It never imports Worker or database drivers. The client uses same-origin requests under /api/v1/admin. Each request runs in the existing Worker against PostgreSQL. Hono validates origin, challenge or session and platform role. Mutations and their success events commit together. Local customer services have no admin endpoints. The portal exposes platform metadata and membership management only.
