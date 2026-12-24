@@ -1,9 +1,11 @@
 import { createMiddleware } from 'hono/factory'
 import type { Context } from 'hono'
-import { and, eq, inArray, notInArray } from 'drizzle-orm'
+import { and, eq, inArray, notInArray, sql } from 'drizzle-orm'
 import {
   digest,
   companies,
+  effectiveSubscriptions,
+  warningDays,
   companyMemberships as members,
   branchMemberships as assignments,
   branches,
@@ -68,7 +70,11 @@ export const superAdmin = (permission?: PlatformPermission) =>
     await next()
   })
 type Requirement = { role: string } | { permission: CompanyPermission }
-export const tenant = (level: 'company' | 'branch', requirement?: Requirement) =>
+export const tenant = (
+  level: 'company' | 'branch',
+  requirement?: Requirement,
+  operation?: 'read' | 'export' | 'write',
+) =>
   createMiddleware<Env>(async (c, next) => {
     const account = c.var.principal?.account
     const companyId = c.req.param('companyId'),
@@ -98,6 +104,21 @@ export const tenant = (level: 'company' | 'branch', requirement?: Requirement) =
         ),
       )
     if (!member || (bound && member.id !== bound.membershipId)) return denied()
+    const [policy] = await db
+      .select({
+        status: sql<string>`status`,
+        warning: sql<boolean>`ends<=now()+${warningDays} * interval '24 hours'`,
+      })
+      .from(sql`${effectiveSubscriptions} policy`)
+      .where(sql`company_id=${companyId} and (not paused or cancelled)`)
+    if (!policy || ['SUSPENDED', 'PENDING'].includes(policy.status)) return denied()
+    const readOnly = ['EXPIRED', 'CANCELLED'].includes(policy.status)
+    const mode = operation ?? (['GET', 'HEAD'].includes(c.req.method) ? 'read' : 'write')
+    if (readOnly && mode === 'write') return denied()
+    c.header('X-Subscription-Status', policy.status)
+    if (readOnly) c.header('X-Subscription-Access', 'read-only')
+    else if (policy.warning)
+      c.header('X-Subscription-Warning', policy.status === 'GRACE' ? 'grace' : 'renewal-due')
     if (branchId) {
       const [assignment] = await db
         .select({ id: branches.id })

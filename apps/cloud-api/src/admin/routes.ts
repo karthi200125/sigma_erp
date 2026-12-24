@@ -298,11 +298,13 @@ export function admin(run: Run = transaction) {
             command.action,
             'operation' in command
               ? command.operation
-              : 'status' in command
-                ? command.status
-                : 'role' in command
-                  ? command.role
-                  : undefined,
+              : 'direction' in command
+                ? command.direction
+                : 'status' in command
+                  ? command.status
+                  : 'role' in command
+                    ? command.role
+                    : undefined,
           ]
             .filter(Boolean)
             .join('.'),
@@ -311,6 +313,7 @@ export function admin(run: Run = transaction) {
           'success',
           companyId ?? (command.action === 'company.create' ? requestId : undefined),
           requestId,
+          'reason' in command ? command.reason : undefined,
         )
         return c.json({ ok: true, ...output })
       })

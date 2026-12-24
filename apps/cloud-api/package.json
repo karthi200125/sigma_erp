@@ -8,7 +8,7 @@
     "lint": "eslint .",
     "dev": "wrangler dev --local",
     "build": "wrangler deploy --dry-run --outdir dist",
-    "test": "vitest run"
+    "test": "vitest run --maxWorkers=1"
   },
   "dependencies": {
     "@saree/api-contracts": "workspace:*",

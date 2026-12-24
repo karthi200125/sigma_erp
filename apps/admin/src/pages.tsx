@@ -32,7 +32,7 @@ const stats = [
   ['suspended', 'Suspended', PauseCircle],
   ['users', 'Company users', Users],
   ['subscriptions', 'Active subscriptions', CreditCard],
-  ['expired', 'Past expiry date', CalendarDays],
+  ['expired', 'Expired', CalendarDays],
   ['upcoming', 'Upcoming renewals', CalendarClock],
 ] as const
 const deferred: Record<string, string> = {
@@ -124,7 +124,9 @@ function Settings() {
             act({
               title: 'Platform preferences',
               action: 'settings.save',
-              values: { value: value ?? { name: 'Sigma ERP' } },
+              values: {
+                value: { name: 'Sigma ERP', graceDays: 7, renewalDays: 7, trialDays: 14, ...value },
+              },
             })
           }
         >
@@ -133,6 +135,7 @@ function Settings() {
       </Card>
       <Card className="block">
         <h2>Account & security</h2>
+        {admin.isError && <p role="alert">Unable to load your profile.</p>}
         {profile && <Details row={profile} />}
         <div className="actions">
           {profile && (
@@ -195,7 +198,7 @@ export function Pages({ page, title }: { page: string; title: string }) {
     ? Number(windowDays)
     : typeof prefs?.renewalDays === 'number'
       ? prefs.renewalDays
-      : undefined
+      : 7
   const dash = page === 'dashboard'
   return (
     <>
@@ -214,7 +217,9 @@ export function Pages({ page, title }: { page: string; title: string }) {
                 act({
                   title: 'Create plan',
                   action: 'plan.save',
-                  values: { terms: { currency: prefs?.currency, trialDays: prefs?.trialDays } },
+                  values: {
+                    terms: { currency: prefs?.currency, trialDays: prefs?.trialDays ?? 14 },
+                  },
                 })
               }
             >
@@ -247,7 +252,7 @@ export function Pages({ page, title }: { page: string; title: string }) {
               type="number"
               min={0}
               max={36500}
-              placeholder={String(prefs?.renewalDays ?? 'Set days')}
+              placeholder={String(prefs?.renewalDays ?? 7)}
               value={windowDays}
               onChange={(e) => {
                 if (e.target.validity.valid) set(e.target.value)
@@ -266,7 +271,7 @@ export function Pages({ page, title }: { page: string; title: string }) {
           )}
           {page === 'subscriptions' && (
             <Link className="button" to="/subscriptions?expired=1" onClick={() => set('')}>
-              Past expiry date
+              Expired
             </Link>
           )}
         </div>
@@ -281,7 +286,7 @@ export function Pages({ page, title }: { page: string; title: string }) {
       {(page === 'plans' || page === 'audit' || page === 'platform') && <Records list={page} />}
       {page === 'subscriptions' && (
         <>
-          <p>Recorded terms and manual payments. Renewal and plan changes await policy approval.</p>
+          <p>Open a subscription to manage its period, plan or payments.</p>
           <Records
             key={params.toString() + windowDays}
             list="subscriptions"

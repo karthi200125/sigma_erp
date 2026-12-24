@@ -1,5 +1,6 @@
 import { branchRoles } from './branch-grants'
-import { and, eq, exists, inArray, notInArray, or } from 'drizzle-orm'
+import { customerAccess } from './subscription-access'
+import { sql, and, eq, exists, inArray, notInArray, or } from 'drizzle-orm'
 import { QueryBuilder } from 'drizzle-orm/pg-core'
 import type { TenantScope } from '@saree/types'
 import { companyLevelRoles, type CompanyPermission } from '@saree/permissions'
@@ -57,6 +58,7 @@ export function authorizedBranch(userId: string, scope: TenantScope, action: Com
     eq(branches.companyId, scope.companyId),
     eq(branches.id, scope.branchId),
     eq(branches.status, 'ACTIVE'),
+    customerAccess(sql`${scope.companyId}`, !action.endsWith('.read')),
     or(exists(activeGrant(grants)), exists(activeGrant(branchRoles))),
   )
 }

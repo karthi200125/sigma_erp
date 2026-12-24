@@ -47,12 +47,14 @@ export async function event(
   outcome = 'success',
   companyId?: string,
   id: string = crypto.randomUUID(),
+  reason?: string,
 ) {
   await db.insert(authEvents).values({
     id,
     event,
     userId: userId ?? null,
     target: target ?? null,
+    reason: reason ?? null,
     companyId: companyId ?? null,
     outcome,
     createdAt: new Date(),

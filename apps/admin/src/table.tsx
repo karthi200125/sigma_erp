@@ -68,7 +68,7 @@ const statuses: Partial<Record<List, string[]>> = {
   branches: ['ACTIVE', 'INACTIVE', 'ARCHIVED'],
   members: ['ACTIVE', 'INACTIVE'],
   audit: ['success', 'failure'],
-  subscriptions: ['ACTIVE', 'TRIAL', 'EXPIRED', 'SUSPENDED', 'CANCELLED'],
+  subscriptions: ['ACTIVE', 'TRIAL', 'PENDING', 'GRACE', 'EXPIRED', 'SUSPENDED', 'CANCELLED'],
   plans: ['DRAFT', 'PUBLISHED', 'ARCHIVED'],
   platform: ['ACTIVE', 'INACTIVE'],
 }
@@ -198,11 +198,9 @@ export function DataTable({ list, fields, scope = {}, actions, view, compact }: 
                 onChange={(e) => update({ subscription: e.target.value })}
               >
                 <option value="">All subscriptions</option>
-                {statuses.subscriptions
-                  ?.filter((v) => v !== 'EXPIRED')
-                  .map((v) => (
-                    <option key={v}>{v}</option>
-                  ))}
+                {statuses.subscriptions?.map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
               </select>
             </>
           )}

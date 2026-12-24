@@ -45,6 +45,7 @@ export const authEvents = pgTable(
   {
     id: uuid('id').primaryKey(),
     target: text(),
+    reason: text(),
     outcome: text().default('success').notNull(),
     event: text('event').notNull(),
     userId: uuid('user_id').references(() => users.id),

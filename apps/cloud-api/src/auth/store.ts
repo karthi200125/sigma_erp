@@ -2,6 +2,7 @@ import { and, eq, gt, isNull, sql, type SQL } from 'drizzle-orm'
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
 import {
   users as u,
+  customerAccess,
   employees as e,
   companyMemberships as m,
   branchMemberships as bm,
@@ -48,6 +49,7 @@ export async function identity(
           eq(b.id, branchId),
           eq(u.status, 'ACTIVE'),
           eq(c.status, 'ACTIVE'),
+          customerAccess(sql`${c.id}`),
           eq(b.status, 'ACTIVE'),
           eq(m.status, 'ACTIVE'),
           eq(bm.status, 'ACTIVE'),
@@ -76,7 +78,7 @@ export async function identity(
       and(
         eq(u.status, 'ACTIVE'),
         'email' in lookup ? eq(u.email, lookup.email) : eq(u.id, lookup.userId),
-        sql`(exists(select 1 from ${pr} where ${pr.userId}=${u.id} and ${pr.roleKey}='SUPER_ADMIN') or exists(select 1 from ${m} join ${c} on ${c.id}=${m.companyId} join ${mr} on ${mr.companyId}=${m.companyId} and ${mr.membershipId}=${m.id} join ${r} on ${r.companyId}=${m.companyId} and ${r.id}=${mr.roleId} where ${m.userId}=${u.id} and ${m.status}='ACTIVE' and ${c.status}='ACTIVE' and ${r.key}='COMPANY_OWNER'))`,
+        sql`(exists(select 1 from ${pr} where ${pr.userId}=${u.id} and ${pr.roleKey}='SUPER_ADMIN') or exists(select 1 from ${m} join ${c} on ${c.id}=${m.companyId} join ${mr} on ${mr.companyId}=${m.companyId} and ${mr.membershipId}=${m.id} join ${r} on ${r.companyId}=${m.companyId} and ${r.id}=${mr.roleId} where ${m.userId}=${u.id} and ${m.status}='ACTIVE' and ${c.status}='ACTIVE' and ${customerAccess(sql`${c.id}`)} and ${r.key}='COMPANY_OWNER'))`,
       ),
     )
     .limit(1)

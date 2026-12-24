@@ -1,3 +1,5 @@
+import { verifyRecords } from './portal-workflows.mjs'
+import { createApp } from '../src/auth/routes.ts'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
@@ -33,6 +35,7 @@ await db.insert(s.users).values({
 await db.insert(s.platformRoles).values({ key: 'SUPER_ADMIN' })
 await db.insert(s.platformUserRoles).values({ userId, roleKey: 'SUPER_ADMIN' })
 await db.insert(s.permissions).values(companyPermissions.map((key) => ({ key })))
+const health = createApp(() => db)
 const app = new Hono().route(
   adminPath,
   admin((_, task) => db.transaction(task)),
@@ -42,9 +45,13 @@ const server = createServer(async (req, res) => {
     if (req.url.startsWith('/api/')) {
       const parts = []
       for await (const part of req) parts.push(part)
-      const response = await app.request(
+      const response = await (req.url === '/api/v1/health' ? health : app).request(
         origin + req.url,
-        { headers: req.headers, body: Buffer.concat(parts), method: req.method },
+        {
+          headers: req.headers,
+          body: parts.length ? Buffer.concat(parts) : undefined,
+          method: req.method,
+        },
         env,
       )
       res.writeHead(response.status, {
@@ -87,8 +94,9 @@ try {
       automaticPresenceSimulation: true,
     },
   })
-  page.setDefaultTimeout(60000)
-  page.on('pageerror', (e) => console.error(e.message))
+  page.setDefaultTimeout(20000)
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.name))
   await page.goto(origin)
   const field = (name, v) => page.locator('[name="' + name + '"]').fill(v)
   const click = (name) => page.getByRole('button', { name, exact: true }).click()
@@ -119,13 +127,13 @@ try {
   await field('terms.currency', 'INR')
   await field('confirm', 'plan.save')
   await click('Confirm')
-  await page.locator('dialog').waitFor({ state: 'hidden' })
+  await page.locator('dialog').first().waitFor({ state: 'hidden' })
   await page.getByRole('link', { name: 'Plans & Features' }).click()
   await click('View details and actions')
   await click('Publish plan')
   await field('confirm', 'plan.status')
   await click('Confirm')
-  await page.keyboard.press('Escape')
+  await page.locator('dialog').first().waitFor({ state: 'hidden' })
   await page.getByRole('link', { name: 'Companies' }).click()
   await click('Add company')
   for (const [k, v] of Object.entries({
@@ -135,18 +143,40 @@ try {
     'owner.email': 'owner@example.org',
     'branch.name': 'Main',
     'branch.code': 'HQ',
-    starts: '2026-01-01T09:00',
-    ends: '2027-01-01T09:00',
+
     confirm: 'company.create',
   }))
     await field(k, v)
+  await page.locator('[name=manualTrial]').check()
   await page.locator('[name=planId]').selectOption({ label: 'Standard' })
   await click('Confirm')
   await click('Done')
   await page.getByRole('button', { name: /Test Textiles/ }).waitFor()
+  const companiesPath = '**/admin/companies'
+  let release
+  const delay = new Promise((resolve) => {
+    release = resolve
+  })
+  await page.route(
+    companiesPath,
+    async (route) => {
+      await delay
+      await route.fulfill({ status: 503, json: { code: 'UNAVAILABLE' } })
+    },
+    { times: 1 },
+  )
   await page.reload()
+  await page
+    .getByText(/Loading records/)
+    .first()
+    .waitFor()
+  release()
+  await click('Retry')
   await page.getByRole('button', { name: /Test Textiles/ }).waitFor()
   await page.screenshot({ path: '../../.turbo/companies.png' })
+  if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth))
+    throw Error('Desktop layout overflow')
+  await verifyRecords(page)
   await page.getByRole('link', { name: 'Platform Settings' }).click()
   await click('Register passkey')
   await page.getByText('Passkey saved').waitFor()
@@ -158,11 +188,14 @@ try {
   await click('Use passkey')
   await page.getByRole('heading', { name: 'Platform Settings', exact: true }).waitFor()
   await page.setViewportSize({ width: 385, height: 810 })
+  if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth))
+    throw Error('Mobile layout overflow')
   await click('Toggle navigation')
   await page.getByRole('link', { name: 'Dashboard' }).click()
   await page.locator('.profile summary').click()
   await click('Log out')
   await page.getByText('Sign in', { exact: true }).waitFor()
+  if (errors.length) throw Error('Browser errors: ' + errors.join(','))
   console.log('Portal browser test passed')
 } finally {
   await browser?.close()

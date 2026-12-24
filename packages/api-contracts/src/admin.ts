@@ -27,6 +27,7 @@ export const branch = z.strictObject({
   deploymentMode: z.enum(['LOCAL', 'CLOUD']),
 })
 const count = z.int().min(0).max(2147483647)
+export const limit = z.union([count, z.literal('UNLIMITED')])
 const decimal = z
   .string()
   .max(100)
@@ -37,10 +38,10 @@ export const terms = z.strictObject({
   yearly: decimal,
   currency,
   trialDays: count,
-  maxBranches: count,
-  maxEmployees: count,
-  maxDevices: count,
-  storageMB: count,
+  maxBranches: limit,
+  maxEmployees: limit,
+  maxDevices: limit,
+  storageMB: limit,
   modules: optional,
   offline: z.boolean(),
   mobile: z.boolean(),
@@ -60,9 +61,14 @@ export const preferences = z.strictObject({
       return false
     }
   }),
-  renewalDays: count,
+  renewalDays: count.max(36500).default(7),
+  graceDays: count.max(36500).default(7),
 })
-const dates = { starts: z.iso.datetime(), ends: z.iso.datetime() }
+const dates = {
+  starts: z.iso.datetime().optional(),
+  ends: z.iso.datetime().optional(),
+  manualTrial: z.boolean().optional(),
+}
 const assignment = { planId: id, status: z.enum(['TRIAL', 'ACTIVE']), ...dates }
 const owner = { fullName: name, email: emailSchema, phone: optional }
 const roles = z.enum(['COMPANY_OWNER', 'COMPANY_ADMIN', 'EMPLOYEE'])
@@ -117,7 +123,33 @@ export const command = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('subscription.status'),
     ...scope,
-    status: z.enum(['SUSPENDED', 'CANCELLED', 'RESUME']),
+    revision: count.positive(),
+    status: z.enum(['SUSPENDED', 'RESUME', 'CANCELLED']),
+    reason: name,
+  }),
+  z.strictObject({
+    action: z.literal('subscription.extend'),
+    ...scope,
+    revision: count.positive(),
+    ends: z.iso.datetime(),
+    reason: name,
+  }),
+  z.strictObject({
+    action: z.literal('subscription.renew'),
+    ...scope,
+    revision: count.positive(),
+    starts: z.iso.datetime().optional(),
+    ends: z.iso.datetime(),
+  }),
+  z.strictObject({
+    action: z.literal('subscription.change'),
+    ...scope,
+    revision: count.positive(),
+    planId: id,
+    direction: z.enum(['UPGRADE', 'DOWNGRADE']),
+    reason: name.optional(),
+    paymentId: id.optional(),
+    ends: z.iso.datetime().optional(),
   }),
   z.strictObject({
     action: z.literal('payment.record'),

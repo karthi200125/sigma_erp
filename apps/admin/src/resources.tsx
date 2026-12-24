@@ -1,3 +1,4 @@
+import { SubscriptionActions } from './subscriptions'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Ellipsis, Plus } from 'lucide-react'
@@ -21,9 +22,9 @@ const columns: Partial<Record<List, string>> = {
   companies: 'name owner plan branches users createdAt status subscription setup',
   platform: 'fullName email role status mfa passkey lastLogin',
   plans: 'name status monthly yearly currency trialDays maxBranches maxEmployees',
-  subscriptions: 'name plan status starts ends',
+  subscriptions: 'name plan status starts ends cancelAtEnd',
   branches: 'name code deploymentMode isHeadOffice assigned status',
-  members: 'fullName email username role status',
+  members: 'fullName email username role status invited',
   audit: 'actor action target createdAt outcome',
   sessions: 'createdAt lastUsed expiresAt',
   payments: 'paid amount currency method reference',
@@ -33,13 +34,17 @@ export function Records({
   list,
   scope = {},
   compact = false,
+  readOnly = false,
 }: {
   list: List
   scope?: Partial<Query>
   compact?: boolean
+  readOnly?: boolean
 }) {
   const [row, select] = useState<Row>(),
-    act = useAction(),
+    launch = useAction(),
+    act = (task: Parameters<typeof launch>[0]) =>
+      launch({ ...task, onSaved: () => select(undefined) }),
     session = useSession()
   const [panel, open] = useState('')
   const id = row ? get(row, 'id') : '',
@@ -77,7 +82,8 @@ export function Records({
                 Company details
               </button>
             )}
-            {['companies', 'branches'].includes(list) &&
+            {!readOnly &&
+              ['companies', 'branches'].includes(list) &&
               (archived
                 ? ['RESTORE']
                 : ['ACTIVE', 'INACTIVE', ...(list === 'companies' ? ['SUSPENDED'] : []), 'ARCHIVED']
@@ -105,7 +111,7 @@ export function Records({
                             : 'Archive'}
                   </button>
                 ))}
-            {list === 'branches' && !archived && (
+            {!readOnly && list === 'branches' && !archived && (
               <button
                 onClick={() =>
                   act({
@@ -124,7 +130,7 @@ export function Records({
                 Edit branch
               </button>
             )}
-            {list === 'members' && (
+            {!readOnly && list === 'members' && (
               <>
                 <button
                   onClick={() =>
@@ -138,28 +144,30 @@ export function Records({
                 >
                   Edit role & branches
                 </button>
-                {[...access, 'RESET', 'REMOVE'].map((operation) => (
-                  <button
-                    key={operation}
-                    onClick={() =>
-                      act({
-                        title: operation + ' · ' + name,
-                        action: 'member.access',
-                        base: { companyId, id, operation },
-                      })
-                    }
-                  >
-                    {operation === 'REVOKE'
-                      ? 'Revoke sessions'
-                      : operation === 'RESET'
-                        ? 'Reset password'
-                        : operation === 'REMOVE'
-                          ? 'Remove membership'
-                          : operation === 'ACTIVE'
-                            ? 'Activate'
-                            : 'Deactivate'}
-                  </button>
-                ))}
+                {[...access, ...(status === 'ACTIVE' ? ['RESET'] : []), 'REMOVE'].map(
+                  (operation) => (
+                    <button
+                      key={operation}
+                      onClick={() =>
+                        act({
+                          title: operation + ' · ' + name,
+                          action: 'member.access',
+                          base: { companyId, id, operation },
+                        })
+                      }
+                    >
+                      {operation === 'REVOKE'
+                        ? 'Revoke sessions'
+                        : operation === 'RESET'
+                          ? 'Reset password'
+                          : operation === 'REMOVE'
+                            ? 'Remove membership'
+                            : operation === 'ACTIVE'
+                              ? 'Activate'
+                              : 'Deactivate'}
+                    </button>
+                  ),
+                )}
               </>
             )}
             {list === 'platform' && (
@@ -176,7 +184,8 @@ export function Records({
                 >
                   Edit profile
                 </button>
-                {session.user.id !== id &&
+                {!row.pending &&
+                  session.user.id !== id &&
                   access.map((operation) => (
                     <button
                       key={operation}
@@ -239,8 +248,9 @@ export function Records({
                 </button>
               </>
             )}
-            {list === 'subscriptions' && (
+            {list === 'subscriptions' && row.companyArchived !== true && (
               <>
+                <SubscriptionActions row={row} act={act} />
                 <button
                   onClick={() =>
                     act({
@@ -300,6 +310,7 @@ function CompanyPanel({ companyId, close }: { companyId: string; close: () => vo
         {data.isPending ? 'Loading…' : 'Could not load company'}
       </Modal>
     )
+  const readOnly = row.status === 'ARCHIVED'
   const name = get(row, 'name')
   return (
     <Modal panel title={name} close={close}>
@@ -319,10 +330,12 @@ function CompanyPanel({ companyId, close }: { companyId: string; close: () => vo
           </button>
         ))}
       </div>
+      {readOnly && <p>Restore this company to make changes.</p>}
       {tab === 'Overview' && <Details row={row} />}
       {tab === 'Branches' && (
         <>
           <button
+            disabled={readOnly}
             onClick={() =>
               act({ title: 'Add branch · ' + name, action: 'branch.save', base: scope })
             }
@@ -330,12 +343,13 @@ function CompanyPanel({ companyId, close }: { companyId: string; close: () => vo
             <Plus />
             Add branch
           </button>
-          <Records list="branches" scope={scope} />
+          <Records readOnly={readOnly} list="branches" scope={scope} />
         </>
       )}
       {tab === 'Users' && (
         <>
           <button
+            disabled={readOnly}
             onClick={() =>
               act({
                 title: 'Add user · ' + name,
@@ -348,12 +362,12 @@ function CompanyPanel({ companyId, close }: { companyId: string; close: () => vo
             <Plus />
             Add user
           </button>
-          <Records list="members" scope={scope} />
+          <Records readOnly={readOnly} list="members" scope={scope} />
         </>
       )}
       {tab === 'Subscription' && (
         <>
-          {!row.subscription && (
+          {!readOnly && !row.subscription && (
             <button
               onClick={() =>
                 act({ title: 'Assign plan · ' + name, action: 'subscription.assign', base: scope })
@@ -370,7 +384,7 @@ function CompanyPanel({ companyId, close }: { companyId: string; close: () => vo
         </>
       )}
       {tab === 'Activity' && <Records list="audit" scope={scope} />}
-      {tab === 'Settings' && (
+      {tab === 'Settings' && !readOnly && (
         <button
           onClick={() =>
             act({

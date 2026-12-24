@@ -110,7 +110,7 @@ export async function manageMember(db: Tx, x: Input, newId: string = crypto.rand
   if (x.action === 'member.create') {
     const owner = x.role === 'COMPANY_OWNER'
     if (owner ? !x.email || x.username : !x.username) throw new Conflict()
-    if (!owner) await capacity(db, companyId, 'members')
+    await capacity(db, companyId, 'members')
     await db.insert(u).values({
       id: userId,
       fullName: x.fullName,
@@ -183,6 +183,8 @@ export async function manageMember(db: Tx, x: Input, newId: string = crypto.rand
         ),
       )
     if (x.action === 'member.access') {
+      if (x.operation === 'ACTIVE' && member.status !== 'ACTIVE')
+        await capacity(db, companyId, 'members')
       if (x.operation === 'REVOKE') return {}
       if (x.operation === 'RESET') {
         if ((shared && owner) || member.status !== 'ACTIVE') throw new Conflict()

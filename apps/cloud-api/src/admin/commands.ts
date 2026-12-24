@@ -8,32 +8,16 @@ import { codes } from './mfa'
 import { Conflict, isAdmin, requireRow, type Tx } from './core'
 import { manageMember, invite } from './members'
 export { redeem } from './members'
-import { stamp, capacity } from './capacity'
-type Assignment = Extract<Command, { action: 'company.create' | 'subscription.assign' }>
-async function assign(db: Tx, companyId: string, x: Assignment) {
-  const [plan] = await db.select().from(s.plans).where(eq(s.plans.id, x.planId)).for('share')
-  if (
-    plan?.status !== 'PUBLISHED' ||
-    new Date(x.ends) <= new Date(x.starts) ||
-    terms.parse(plan.terms).maxBranches < 1
-  )
-    throw new Conflict()
-  const [sub] = await db
-    .insert(s.subscriptions)
-    .values({
-      companyId,
-      planId: plan.id,
-      status: x.status,
-      terms: plan.terms,
-      starts: new Date(x.starts),
-      ends: new Date(x.ends),
-    })
-    .returning()
-  await db.insert(s.history).values({ companyId, snapshot: { ...sub, plan: plan.name } })
-}
-async function provision(db: Tx, id: string, x: Extract<Command, { action: 'company.create' }>) {
+import { stamp, capacity, usage } from './capacity'
+import { assign, transition, settle } from './subscriptions'
+async function provision(
+  db: Tx,
+  actor: string,
+  id: string,
+  x: Extract<Command, { action: 'company.create' }>,
+) {
   await db.insert(s.companies).values({ id, ...x.company, ...stamp() })
-  await assign(db, id, x)
+  await assign(db, id, x, actor)
   const branchId = crypto.randomUUID()
   await db.insert(s.branches).values({ id: branchId, companyId: id, ...x.branch, ...stamp() })
   for (const template of templates) {
@@ -66,9 +50,10 @@ export async function execute(db: Tx, p: Principal, x: Command, requestId: strin
     if (!company || company.archived !== (x.action === 'company.status' && x.status === 'RESTORE'))
       throw new Conflict()
   }
+  if ('companyId' in x) await settle(db, x.companyId, actor)
   switch (x.action) {
     case 'company.create':
-      return provision(db, requestId, x)
+      return provision(db, actor, requestId, x)
     case 'company.edit':
       await db
         .update(s.companies)
@@ -76,6 +61,7 @@ export async function execute(db: Tx, p: Principal, x: Command, requestId: strin
         .where(eq(s.companies.id, x.companyId))
       break
     case 'company.status':
+      if (x.status === 'ACTIVE' && !(await usage(db, x.companyId)).active) throw new Conflict()
       await db
         .update(s.companies)
         .set({
@@ -121,6 +107,15 @@ export async function execute(db: Tx, p: Principal, x: Command, requestId: strin
         where = and(eq(b.companyId, x.companyId), eq(b.id, x.id))
       const old = requireRow((await db.select().from(b).where(where))[0])
       if (old.archived !== (x.status === 'RESTORE')) throw new Conflict()
+      if (old.archived) await capacity(db, x.companyId, 'branches')
+      if (
+        old.status === 'ACTIVE' &&
+        x.status !== 'ACTIVE' &&
+        (await usage(db, x.companyId)).active <= 1
+      ) {
+        const [company] = await db.select().from(s.companies).where(eq(s.companies.id, x.companyId))
+        if (company?.status === 'ACTIVE') throw new Conflict()
+      }
       requireRow(
         (
           await db
@@ -178,10 +173,14 @@ export async function execute(db: Tx, p: Principal, x: Command, requestId: strin
       )
       break
     case 'subscription.assign':
-      await assign(db, x.companyId, x)
+      await assign(db, x.companyId, x, actor)
       break
     case 'subscription.status':
-      throw new Conflict()
+    case 'subscription.renew':
+    case 'subscription.change':
+    case 'subscription.extend':
+      await transition(db, x, actor)
+      break
     case 'payment.record': {
       const sub = requireRow(
         (

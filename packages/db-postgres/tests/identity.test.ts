@@ -39,6 +39,16 @@ it.skipIf(!url)(
       await db
         .insert(s.companies)
         .values([companyId, other].map((id) => ({ id, name: 'Test', code: id, ...audit })))
+      const planId = randomUUID()
+      await db.insert(s.plans).values({ id: planId, name: 'Test', status: 'PUBLISHED', terms: {} })
+      await db.insert(s.subscriptions).values({
+        companyId,
+        planId,
+        status: 'ACTIVE',
+        terms: {},
+        starts: new Date(Date.now() - 10000),
+        ends: new Date(Date.now() + 86400000),
+      })
       await seed(db, companyId)
       await seed(db, companyId)
       expect(await db.select().from(s.platformRolePermissions)).toHaveLength(platformGrants.length)

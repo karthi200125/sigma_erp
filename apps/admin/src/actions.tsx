@@ -8,7 +8,14 @@ import { X } from 'lucide-react'
 import { toast } from 'sonner'
 import { done, Secrets, useSession } from './session'
 type Action = Command['action']
-type Task = { action: Action; title: string; base?: Row; values?: Row }
+type Task = {
+  action: Action
+  title: string
+  base?: Row
+  values?: Row
+  late?: boolean
+  onSaved?: () => void
+}
 const Dialog = createContext<(task: Task) => void>(() => {})
 export const useAction = () => useContext(Dialog)
 const company =
@@ -24,12 +31,14 @@ const fields: Partial<Record<Action, string>> = {
   'member.edit': 'fullName phone role branches',
   'platform.invite': 'fullName email phone',
   'platform.edit': 'fullName phone',
+  'subscription.status': 'reason',
+  'subscription.extend': 'ends reason',
   'plan.save':
     'name terms.description terms.currency terms.monthly terms.yearly terms.trialDays terms.maxBranches terms.maxEmployees terms.maxDevices terms.storageMB terms.modules terms.offline terms.mobile',
   'subscription.assign': assign,
   'payment.record': 'amount paid method reference',
   'settings.save':
-    'value.name value.email value.phone value.trialDays value.currency value.timezone value.renewalDays',
+    'value.name value.email value.phone value.trialDays value.currency value.timezone value.renewalDays value.graceDays',
   'password.change': 'currentPassword newPassword',
 }
 export function label(key: string) {
@@ -94,7 +103,24 @@ export function Actions({ children }: { children: ReactNode }) {
 }
 function Editor({ task, close }: { task: Task; close: () => void }) {
   const { action, base = {}, values = {}, title } = task
-  const names = fields[action]?.split(' ') ?? []
+  const [mode, choose] = useState(String(base.status ?? 'TRIAL'))
+  const assignment = action === 'company.create' || action === 'subscription.assign'
+  const names =
+    action === 'subscription.renew'
+      ? task.late
+        ? ['starts', 'ends']
+        : ['ends']
+      : action === 'subscription.change'
+        ? base.direction === 'UPGRADE'
+          ? ['planId', 'paymentId', 'reason']
+          : ['planId', 'ends']
+        : (fields[action]?.split(' ') ?? []).filter(
+            (k) =>
+              !assignment ||
+              (!(base.status && k === 'status') &&
+                (mode !== 'TRIAL' || !['starts', 'ends'].includes(k))),
+          )
+  if (assignment && mode === 'TRIAL') names.push('manualTrial')
   const session = useSession()
   const [selected, setSelected] = useState<string[]>(
     Array.isArray(values.branches) ? values.branches.map(String) : [],
@@ -114,6 +140,11 @@ function Editor({ task, close }: { task: Task; close: () => void }) {
     queryFn: () => adminList('plans', { size: 250, status: 'PUBLISHED' }),
     enabled: names.includes('planId'),
   })
+  const payments = useQuery({
+    queryKey: ['confirmed-payments', base.companyId],
+    queryFn: () => adminList('payments', { companyId: String(base.companyId), size: 250 }),
+    enabled: names.includes('paymentId'),
+  })
   const branches = useQuery({
     queryKey: ['active', base.companyId],
     queryFn: () =>
@@ -124,6 +155,24 @@ function Editor({ task, close }: { task: Task; close: () => void }) {
     fail('')
     const { confirm, otp, ...rest } = raw
     if (names.includes('branches')) rest.branches = selected
+    if (assignment) {
+      if (mode === 'TRIAL') {
+        delete rest.starts
+        delete rest.ends
+        if (!rest.manualTrial) {
+          fail('Confirm manual trial activation to continue.')
+          return
+        }
+      } else delete rest.manualTrial
+    }
+    if (action === 'subscription.change' && base.direction === 'UPGRADE') {
+      if (!rest.paymentId) delete rest.paymentId
+      if (!rest.reason) delete rest.reason
+      if (!rest.paymentId && !rest.reason) {
+        fail('Choose a confirmed payment or give an override reason.')
+        return
+      }
+    }
     const parsed = command.safeParse({ ...rest, ...base, action })
     if (!parsed.success) {
       fail(parsed.error.issues.map((i) => i.path.join('.') + ' — ' + i.message).join(' · '))
@@ -148,6 +197,7 @@ function Editor({ task, close }: { task: Task; close: () => void }) {
         { command: parsed.data, confirm, requestId },
       )
       await client.invalidateQueries()
+      task.onSaved?.()
       if (response.token || response.codes) show(response)
       else {
         toast.success('Changes saved')
@@ -172,22 +222,38 @@ function Editor({ task, close }: { task: Task; close: () => void }) {
   })
   function field(path: string) {
     const key = path.split('.').pop()!,
-      numeric = /^(max|trialDays|storageMB|renewalDays)/.test(key),
+      limit = /^(max|storageMB)/.test(key),
+      numeric = /^(trialDays|graceDays|renewalDays)/.test(key),
       date = ['starts', 'ends', 'paid'].includes(key),
-      check = ['mobile', 'offline', 'isHeadOffice'].includes(key)
+      check = ['mobile', 'offline', 'isHeadOffice', 'manualTrial'].includes(key)
     const options: Record<string, string[]> = {
-      role: ['COMPANY_OWNER', 'COMPANY_ADMIN', 'EMPLOYEE'],
-      deploymentMode: ['LOCAL', 'CLOUD'],
+      role:
+        action === 'member.edit'
+          ? values.role === 'COMPANY_OWNER'
+            ? ['COMPANY_OWNER']
+            : ['COMPANY_ADMIN', 'EMPLOYEE']
+          : ['COMPANY_OWNER', 'COMPANY_ADMIN', 'EMPLOYEE'],
+      deploymentMode:
+        base.id && values.branch
+          ? [String((values.branch as Row).deploymentMode)]
+          : ['LOCAL', 'CLOUD'],
       status: ['TRIAL', 'ACTIVE'],
     }
     const props = register(path, {
-      ...(numeric
-        ? { valueAsNumber: true }
-        : date
-          ? { setValueAs: (v: string) => (v ? new Date(v).toISOString() : undefined) }
-          : ['email', 'username'].includes(path) && action === 'member.create'
-            ? { setValueAs: (v: string) => v || undefined }
-            : {}),
+      ...(key === 'status'
+        ? { onChange: (e: { target: { value: string } }) => choose(e.target.value) }
+        : limit
+          ? {
+              setValueAs: (v: unknown) =>
+                typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v,
+            }
+          : numeric
+            ? { valueAsNumber: true }
+            : date
+              ? { setValueAs: (v: string) => (v ? new Date(v).toISOString() : undefined) }
+              : ['email', 'username'].includes(path) && action === 'member.create'
+                ? { setValueAs: (v: string) => v || undefined }
+                : {}),
     })
     if (key === 'branches')
       return (
@@ -209,13 +275,50 @@ function Editor({ task, close }: { task: Task; close: () => void }) {
               {String(r.name)}
             </label>
           ))}
-          {!branches.data?.total && 'No active branches available'}
+          {branches.isPending ? (
+            'Loading branches...'
+          ) : branches.isError ? (
+            <button type="button" onClick={() => branches.refetch()}>
+              Retry loading branches
+            </button>
+          ) : (
+            !branches.data.total && 'No active branches available'
+          )}{' '}
+          {branches.data &&
+            selected
+              .filter((id) => !branches.data.rows.some((r) => r.id === id))
+              .map((id) => (
+                <label key={id} className="inline">
+                  {' '}
+                  <input
+                    type="checkbox"
+                    checked
+                    onChange={() => setSelected(selected.filter((v) => v !== id))}
+                  />{' '}
+                  Branch outside active results ({id}). Uncheck to remove this assignment.{' '}
+                </label>
+              ))}
         </div>
       )
     return (
       <label key={path} className={check ? 'inline' : ''}>
-        {label(key)}
-        {key === 'planId' ? (
+        {key === 'manualTrial'
+          ? 'Authorize manual trial start now'
+          : key === 'paymentId'
+            ? 'Confirmed payment'
+            : key === 'reason' && base.direction === 'UPGRADE'
+              ? 'Override reason'
+              : label(key)}
+        {key === 'paymentId' ? (
+          <select {...props}>
+            <option value="">Use an override reason</option>
+            {payments.data?.rows.map((p) => (
+              <option key={String(p.id)} value={String(p.id)}>
+                {String(p.reference)} - {String(p.currency)} {String(p.amount)}
+              </option>
+            ))}
+          </select>
+        ) : key === 'planId' ? (
           <select {...props} required>
             <option value="">Select a published plan</option>
             {plans.data?.rows.map((p) => (
@@ -277,6 +380,31 @@ function Editor({ task, close }: { task: Task; close: () => void }) {
         </div>
       ) : (
         <form className="stack" onSubmit={submit}>
+          {action === 'plan.save' && (
+            <p>Enter a whole number or UNLIMITED for capacity limits. Zero allows no usage.</p>
+          )}
+          {action === 'subscription.renew' && (
+            <p>
+              {task.late
+                ? 'Enter the authorized effective date and new expiry.'
+                : 'The next period starts at the existing expiry.'}
+            </p>
+          )}
+          {base.direction === 'DOWNGRADE' && (
+            <p>
+              Select a published plan and next period expiry. Usage will be checked again at
+              cutover.
+            </p>
+          )}
+          {names.includes('planId') && !plans.data?.total && (
+            <p>
+              {plans.isError
+                ? 'Unable to load plans.'
+                : plans.isPending
+                  ? 'Loading plans...'
+                  : 'Publish a plan before assignment.'}
+            </p>
+          )}
           {action === 'member.create' && (
             <p>Owners require email. Other users require a company username.</p>
           )}
