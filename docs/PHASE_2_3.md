@@ -37,3 +37,7 @@ The editor uses 1 GB = 1,000 MB. Values must convert exactly to whole MB. Earlie
 ### Refinement verification
 
 All 44 workspace lint, typecheck, test and build tasks passed. The default run passed 14 tests and skipped two PostgreSQL cases. A separate run of identity, authentication and plan suites with disposable PostgreSQL databases passed all six tests, including both skipped cases and the assignment versus unpublish race. The isolated Edge portal walkthrough passed with the new plan controls, disabled planned features, mobile flag persistence, revision history, archive, restore and duplicate actions. No customer database was migrated.
+
+## Company dialog verification
+
+The isolated Edge walkthrough checks the centered company popup at 1366 by 655 and checks all eight sections at 385 by 810. It verifies the last active branch controls, adds a branch and a user to fill the test agreement, and confirms that further creation is disabled while editing remains available. The API still checks capacity on writes. The device section remains informational.

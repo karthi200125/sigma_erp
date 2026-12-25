@@ -121,6 +121,18 @@ export function DataTable({ list, fields, scope = {}, actions, view, compact }: 
       cell: ({ row }) => {
         const r = row.original,
           v = display(list === 'plans' && !(k in r) ? (r.terms as Row) : r, k)
+        if (k === 'snapshot' && r.snapshot && typeof r.snapshot === 'object') {
+          const snapshot = r.snapshot as Row
+          return (
+            [
+              snapshot.status,
+              snapshot.planVersion ? 'Version ' + snapshot.planVersion : null,
+              snapshot.ends ? display(snapshot, 'ends') : null,
+            ]
+              .filter(Boolean)
+              .join(' ? ') || 'View agreement'
+          )
+        }
         if (['status', 'subscription', 'setup', 'outcome'].includes(k)) return <Status value={v} />
         if ((companies || list === 'plans') && k === 'name')
           return (

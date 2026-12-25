@@ -164,6 +164,8 @@ try {
   if (!(await page.locator('[name="terms.mobile"]').isChecked()))
     throw Error('Mobile entitlement was not retained')
   await field('terms.monthly', '12.50')
+  await field('terms.maxBranches', '2')
+  await field('terms.maxEmployees', '2')
   await save('plan.save')
   await details()
   await click('Publish plan')

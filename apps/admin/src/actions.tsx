@@ -49,6 +49,10 @@ export function label(key: string) {
         pin: 'PIN code',
         storageMB: 'Storage (MB)',
         planId: 'Plan',
+        id: 'Record ID',
+        companyId: 'Company ID',
+        planVersion: 'Plan version',
+        isHeadOffice: 'Head office',
         createdAt: 'Registered',
         mfa: 'MFA',
         ends: 'Expiry',
@@ -76,19 +80,20 @@ export function Modal({
   return (
     <dialog
       className={panel ? 'panel' : ''}
+      aria-label={title}
       ref={ref}
       onCancel={(e) => {
         e.preventDefault()
         close()
       }}
     >
-      <div className="between">
+      <div className="modal-heading">
         <h2>{title}</h2>
         <button className="icon" aria-label="Close" onClick={close}>
           <X />
         </button>
       </div>
-      {children}
+      <div className="modal-body stack">{children}</div>
     </dialog>
   )
 }
@@ -217,6 +222,7 @@ function Editor({ task, close }: { task: Task; close: () => void }) {
       }
     } catch (e) {
       const code = (e as Error).message
+      if (code === 'CONFLICT') await client.invalidateQueries()
       if (code === 'FRESH_MFA_REQUIRED') {
         verify(false)
         fail('Please verify your identity again.')

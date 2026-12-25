@@ -24,17 +24,61 @@ export async function verifyRecords(page) {
   const close = () => button('Close').last().click()
   const date = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 16)
   await page.getByRole('button', { name: /Test Textiles/ }).click()
+  async function checkDialog() {
+    const dialog = page.locator('dialog[open]').last()
+    await dialog.waitFor()
+    const bounds = await dialog.evaluate((el) => {
+      const r = el.getBoundingClientRect(),
+        body = el.querySelector('.modal-body')
+      return [
+        Math.abs(r.left + r.right - innerWidth),
+        Math.abs(r.top + r.bottom - innerHeight),
+        body.scrollWidth - body.clientWidth,
+      ]
+    })
+    assert.ok(
+      bounds.every((n) => n <= 2),
+      'Dialog center and overflow ' + bounds,
+    )
+  }
+  await button('Overview').waitFor()
+  await page.setViewportSize({ width: 1366, height: 655 })
+  await checkDialog()
+  await page.screenshot({ path: '../../.turbo/dialog-overview.png' })
+  await page.setViewportSize({ width: 385, height: 810 })
+  for (const tab of [
+    'Overview',
+    'Branches',
+    'Users',
+    'Subscription',
+    'Usage',
+    'Devices',
+    'Activity',
+    'Settings',
+  ]) {
+    await click(tab)
+    await checkDialog()
+  }
+  await page.setViewportSize({ width: 1366, height: 655 })
   await click('Settings')
   await click('Edit company information')
+  await checkDialog()
   await field('company.city', 'Erode')
   await confirm('company.edit')
   await click('Overview')
   await page.getByText('Erode', { exact: true }).waitFor()
   await click('Branches')
+  await details('Main')
+  assert.ok(await button('Deactivate').isDisabled())
+  assert.ok(await button('Archive').isDisabled())
+  await close()
   await click('Add branch')
   await field('branch.code', 'BR')
   await field('branch.name', 'Showroom')
   await confirm('branch.save')
+  await page.locator('#branch-reason').waitFor()
+  assert.ok(await button('Add branch').isDisabled())
+  await page.screenshot({ path: '../../.turbo/dialog-branches.png' })
   await details('Showroom')
   await click('Edit branch')
   await field('branch.name', 'Outlet')
@@ -56,6 +100,8 @@ export async function verifyRecords(page) {
   } finally {
     await userPage.close()
   }
+  await page.locator('#user-reason').waitFor()
+  assert.ok(await button('Add user').isDisabled())
   await details('sales')
   await click('Edit role & branches')
   await page.locator('select[name=role]').selectOption('COMPANY_ADMIN')

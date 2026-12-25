@@ -7,3 +7,9 @@ Edit packages/design-tokens/src/index.ts for the palette and numeric scale. The 
 Use primary and primaryHover for actions, primarySoft for selected surfaces, background behind white cards, text for headings, secondary for supporting copy and border for dividers. Warning and danger roles identify trials, pending setup and suspended accounts. The page scale is 26px semibold headings, 15px sections, 14px body, 13px grids, 12px captions and 30px bold statistics. Navigation is 248px expanded, header 56px, controls at least 36px, rows about 46px, radius 8px, page inset 24px and standard gaps 12–16px.
 
 Admin layout and interaction styles live in apps/admin/src/style.css. Reuse the shared Card, modal, form editor, filters, status and data table. Keep page-specific values out of JSX. Desktop navigation collapses to the mark. At 900px and below navigation opens as a drawer. Large tables scroll inside their card. Expensive operations need progress and failure states. Show empty data explicitly, including metrics that lack a configured renewal window.
+
+## Admin dialogs
+
+Center the shared native dialog in the viewport. Keep the heading and close control visible while the content scrolls. Company details use a wider version of the same dialog. Keep navigation visible during vertical scrolling. On narrow screens the tab strip and data tables scroll horizontally within their own regions. Use the common spacing, typography, border and status tokens.
+
+Show capacity beside the action it controls. When a limit prevents adding a branch or user, keep the button visible and disabled, provide a hover explanation and show the reason in text for keyboard and touch users. Read limits from the effective subscription snapshot. The server rechecks usage under the company lock before committing a change.

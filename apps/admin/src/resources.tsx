@@ -1,3 +1,4 @@
+import { blocked, Usage, Overview } from './company-overview'
 import { PlanDetails } from './plan-details'
 import { SubscriptionActions } from './subscriptions'
 import { useState } from 'react'
@@ -10,12 +11,22 @@ import { useSession } from './session'
 export function Details({ row }: { row: Row }) {
   return (
     <dl>
-      {Object.keys(row).map((k) => (
-        <div key={k}>
-          <dt>{label(k)}</dt>
-          <dd>{display(row, k)}</dd>
-        </div>
-      ))}
+      {Object.keys(row)
+        .filter((k) => !['otherOwner', 'sharedAccount', 'activeBranches'].includes(k))
+        .map((k) => (
+          <div key={k}>
+            <dt>{k === 'planId' ? 'Plan ID' : label(k)}</dt>
+            <dd>
+              {Array.isArray(row[k]) ? (
+                row[k].join(', ') || 'None'
+              ) : typeof row[k] === 'object' && row[k] !== null ? (
+                <Details row={row[k] as Row} />
+              ) : (
+                display(row, k)
+              )}
+            </dd>
+          </div>
+        ))}
     </dl>
   )
 }
@@ -37,11 +48,13 @@ export function Records({
   scope = {},
   compact = false,
   readOnly = false,
+  company,
 }: {
   list: List
   scope?: Partial<Query>
   compact?: boolean
   readOnly?: boolean
+  company?: Row
 }) {
   const [row, select] = useState<Row>(),
     launch = useAction(),
@@ -56,6 +69,25 @@ export function Records({
     archived = status === 'ARCHIVED'
   const profile = row ? { fullName: row.fullName, phone: row.phone ?? '' } : {}
   const access = ['ACTIVE', 'INACTIVE', 'REVOKE'].filter((o) => o !== status)
+  function restriction(action: string) {
+    if (!row) return
+    if (list === 'companies' && action === 'ACTIVE' && Number(row.activeBranches) === 0)
+      return 'Activate a branch first.'
+    if (list === 'branches' && company) {
+      if (action === 'RESTORE') return blocked(company, 'branches')
+      if (status === 'ACTIVE' && company.status === 'ACTIVE' && Number(company.activeBranches) <= 1)
+        return 'An active company needs at least one active branch.'
+    }
+    if (list === 'members' && company) {
+      if (action === 'ACTIVE') return blocked(company, 'users')
+      if (row.role === 'COMPANY_OWNER') {
+        if (['INACTIVE', 'REMOVE'].includes(action) && !row.otherOwner)
+          return 'Keep at least one active owner with completed setup.'
+        if (action === 'RESET' && row.sharedAccount)
+          return 'Password reset is unavailable for a shared owner account.'
+      }
+    }
+  }
   return (
     <>
       <DataTable
@@ -94,6 +126,8 @@ export function Records({
                 .map((s) => (
                   <button
                     key={s}
+                    disabled={!!restriction(s)}
+                    title={restriction(s)}
                     onClick={() =>
                       act({
                         title: s + ' · ' + name,
@@ -150,6 +184,8 @@ export function Records({
                   (operation) => (
                     <button
                       key={operation}
+                      disabled={!!restriction(operation)}
+                      title={restriction(operation)}
                       onClick={() =>
                         act({
                           title: operation + ' · ' + name,
@@ -242,7 +278,21 @@ export function Records({
               </button>
             )}
           </div>
-          {list === 'plans' ? <PlanDetails row={row} act={act} /> : <Details row={row} />}
+          {list === 'branches' && restriction(archived ? 'RESTORE' : 'INACTIVE') && (
+            <p className="action-note">{restriction(archived ? 'RESTORE' : 'INACTIVE')}</p>
+          )}
+          {list === 'members' && restriction(status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE') && (
+            <p className="action-note">
+              {restriction(status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE')}
+            </p>
+          )}
+          {list === 'plans' ? (
+            <PlanDetails row={row} act={act} />
+          ) : list === 'companies' ? (
+            <Overview row={row} />
+          ) : (
+            <Details row={row} />
+          )}
           {list === 'platform' && (
             <>
               <h2>Administrative activity</h2>
@@ -272,9 +322,11 @@ function CompanyPanel({ companyId, close }: { companyId: string; close: () => vo
     )
   const readOnly = row.status === 'ARCHIVED'
   const name = get(row, 'name')
+  const branchReason = blocked(row, 'branches'),
+    userReason = blocked(row, 'users')
   return (
     <Modal panel title={name} close={close}>
-      <div className="tabs">
+      <div className="tabs" role="group" aria-label="Company sections">
         {[
           'Overview',
           'Branches',
@@ -285,44 +337,85 @@ function CompanyPanel({ companyId, close }: { companyId: string; close: () => vo
           'Activity',
           'Settings',
         ].map((t) => (
-          <button key={t} aria-pressed={tab === t} onClick={() => set(t)}>
+          <button
+            key={t}
+            aria-pressed={tab === t}
+            onClick={(e) => {
+              set(t)
+              e.currentTarget.closest('.modal-body')?.scrollTo(0, 0)
+            }}
+          >
             {t}
           </button>
         ))}
       </div>
       {readOnly && <p>Restore this company to make changes.</p>}
-      {tab === 'Overview' && <Details row={row} />}
+      {tab === 'Overview' && <Overview row={row} />}
       {tab === 'Branches' && (
         <>
-          <button
-            disabled={readOnly}
-            onClick={() =>
-              act({ title: 'Add branch · ' + name, action: 'branch.save', base: scope })
-            }
-          >
-            <Plus />
-            Add branch
-          </button>
-          <Records readOnly={readOnly} list="branches" scope={scope} />
+          <div className="between">
+            <h2>
+              Branches{' '}
+              <small>
+                {display(row, 'branches')} of {display(row, 'maxBranches')} used
+              </small>
+            </h2>
+            <span title={branchReason}>
+              <button
+                className="primary"
+                disabled={!!branchReason}
+                aria-describedby={branchReason ? 'branch-reason' : undefined}
+                onClick={() =>
+                  act({ title: 'Add branch · ' + name, action: 'branch.save', base: scope })
+                }
+              >
+                <Plus />
+                Add branch
+              </button>
+            </span>
+          </div>
+          {branchReason && !readOnly && (
+            <p className="action-note" id="branch-reason">
+              {branchReason}
+            </p>
+          )}
+          <Records company={row} readOnly={readOnly} list="branches" scope={scope} />
         </>
       )}
       {tab === 'Users' && (
         <>
-          <button
-            disabled={readOnly}
-            onClick={() =>
-              act({
-                title: 'Add user · ' + name,
-                action: 'member.create',
-                base: scope,
-                values: { role: 'EMPLOYEE', branches: [] },
-              })
-            }
-          >
-            <Plus />
-            Add user
-          </button>
-          <Records readOnly={readOnly} list="members" scope={scope} />
+          <div className="between">
+            <h2>
+              Users{' '}
+              <small>
+                {display(row, 'users')} of {display(row, 'maxEmployees')} used
+              </small>
+            </h2>
+            <span title={userReason}>
+              <button
+                className="primary"
+                disabled={!!userReason}
+                aria-describedby={userReason ? 'user-reason' : undefined}
+                onClick={() =>
+                  act({
+                    title: 'Add user · ' + name,
+                    action: 'member.create',
+                    base: scope,
+                    values: { role: 'EMPLOYEE', branches: [] },
+                  })
+                }
+              >
+                <Plus />
+                Add user
+              </button>
+            </span>
+          </div>
+          {userReason && !readOnly && (
+            <p className="action-note" id="user-reason">
+              {userReason}
+            </p>
+          )}
+          <Records company={row} readOnly={readOnly} list="members" scope={scope} />
         </>
       )}
       {tab === 'Subscription' && (
@@ -363,8 +456,17 @@ function CompanyPanel({ companyId, close }: { companyId: string; close: () => vo
           Edit company information
         </button>
       )}
-      {['Usage', 'Devices'].includes(tab) && (
-        <Empty message={tab + ' tracking is planned for a later phase.'} />
+      {tab === 'Usage' && (
+        <>
+          <Usage row={row} />
+          <p>
+            Branches include the head office and inactive branches. Employee usage includes owners
+            and reserved invitations. Devices count active desktop and mobile registrations.
+          </p>
+        </>
+      )}
+      {tab === 'Devices' && (
+        <Empty message="Device management is not available in this portal yet." />
       )}
     </Modal>
   )

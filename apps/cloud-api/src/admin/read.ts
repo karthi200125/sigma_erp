@@ -7,6 +7,9 @@ import { Conflict } from './core'
 const companies = sql`select c.id,c.name,c.code,c.legal_name "legalName",c.phone,c.email,c.address,c.city,c.district,c.state,c.pin,c.country,c.gstin,c.created_at "createdAt",
 case when c.archived then 'ARCHIVED' when c.suspended then 'SUSPENDED' else c.status end status,
 o.owner,o.contact,coalesce(o.setup,'UNASSIGNED') setup,p.name plan,p.id "planId",s.status subscription,
+s.plan_version "planVersion",s.terms->'maxBranches' "maxBranches",s.terms->'maxEmployees' "maxEmployees",s.terms->'maxDevices' "maxDevices",
+(select count(*) from registered_devices where company_id=c.id and revoked_at is null and kind in ('DESKTOP','MOBILE')) devices,
+(select count(*) from branches where company_id=c.id and not archived and status='ACTIVE') "activeBranches",
 (select count(*) from branches where company_id=c.id and not archived) branches,
 (select count(*) from company_memberships where company_id=c.id and status='ACTIVE') users
 from companies c left join ${effectiveSubscriptions} s on s.company_id=c.id left join plans p on p.id=s.plan_id
@@ -58,6 +61,12 @@ function source(list: List, q: Query, actor: string) {
 (select string_agg(u.full_name,', ') from branch_memberships bm join company_memberships m on m.company_id=bm.company_id and m.id=bm.membership_id join users u on u.id=m.user_id where bm.branch_id=b.id and bm.company_id=b.company_id and bm.status='ACTIVE' and m.status='ACTIVE') assigned from branches b where b.company_id=${cid}`
     case 'members':
       return sql`select m.id,u.full_name "fullName",u.email,u.phone,e.username,m.status,exists(select 1 from setup_invitations i where i.membership_id=m.id and i.company_id=m.company_id and i.created_at>now()-interval '24 hours') as invited,m.created_at "createdAt",
+ exists(select 1 from company_memberships other join users ou on ou.id=other.user_id
+ join membership_roles g on g.membership_id=other.id and g.company_id=other.company_id
+ join roles r on r.company_id=g.company_id and r.id=g.role_id
+ where other.company_id=m.company_id and other.id<>m.id and other.status='ACTIVE' and ou.status='ACTIVE'
+ and ou.password_hash is not null and r.key='COMPANY_OWNER') "otherOwner",
+ exists(select 1 from company_memberships other where other.user_id=m.user_id and other.company_id<>m.company_id) "sharedAccount",
  coalesce((select r.key from membership_roles mr join roles r on r.id=mr.role_id and r.company_id=mr.company_id where mr.membership_id=m.id and mr.company_id=m.company_id and r.key in ('COMPANY_OWNER','COMPANY_ADMIN') order by r.key desc limit 1),'EMPLOYEE') role,
  array(select branch_id from branch_memberships where membership_id=m.id and company_id=m.company_id and status='ACTIVE') branches from company_memberships m join users u on u.id=m.user_id left join employee_credentials e on e.company_id=m.company_id and e.membership_id=m.id where m.company_id=${cid}`
   }
