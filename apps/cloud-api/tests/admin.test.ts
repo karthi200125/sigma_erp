@@ -115,6 +115,8 @@ it('migrates a disposable database and enforces platform boundaries across the f
     }
     await command('plan.save', { name: 'Basic', terms: { ...terms, monthly: '0.123' } }, 400)
     await command('plan.save', { name: 'Basic', terms }, 200, planId)
+    expect((await call('plans', { recordId: planId })).rows[0].id).toBe(planId)
+    expect((await call('plans', { recordId: id() })).total).toBe(0)
     await command('plan.save', { id: planId, name: 'Revised', terms })
     expect((await call('plans')).rows[0].name).toBe('Revised')
     await command('plan.status', { id: planId, generation: 2, status: 'PUBLISHED' })
@@ -254,6 +256,8 @@ it('migrates a disposable database and enforces platform boundaries across the f
       next,
     )
     await command('branch.status', { companyId: next, id: branchId, status: 'INACTIVE' }, 409)
+    expect((await call('branches', { companyId: next, recordId: branchId })).total).toBe(0)
+    expect((await call('members', { companyId: next, recordId: ownerId })).total).toBe(0)
     await command('member.access', { companyId: next, id: member.id, operation: 'REMOVE' }, 409)
     await command('member.create', { ...staff, companyId: next }, 409)
     expect((await call('members', { companyId: next })).total).toBe(1)

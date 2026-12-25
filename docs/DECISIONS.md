@@ -50,3 +50,9 @@ A draft is editable. A never-assigned publication may return to draft for correc
 Archive removes a plan from new assignments. Restore returns it to its prior state. A legacy archive with no state and no known assignments returns to draft for review. Duplication starts a separate draft from the displayed base terms, without customers or history.
 
 The catalogue uses the existing mobile and offline flags. No additional commercial module has been authorized. Legacy module text is preserved as read-only data. Planned capabilities cannot be added through free text. The editor labels decimal storage units explicitly and stores whole MB. Annual comparisons use integer minor units and reject inputs beyond two decimal places.
+
+## Super Admin page navigation
+
+Use the existing React Router browser history for large management screens. Reload records by validated UUID through the authenticated list API, including company scope for branch and member lookups. Keep the current section in the URL and use breadcrumbs to reach its parents. A missing record must never fall back to the first list item. The hosting server must return the admin entry point for frontend routes while preserving API and static asset paths.
+
+Use dedicated pages for company, plan, platform user and subscription details, company and plan creation and editing, plan revisions, branch and member forms and platform preferences. Use dialogs for quick actions, small forms, short record inspections, typed confirmation and MFA. Use the same backend commands and audit pipeline for both. Keep unsaved fields, secrets and MFA responses out of navigation state and URLs.

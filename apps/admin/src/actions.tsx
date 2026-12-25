@@ -9,7 +9,7 @@ import { X } from 'lucide-react'
 import { toast } from 'sonner'
 import { done, Secrets, useSession } from './session'
 type Action = Command['action']
-type Task = {
+export type Task = {
   action: Action
   title: string
   base?: Row
@@ -66,12 +66,10 @@ export function Modal({
   close,
   title,
   children,
-  panel = false,
 }: {
   title: string
   close: () => void
   children: ReactNode
-  panel?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -79,7 +77,6 @@ export function Modal({
   }, [])
   return (
     <dialog
-      className={panel ? 'panel' : ''}
       aria-label={title}
       ref={ref}
       onCancel={(e) => {
@@ -89,7 +86,7 @@ export function Modal({
     >
       <div className="modal-heading">
         <h2>{title}</h2>
-        <button className="icon" aria-label="Close" onClick={close}>
+        <button type="button" className="icon" aria-label="Close" onClick={close}>
           <X />
         </button>
       </div>
@@ -106,7 +103,18 @@ export function Actions({ children }: { children: ReactNode }) {
     </Dialog.Provider>
   )
 }
-function Editor({ task, close }: { task: Task; close: () => void }) {
+export function Editor({
+  task,
+  close,
+  page = false,
+}: {
+  task: Task
+  close: () => void
+  page?: boolean
+}) {
+  const [review, setReview] = useState(false)
+  const [initial] = useState(task)
+  if (page) task = initial
   const { action, base = {}, values = {}, title } = task
   const [mode, choose] = useState(String(base.status ?? 'TRIAL'))
   const assignment = action === 'company.create' || action === 'subscription.assign'
@@ -195,6 +203,10 @@ function Editor({ task, close }: { task: Task; close: () => void }) {
       fail(parsed.error.issues.map((i) => i.path.join('.') + ' — ' + i.message).join(' · '))
       return
     }
+    if (page && !review) {
+      setReview(true)
+      return
+    }
     if (confirm !== action) {
       fail('Type ' + action + ' to confirm.')
       return
@@ -213,7 +225,9 @@ function Editor({ task, close }: { task: Task; close: () => void }) {
         }),
         { command: parsed.data, confirm, requestId },
       )
-      await client.invalidateQueries()
+      // A successful invitation can fill the last seat. Refetch on returning to
+      // the record so a capacity update cannot unmount the one-time setup link.
+      await client.invalidateQueries({ refetchType: page ? 'none' : 'active' })
       task.onSaved?.()
       if (response.token || response.codes) show(response)
       else {
@@ -376,95 +390,132 @@ function Editor({ task, close }: { task: Task; close: () => void }) {
       </label>
     )
   }
-  return (
-    <Modal
-      title={title}
-      close={() => {
-        if (!isSubmitting) close()
-      }}
-    >
-      {result?.codes ? (
-        <Secrets items={result.codes} close={close} />
-      ) : result?.token ? (
-        <div className="stack">
-          <h2>One-time password setup link</h2>
-          <p>Share privately with the intended recipient. This link expires after 24 hours.</p>
-          <code>{location.origin + '/setup#' + result.token}</code>
-          <button onClick={close}>Done</button>
-        </div>
+  const dismiss = () => {
+    if (!isSubmitting) close()
+  }
+  const cancelReview = () => {
+    if (!isSubmitting) {
+      setReview(false)
+      fail('')
+      form.resetField('confirm')
+      form.resetField('otp')
+    }
+  }
+  const confirmation = (
+    <>
+      {' '}
+      {!fresh && (
+        <label>
+          New authenticator or recovery code
+          <input required {...register('otp')} />
+        </label>
+      )}
+      <label>
+        Type {action} to confirm
+        <input required autoComplete="off" {...register('confirm')} />
+      </label>
+      {error && <p role="alert">{error}</p>}
+      <div className="end">
+        <button type="button" onClick={page ? cancelReview : close} disabled={isSubmitting}>
+          Cancel
+        </button>
+        <button className="primary" disabled={isSubmitting}>
+          {isSubmitting ? 'Saving…' : 'Confirm'}
+        </button>
+      </div>
+    </>
+  )
+  const content = result?.codes ? (
+    <Secrets items={result.codes} close={close} />
+  ) : result?.token ? (
+    <div className="stack">
+      <h2>One-time password setup link</h2>
+      <p>Share privately with the intended recipient. This link expires after 24 hours.</p>
+      <code>{location.origin + '/setup#' + result.token}</code>
+      <button onClick={close}>Done</button>
+    </div>
+  ) : (
+    <form className="stack" onSubmit={submit}>
+      {(action === 'plan.save' || action === 'plan.revise') && (
+        <PlanFields form={form} revision={action === 'plan.revise'} />
+      )}
+      {action === 'plan.duplicate' && (
+        <p>Creates an independent draft with a unique name and a copy of the current terms.</p>
+      )}
+      {action === 'plan.status' && base.status === 'ARCHIVED' && (
+        <p>Stop new assignments. Existing subscriptions retain their terms.</p>
+      )}
+      {action === 'plan.status' && base.status === 'PUBLISHED' && (
+        <p>Only new assignments use the newly published terms.</p>
+      )}
+      {action === 'subscription.renew' && (
+        <p>
+          {task.late
+            ? 'Enter the authorized effective date and new expiry.'
+            : 'The next period starts at the existing expiry.'}
+        </p>
+      )}
+      {base.direction === 'DOWNGRADE' && (
+        <p>
+          Select a published plan and next period expiry. Usage will be checked again at cutover.
+        </p>
+      )}
+      {names.includes('planId') && !plans.data?.total && (
+        <p>
+          {plans.isError
+            ? 'Unable to load plans.'
+            : plans.isPending
+              ? 'Loading plans...'
+              : 'Publish a plan before assignment.'}
+        </p>
+      )}
+      {action === 'member.create' && (
+        <p>Owners require email. Other users require a company username.</p>
+      )}
+      {action === 'platform.invite' && (
+        <p>This grants Super Admin access after setup and mandatory MFA enrollment.</p>
+      )}
+      {Array.from(new Set(names.map((v) => (v.includes('.') ? v.split('.')[0]! : 'main')))).map(
+        (group) => (
+          <fieldset key={group}>
+            {group !== 'main' && <legend>{label(group)}</legend>}
+            {names
+              .filter((n) => (group === 'main' ? !n.includes('.') : n.startsWith(group + '.')))
+              .map(field)}
+          </fieldset>
+        ),
+      )}
+      {!page ? (
+        confirmation
+      ) : review ? (
+        <Modal title={'Confirm ' + title} close={cancelReview}>
+          {confirmation}
+        </Modal>
       ) : (
-        <form className="stack" onSubmit={submit}>
-          {(action === 'plan.save' || action === 'plan.revise') && (
-            <PlanFields form={form} revision={action === 'plan.revise'} />
-          )}
-          {action === 'plan.duplicate' && (
-            <p>Creates an independent draft with a unique name and a copy of the current terms.</p>
-          )}
-          {action === 'plan.status' && base.status === 'ARCHIVED' && (
-            <p>Stop new assignments. Existing subscriptions retain their terms.</p>
-          )}
-          {action === 'plan.status' && base.status === 'PUBLISHED' && (
-            <p>Only new assignments use the newly published terms.</p>
-          )}
-          {action === 'subscription.renew' && (
-            <p>
-              {task.late
-                ? 'Enter the authorized effective date and new expiry.'
-                : 'The next period starts at the existing expiry.'}
-            </p>
-          )}
-          {base.direction === 'DOWNGRADE' && (
-            <p>
-              Select a published plan and next period expiry. Usage will be checked again at
-              cutover.
-            </p>
-          )}
-          {names.includes('planId') && !plans.data?.total && (
-            <p>
-              {plans.isError
-                ? 'Unable to load plans.'
-                : plans.isPending
-                  ? 'Loading plans...'
-                  : 'Publish a plan before assignment.'}
-            </p>
-          )}
-          {action === 'member.create' && (
-            <p>Owners require email. Other users require a company username.</p>
-          )}
-          {action === 'platform.invite' && (
-            <p>This grants Super Admin access after setup and mandatory MFA enrollment.</p>
-          )}
-          {Array.from(new Set(names.map((v) => (v.includes('.') ? v.split('.')[0]! : 'main')))).map(
-            (group) => (
-              <fieldset key={group}>
-                {group !== 'main' && <legend>{label(group)}</legend>}
-                {names
-                  .filter((n) => (group === 'main' ? !n.includes('.') : n.startsWith(group + '.')))
-                  .map(field)}
-              </fieldset>
-            ),
-          )}
-          {!fresh && (
-            <label>
-              New authenticator or recovery code
-              <input required {...register('otp')} />
-            </label>
-          )}
-          <label>
-            Type {action} to confirm
-            <input required autoComplete="off" {...register('confirm')} />
-          </label>
+        <>
           {error && <p role="alert">{error}</p>}
           <div className="end">
-            <button type="button" onClick={close} disabled={isSubmitting}>
+            <button type="button" onClick={dismiss}>
               Cancel
             </button>
             <button className="primary" disabled={isSubmitting}>
-              {isSubmitting ? 'Saving…' : 'Confirm'}
+              Review changes
             </button>
           </div>
-        </form>
+        </>
       )}
-    </Modal>
+    </form>
+  )
+  if (!page || result)
+    return (
+      <Modal title={title} close={dismiss}>
+        {content}
+      </Modal>
+    )
+  return (
+    <section className="editor-page stack">
+      <h1>{title}</h1>
+      {content}
+    </section>
   )
 }

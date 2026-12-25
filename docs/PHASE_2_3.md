@@ -38,6 +38,17 @@ The editor uses 1 GB = 1,000 MB. Values must convert exactly to whole MB. Earlie
 
 All 44 workspace lint, typecheck, test and build tasks passed. The default run passed 14 tests and skipped two PostgreSQL cases. A separate run of identity, authentication and plan suites with disposable PostgreSQL databases passed all six tests, including both skipped cases and the assignment versus unpublish race. The isolated Edge portal walkthrough passed with the new plan controls, disabled planned features, mobile flag persistence, revision history, archive, restore and duplicate actions. No customer database was migrated.
 
-## Company dialog verification
+## Routed management pages
 
-The isolated Edge walkthrough checks the centered company popup at 1366 by 655 and checks all eight sections at 385 by 810. It verifies the last active branch controls, adds a branch and a user to fill the test agreement, and confirms that further creation is disabled while editing remains available. The API still checks capacity on writes. The device section remains informational.
+| Screen | Path |
+| --- | --- |
+| Company | `/companies/:id/overview`, with sibling tabs `branches`, `users`, `subscription`, `devices`, `usage`, `activity` and `settings` |
+| Company forms | `/companies/new` and `/companies/:id/edit` |
+| Branch and member forms | `/companies/:id/branches/new` and `/companies/:id/branches/:child/edit`, or use `users` in place of `branches` |
+| Plan catalogue | `/plans`, `/plans/features` and `/plans/:id` |
+| Plan forms | `/plans/new`, `/plans/:id/edit` and `/plans/:id/revision` |
+| Platform user, preferences and subscription | `/platform/:id`, `/settings/edit` and `/subscriptions/:id` |
+
+Use the company Settings tab for account status actions. The list API accepts an optional UUID `recordId` for companies, plans, platform users, subscriptions, branches and members. Branch and member requests still require the parent company ID. All calls go through the existing authenticated admin endpoint.
+
+The isolated Edge walkthrough covers direct reloads, history navigation, breadcrumbs, cancelling a confirmation, and all eight company sections at 385 by 810. It checks the last active branch, fills the test agreement, and checks that editing remains available. The device section remains informational. Reloading an editor restores saved data only.

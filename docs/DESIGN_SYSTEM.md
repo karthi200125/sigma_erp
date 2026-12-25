@@ -8,8 +8,10 @@ Use primary and primaryHover for actions, primarySoft for selected surfaces, bac
 
 Admin layout and interaction styles live in apps/admin/src/style.css. Reuse the shared Card, modal, form editor, filters, status and data table. Keep page-specific values out of JSX. Desktop navigation collapses to the mark. At 900px and below navigation opens as a drawer. Large tables scroll inside their card. Expensive operations need progress and failure states. Show empty data explicitly, including metrics that lack a configured renewal window.
 
-## Admin dialogs
+## Admin navigation and dialogs
 
-Center the shared native dialog in the viewport. Keep the heading and close control visible while the content scrolls. Company details use a wider version of the same dialog. Keep navigation visible during vertical scrolling. On narrow screens the tab strip and data tables scroll horizontally within their own regions. Use the common spacing, typography, border and status tokens.
+Use routed pages for management views and multi-section forms. Keep the sidebar and header mounted and show breadcrumb links back to the list and parent record. The active company section comes from its URL. On narrow screens the tab strip and data tables scroll horizontally within their own regions. Use the common spacing, typography, border and status tokens.
+
+Center short tasks in the shared native dialog. Keep the heading and close control visible while the content scrolls. For a page form, Review changes validates the fields before opening the typed confirmation and any required fresh MFA. Cancelling confirmation returns to the unsaved form. Setup links and recovery codes stay in transient dialogs.
 
 Show capacity beside the action it controls. When a limit prevents adding a branch or user, keep the button visible and disabled, provide a hover explanation and show the reason in text for keyboard and touch users. Read limits from the effective subscription snapshot. The server rechecks usage under the company lock before committing a change.

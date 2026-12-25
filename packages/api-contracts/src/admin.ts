@@ -188,6 +188,7 @@ export const command = z.discriminatedUnion('action', [
 export type Command = z.infer<typeof command>
 export const request = z.strictObject({ requestId: id, command, confirm: name })
 export const query = z.strictObject({
+  recordId: id.optional(),
   page: z.int().min(1).max(1000000).default(1),
   size: z.int().min(1).max(250).default(20),
   search: optional,

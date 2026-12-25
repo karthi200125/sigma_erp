@@ -1,6 +1,6 @@
 import { Features } from './plan-fields'
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Building2,
@@ -119,20 +119,9 @@ function Settings() {
                 : 'No preferences configured.'}
           </p>
         )}
-        <button
-          disabled={!prefs.data}
-          onClick={() =>
-            act({
-              title: 'Platform preferences',
-              action: 'settings.save',
-              values: {
-                value: { name: 'Sigma ERP', graceDays: 7, renewalDays: 7, trialDays: 14, ...value },
-              },
-            })
-          }
-        >
+        <Link className="button" to="/settings/edit">
           Edit settings
-        </button>
+        </Link>
       </Card>
       <Card className="block">
         <h2>Account & security</h2>
@@ -200,7 +189,7 @@ export function Pages({ page, title }: { page: string; title: string }) {
     : typeof prefs?.renewalDays === 'number'
       ? prefs.renewalDays
       : 7
-  const [features, setFeatures] = useState(false)
+  const features = useLocation().pathname === '/plans/features'
   const dash = page === 'dashboard'
   return (
     <>
@@ -214,35 +203,16 @@ export function Pages({ page, title }: { page: string; title: string }) {
             </button>
           )}
           {(dash || page === 'plans') && (
-            <button
-              onClick={() =>
-                act({
-                  title: 'Create plan',
-                  action: 'plan.save',
-                  values: {
-                    terms: { currency: 'INR', trialDays: prefs?.trialDays ?? 14 },
-                  },
-                })
-              }
-            >
+            <Link className="button" to="/plans/new">
               <Plus />
               Create plan
-            </button>
+            </Link>
           )}
           {(dash || page === 'companies') && (
-            <button
-              className="primary"
-              onClick={() =>
-                act({
-                  title: 'Add company',
-                  action: 'company.create',
-                  values: { branch: { isHeadOffice: true } },
-                })
-              }
-            >
+            <Link className="button primary" to="/companies/new">
               <Plus />
               Add company
-            </button>
+            </Link>
           )}
         </div>
       </div>
@@ -288,12 +258,16 @@ export function Pages({ page, title }: { page: string; title: string }) {
       {page === 'plans' && (
         <>
           <div className="tabs" aria-label="Plan management">
-            <button aria-pressed={!features} onClick={() => setFeatures(false)}>
+            <Link className="button" aria-current={!features ? 'page' : undefined} to="/plans">
               Plans
-            </button>
-            <button aria-pressed={features} onClick={() => setFeatures(true)}>
+            </Link>
+            <Link
+              className="button"
+              aria-current={features ? 'page' : undefined}
+              to="/plans/features"
+            >
               Features
-            </button>
+            </Link>
           </div>
           {features ? <Features /> : <Records list="plans" />}
         </>

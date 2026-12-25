@@ -26,8 +26,23 @@ export function display(r: Row, k: string) {
   if (v === null || v === undefined || v === '') return '—'
   if (v === 'UNLIMITED') return 'Unlimited'
   if (typeof v === 'boolean') return v ? 'Yes' : 'No'
-  if (typeof v === 'object') return JSON.stringify(v, null, 2)
-  if (['createdAt', 'starts', 'ends', 'lastLogin', 'lastUsed', 'expiresAt', 'paid'].includes(k))
+  if (Array.isArray(v)) return v.join(', ') || 'None'
+  if (typeof v === 'object') return 'View details'
+  if (
+    [
+      'createdAt',
+      'starts',
+      'ends',
+      'lastLogin',
+      'lastUsed',
+      'expiresAt',
+      'paid',
+      'graceEnds',
+      'nextEnds',
+      'updatedAt',
+      'publishedAt',
+    ].includes(k)
+  )
     return new Date(String(v)).toLocaleString('en-GB', {
       dateStyle: 'medium',
       ...(k === 'createdAt' && !('outcome' in r) ? {} : { timeStyle: 'short' }),

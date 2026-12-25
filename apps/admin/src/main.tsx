@@ -35,6 +35,7 @@ import { theme } from '@saree/design-tokens'
 import { SigmaIcon, installSigmaIcon, SigmaLogo } from '@saree/ui-desktop'
 import { SessionProvider, useSession, logout } from './session'
 import { lazy, Suspense } from 'react'
+const Management = lazy(() => import('./management'))
 const Pages = lazy(() => import('./pages').then(({ Pages }) => ({ default: Pages })))
 import { Actions } from './actions'
 const groups = [
@@ -64,11 +65,11 @@ function AppShell() {
     [drawer, open] = useState(false)
   const { pathname } = useLocation()
   const { user } = useSession()
-  const group = groups.find(([, ...links]) => links.some(([key]) => pathname === '/' + key))
-  const title = group
-    ?.slice(1)
-    .find((item) => typeof item !== 'string' && '/' + item[0] === pathname)
+  const root = pathname.split('/')[1]
+  const group = groups.find(([, ...links]) => links.some(([key]) => root === key))
+  const title = group?.slice(1).find((item) => typeof item !== 'string' && item[0] === root)
   useEffect(() => {
+    window.scrollTo(0, 0)
     open(false)
     document.querySelectorAll('details[open]').forEach((el) => el.removeAttribute('open'))
   }, [pathname])
@@ -134,7 +135,7 @@ function AppShell() {
         </details>
       </header>
       <main>
-        <Actions>
+        <Actions key={pathname}>
           <Routes>
             {groups.map(([, ...links]) =>
               links.map(([key, title]) => (
@@ -145,6 +146,24 @@ function AppShell() {
                 />
               )),
             )}
+
+            <Route
+              path="plans/features"
+              element={<Pages page="plans" title="Plans & Features" />}
+            />
+            {[
+              'companies/new',
+              'plans/new',
+              'settings/edit',
+              'companies/:id/:tab?',
+              'companies/:id/:tab/new',
+              'companies/:id/:tab/:child/edit',
+              'plans/:id/:tab?',
+              'platform/:id',
+              'subscriptions/:id',
+            ].map((path) => (
+              <Route key={path} path={path} element={<Management section={root!} />} />
+            ))}
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </Actions>

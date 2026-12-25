@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { type Row, terms, type Command } from '@saree/api-contracts/admin'
@@ -108,18 +109,9 @@ export function PlanDetails({ row, act }: { row: Row; act: ReturnType<typeof use
     </button>
   )
   const edit = (title: string, revise: boolean) => (
-    <button
-      onClick={() =>
-        act({
-          title: title + ' - ' + name,
-          action: revise ? 'plan.revise' : 'plan.save',
-          base,
-          values: { ...(!revise ? { name } : {}), terms: row.draftTerms ?? row.terms },
-        })
-      }
-    >
+    <Link className="button primary" to={'/plans/' + row.id + (revise ? '/revision' : '/edit')}>
       {title}
-    </button>
+    </Link>
   )
   return (
     <div className="stack">

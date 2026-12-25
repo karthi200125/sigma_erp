@@ -88,11 +88,13 @@ button:disabled {
   opacity: 0.5;
   cursor: default;
 }
+.primary.button,
 button.primary {
   background: var(--primary);
   border-color: var(--primary);
   color: var(--surface);
 }
+.primary.button:hover,
 button.primary:not(:disabled):hover {
   background: var(--primaryHover);
 }
@@ -253,7 +255,7 @@ nav a {
   color: var(--secondary);
 }
 nav a.active,
-.tabs [aria-pressed='true'] {
+.tabs [aria-current='page'] {
   background: var(--primarySoft);
   color: var(--primary);
   font-weight: 600;
@@ -482,10 +484,7 @@ dialog::backdrop,
 .shade {
   background: #10182866;
 }
-dialog.panel {
-  width: min(1024px, 94vw);
-  height: min(800px, 92dvh);
-}
+
 .modal-heading {
   display: flex;
   align-items: center;
@@ -518,79 +517,77 @@ dialog.panel {
 .block > button {
   align-self: flex-start;
 }
-.modal-body .actions:empty {
+:is(.modal-body, .management) .actions:empty {
   display: none;
 }
-.modal-body .actions {
+:is(.modal-body, .management) .actions {
   padding-bottom: var(--gap);
   border-bottom: var(--line);
 }
-.modal-body label,
-.modal-body fieldset,
-.modal-body dl > div {
+:is(.modal-body, .management) label,
+:is(.modal-body, .management) fieldset,
+:is(.modal-body, .management) dl > div {
   min-width: 0;
 }
-.modal-body fieldset {
+:is(.modal-body, .management) fieldset {
   align-items: end;
 }
-.modal-body fieldset:not(.plan-group) {
+:is(.modal-body, .management) fieldset:not(.plan-group) {
   padding: var(--gap);
   border: var(--line);
   border-radius: var(--radius);
 }
-.modal-body legend {
+:is(.modal-body, .management) legend {
   padding-inline: var(--unit);
 }
-.modal-body .end {
+:is(.modal-body, .management) .end {
   border-top: var(--line);
   padding-top: var(--gap);
 }
-.modal-body .pagination {
+:is(.modal-body, .management) .pagination {
   flex-wrap: wrap;
 }
-.modal-body dl dl {
+:is(.modal-body, .management) dl dl {
   margin-top: var(--small);
   grid-template-columns: 1fr;
 }
-.modal-body dl > div:has(dl) {
+:is(.modal-body, .management) dl > div:has(dl) {
   grid-column: 1/-1;
 }
-.modal-body dl > div:has(dl) > dd > dl {
+:is(.modal-body, .management) dl > div:has(dl) > dd > dl {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
 }
-.modal-body dd {
+:is(.modal-body, .management) dd {
   margin-top: var(--unit);
   font-weight: 500;
 }
-.modal-body button:disabled {
+:is(.modal-body, .management) button:disabled {
   cursor: not-allowed;
 }
-.modal-body button.primary:disabled {
+:is(.modal-body, .management) button.primary:disabled {
   background: var(--background);
   color: var(--secondary);
   border-color: var(--border);
   opacity: 1;
 }
-.modal-body span[title] > button:disabled {
+:is(.modal-body, .management) span[title] > button:disabled {
   pointer-events: none;
 }
-.modal-body span[title] {
+:is(.modal-body, .management) span[title] {
   cursor: not-allowed;
 }
-.panel .modal-body {
-  padding-top: 0;
-}
-.panel .tabs {
+
+.company-page .tabs {
   position: sticky;
-  top: 0;
-  z-index: 4;
+  top: var(--header);
+  z-index: 2;
   flex-wrap: wrap;
   background: var(--surface);
   padding-block: var(--space);
   gap: var(--unit);
   overflow: visible;
 }
-.panel .tabs button {
+.company-page .tabs .button {
   flex: 1 0 auto;
 }
 .usage-grid,
@@ -676,13 +673,13 @@ dialog.panel {
   .overview-grid {
     grid-template-columns: 1fr;
   }
-  .panel .tabs {
+  .company-page .tabs {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
   }
 }
 @media (max-width: 620px) {
-  .panel .tabs {
+  .company-page .tabs {
     display: flex;
     flex-wrap: nowrap;
     overflow: auto;
@@ -697,14 +694,14 @@ dialog.panel {
   .usage-item progress {
     grid-column: 1/-1;
   }
-  .modal-body .filters form {
+  :is(.modal-body, .management) .filters form {
     min-width: 0;
   }
-  .modal-body .filters input {
+  :is(.modal-body, .management) .filters input {
     min-width: 0;
     max-width: 100%;
   }
-  .modal-body .actions button {
+  :is(.modal-body, .management) .actions button {
     white-space: normal;
   }
 }
@@ -712,7 +709,7 @@ dialog.panel {
   border-bottom: var(--line);
   padding-bottom: var(--small);
 }
-.tabs button {
+.tabs .button {
   border: none;
 }
 dt {
@@ -884,4 +881,80 @@ section.plan-group {
   font-size: var(--caption);
   border-radius: var(--radius);
   padding: var(--unit) var(--small);
+}
+
+.trail,
+.trail span {
+  display: flex;
+  align-items: center;
+  gap: var(--small);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.trail {
+  font-size: var(--table);
+  color: var(--secondary);
+}
+.trail a {
+  color: var(--primary);
+  font-weight: 500;
+}
+.trail a:hover {
+  text-decoration: underline;
+}
+.trail span,
+.management h1 {
+  overflow-wrap: anywhere;
+}
+.management,
+.company-page,
+.management .stack {
+  min-width: 0;
+}
+.management > .button,
+.management > button,
+.company-page > .button,
+.company-page > button {
+  align-self: flex-start;
+}
+.management .detail-group,
+.management fieldset,
+.company-page .tabs,
+.management .usage-item {
+  background: var(--surface);
+}
+.company-page .tabs {
+  padding-inline: var(--small);
+  border: var(--line);
+  border-radius: var(--radius);
+}
+.editor-page {
+  max-width: 960px;
+  width: 100%;
+}
+.editor-page .end {
+  padding: var(--gap);
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+.management .detail-group {
+  overflow-wrap: anywhere;
+}
+.management .detail-group > dl {
+  gap: var(--gap);
+}
+.management .detail-group > dl > div {
+  padding-bottom: var(--small);
+  border-bottom: var(--line);
+}
+@media (max-width: 620px) {
+  .management .actions .button {
+    white-space: normal;
+  }
+  .editor-page .end {
+    flex-wrap: wrap;
+  }
+  .management .trail {
+    gap: var(--unit);
+  }
 }

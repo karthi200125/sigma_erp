@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
 export async function verifyRecords(page) {
   const button = (name) => page.getByRole('button', { name, exact: true })
-  const click = async (name) => button(name).click()
-  const link = (name) => page.getByRole('link', { name, exact: true }).click()
-  const field = (name, value) => page.locator('dialog[open] [name="' + name + '"]').fill(value)
+  const click = async (name) =>
+    button(name)
+      .or(page.locator('main').getByRole('link', { name, exact: true }))
+      .click()
+  const link = (name) => page.locator('aside').getByRole('link', { name, exact: true }).click()
+  const field = (name, value) => page.locator('main [name="' + name + '"]').fill(value)
   const details = async (name) =>
-    (name === 'Standard' ? page.locator('dialog.panel') : page)
+    page
       .getByRole('row')
       .filter({ hasText: name })
       .first()
@@ -13,6 +16,12 @@ export async function verifyRecords(page) {
       .click()
   const confirm = async (action) => {
     console.log('Checking', action)
+    if (
+      ['company.edit', 'branch.save', 'member.create', 'member.edit', 'settings.save'].includes(
+        action,
+      )
+    )
+      await click('Review changes')
     await field('confirm', action)
     const [response] = await Promise.all([
       page.waitForResponse((r) => r.url().endsWith('/command')),
@@ -24,26 +33,27 @@ export async function verifyRecords(page) {
   const close = () => button('Close').last().click()
   const date = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 16)
   await page.getByRole('button', { name: /Test Textiles/ }).click()
-  async function checkDialog() {
-    const dialog = page.locator('dialog[open]').last()
-    await dialog.waitFor()
-    const bounds = await dialog.evaluate((el) => {
-      const r = el.getBoundingClientRect(),
-        body = el.querySelector('.modal-body')
-      return [
-        Math.abs(r.left + r.right - innerWidth),
-        Math.abs(r.top + r.bottom - innerHeight),
-        body.scrollWidth - body.clientWidth,
-      ]
-    })
+  async function checkPage() {
+    await page.locator('main h1').waitFor()
+    assert.equal(await page.locator('dialog[open]').count(), 0)
     assert.ok(
-      bounds.every((n) => n <= 2),
-      'Dialog center and overflow ' + bounds,
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      'Page overflow ' + page.url(),
     )
   }
-  await button('Overview').waitFor()
+  await page.locator('.company-page').waitFor()
+  await click('Branches')
+  await page.reload()
+  await button('Add branch').waitFor()
+  await click('Users')
+  await button('Add user').waitFor()
+  await page.goBack()
+  await button('Add branch').waitFor()
+  await page.goForward()
+  await button('Add user').waitFor()
+  await click('Overview')
   await page.setViewportSize({ width: 1366, height: 655 })
-  await checkDialog()
+  await checkPage()
   await page.screenshot({ path: '../../.turbo/dialog-overview.png' })
   await page.setViewportSize({ width: 385, height: 810 })
   for (const tab of [
@@ -57,12 +67,19 @@ export async function verifyRecords(page) {
     'Settings',
   ]) {
     await click(tab)
-    await checkDialog()
+    await page
+      .locator('.tabs [aria-current=page]')
+      .getByText(tab, { exact: true })
+      .or(page.locator('.tabs [aria-current=page]').filter({ hasText: tab }))
+      .first()
+      .waitFor()
+    await checkPage()
   }
   await page.setViewportSize({ width: 1366, height: 655 })
   await click('Settings')
   await click('Edit company information')
-  await checkDialog()
+  await page.locator('.editor-page').waitFor()
+  await checkPage()
   await field('company.city', 'Erode')
   await confirm('company.edit')
   await click('Overview')
@@ -76,7 +93,7 @@ export async function verifyRecords(page) {
   await field('branch.code', 'BR')
   await field('branch.name', 'Showroom')
   await confirm('branch.save')
-  await page.locator('#branch-reason').waitFor()
+  await page.locator('#capacity-reason').waitFor()
   assert.ok(await button('Add branch').isDisabled())
   await page.screenshot({ path: '../../.turbo/dialog-branches.png' })
   await details('Showroom')
@@ -100,7 +117,7 @@ export async function verifyRecords(page) {
   } finally {
     await userPage.close()
   }
-  await page.locator('#user-reason').waitFor()
+  await page.locator('#capacity-reason').waitFor()
   assert.ok(await button('Add user').isDisabled())
   await details('sales')
   await click('Edit role & branches')
@@ -112,28 +129,30 @@ export async function verifyRecords(page) {
   await field('ends', date(28))
   await field('reason', 'Approved test extension')
   await confirm('subscription.extend')
-  await details('Standard')
   await click('Assign paid plan')
   await page.locator('select[name=planId]').selectOption({ label: 'Standard' })
   await field('starts', date(-1))
   await field('ends', date(6))
   await confirm('subscription.assign')
-  await details('Standard')
   await click('Record payment')
   await field('paid', date(-1))
   await field('reference', 'Receipt-101')
   await field('amount', '21.55')
   await field('method', 'Cash')
   await confirm('payment.record')
+  await click('Company subscription')
   await page.getByText('Receipt-101', { exact: true }).waitFor()
   await click('Activity')
   await page.getByText('payment.record', { exact: true }).waitFor()
-  await close()
+  await click('Settings')
   for (const action of ['Suspend', 'Activate', 'Archive', 'Restore', 'Activate']) {
-    await details('Test Textiles')
     await click(action)
     await confirm('company.status')
   }
+  await page
+    .getByRole('navigation', { name: 'Breadcrumb' })
+    .getByText('Companies', { exact: true })
+    .click()
   await page.getByRole('searchbox').fill('no-such-company')
   await click('Search')
   await page.getByText('No records found').waitFor()
@@ -143,13 +162,13 @@ export async function verifyRecords(page) {
   const [download] = await Promise.all([page.waitForEvent('download'), click('Export CSV')])
   assert.equal(await download.failure(), null)
   await link('Subscriptions & Billing')
+  await details('Test Textiles')
   for (const action of [
     'Suspend subscription',
     'Resume subscription',
     'Renew subscription',
     'Cancel at period end',
   ]) {
-    await details('Test Textiles')
     await click(action)
     if (action === 'Renew subscription') {
       await field('ends', date(35))

@@ -73,6 +73,11 @@ function source(list: List, q: Query, actor: string) {
 }
 export async function read(db: Tx, list: List, q: Query, actor: string) {
   const conditions: SQL[] = [sql`true`]
+  if (q.recordId) {
+    if (!['companies', 'plans', 'platform', 'subscriptions', 'branches', 'members'].includes(list))
+      throw new Conflict()
+    conditions.push(sql`id=${q.recordId}`)
+  }
   if (q.search)
     conditions.push(
       list === 'companies'
