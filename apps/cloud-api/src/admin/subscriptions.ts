@@ -17,7 +17,7 @@ const cleared = { nextPlanId: null, nextEnds: null, nextTerms: null }
 async function clock(db: Tx) {
   const [row] = await db
     .select({
-      instant: sql<number>`floor(extract(epoch from now())*1000)::float8`,
+      instant: sql<number>`floor(extract(epoch from statement_timestamp())*1000)::float8`,
       grace: s.graceDays,
     })
     .from(sql`(select 1) clock`)
@@ -63,10 +63,10 @@ async function save(
 // before a later mutation can change the usage that determined the outcome.
 export async function settle(db: Tx, companyId: string, actor: string) {
   const sub = await current(db, companyId)
-  if (!sub?.nextPlanId || !sub.nextEnds) return
+  if (!sub?.nextPlanId || !sub.nextEnds || !sub.ends) return
   const [projection] = await db
     .select({
-      due: sql<boolean>`now()>=${sub.ends.toISOString()}::timestamptz`,
+      due: sql<boolean>`statement_timestamp()>=${sub.ends.toISOString()}::timestamptz`,
       plan: sql<string>`plan_id`,
     })
     .from(sql`${s.effectiveSubscriptions} effective`)
@@ -88,14 +88,16 @@ export async function settle(db: Tx, companyId: string, actor: string) {
 export async function assign(db: Tx, companyId: string, x: Assignment, actor: string) {
   const old = await current(db, companyId)
   const { now } = await clock(db)
-  const cancelled = old && (old.status === 'CANCELLED' || (old.cancelAtEnd && old.ends <= now))
+  const cancelled =
+    old && (old.status === 'CANCELLED' || (old.cancelAtEnd && old.ends && old.ends <= now))
   const usedTrial = old && (old.trialUsed || old.status === 'TRIAL')
   if (old && !cancelled && (old.status !== 'TRIAL' || old.suspended || old.cancelAtEnd))
     throw new Conflict()
   const plan = await planFor(db, x.planId)
   const trial = x.status === 'TRIAL'
-  if (trial && (usedTrial || !x.manualTrial || x.starts || x.ends)) throw new Conflict()
-  if (!trial && (!x.starts || !x.ends || x.manualTrial)) throw new Conflict()
+  if (trial && (usedTrial || !!x.manualTrial === !!x.pendingTrial || x.starts || x.ends))
+    throw new Conflict()
+  if (!trial && (!x.starts || !x.ends || x.manualTrial || x.pendingTrial)) throw new Conflict()
   const starts = trial ? now : new Date(x.starts!)
   const ends = trial
     ? new Date(+starts + terms.parse(plan.terms).trialDays * day)
@@ -103,16 +105,18 @@ export async function assign(db: Tx, companyId: string, x: Assignment, actor: st
   if (!Number.isFinite(+ends) || ends <= starts || ends <= now) throw new Conflict()
   checkLimits(
     plan.terms,
-    x.action === 'company.create' ? { branches: 1, members: 1 } : await usage(db, companyId),
+    x.action === 'company.create'
+      ? { branches: 1, members: 1, devices: 0 }
+      : await usage(db, companyId),
   )
   const values = {
     companyId,
     status: x.status,
     planId: plan.id,
     terms: plan.terms,
-    starts,
-    ends,
-    trialUsed: !!usedTrial || trial,
+    starts: x.pendingTrial ? null : starts,
+    ends: x.pendingTrial ? null : ends,
+    trialUsed: !!usedTrial || (trial && !x.pendingTrial),
     suspended: false,
     cancelAtEnd: false,
     ...cleared,
@@ -127,6 +131,7 @@ export async function assign(db: Tx, companyId: string, x: Assignment, actor: st
 export async function transition(db: Tx, x: Transition, actor: string) {
   const sub = requireRow(await current(db, x.companyId))
   const { now, grace } = await clock(db)
+  if (!sub.starts || !sub.ends) throw new Conflict()
   const paid = sub.status === 'ACTIVE'
   const cutoff = +sub.ends + (paid ? grace : 0)
   if (
@@ -236,4 +241,22 @@ export async function transition(db: Tx, x: Transition, actor: string) {
     }
   }
   await save(db, sub, actor, x.action, meta)
+}
+
+// Invoked only inside a successful desktop registration transaction.
+export async function activateTrial(db: Tx, companyId: string, deviceId: string) {
+  const sub = requireRow(await current(db, companyId))
+  if (sub.status !== 'TRIAL' || sub.starts || sub.ends || sub.suspended || sub.trialUsed)
+    throw new Conflict()
+  const { now } = await clock(db)
+  const ends = new Date(+now + terms.parse(sub.terms).trialDays * day)
+  if (!Number.isFinite(+ends) || ends <= now) throw new Conflict()
+  await save(
+    db,
+    { ...sub, starts: now, ends, trialUsed: true },
+    deviceId,
+    'subscription.trial.started',
+    { actorType: 'device' },
+  )
+  await event(db, 'subscription.trial.started', undefined, deviceId, 'success', companyId)
 }

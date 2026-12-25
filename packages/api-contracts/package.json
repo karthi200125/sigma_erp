@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./path": "./src/path.ts",
+    "./devices": "./src/devices.ts",
     "./admin": "./src/admin.ts"
   },
   "scripts": {

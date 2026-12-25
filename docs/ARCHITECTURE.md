@@ -35,8 +35,16 @@ Company registration -> Owner invitation -> Trial or subscription -> Device acti
 
 Registration will issue a one-use, expiring invitation tied to the intended company and owner email. Redeeming it must establish the initial owner securely. The portal now creates companies and issues setup invitations. Each computer will redeem a separate single-use activation code under subscription device limits. The resulting trusted device record selects the company, branch, connection mode and company-branded login. A computer never receives user roles.
 
-In server mode an independent Windows Service will own local storage and authentication. LAN clients will use the enrolled service over authenticated TLS. Cloud clients will connect directly to the Worker. Logout must leave device registration and the service running. Offline license validation, revocation windows, offline subscription enforcement, activation, onboarding and the Windows installer remain planned.
+In server mode an independent Windows Service will own local storage and authentication. LAN clients will use the enrolled service over authenticated TLS. Cloud clients will connect directly to the Worker. Logout must leave device registration and the service running. Offline license validation, revocation windows, offline subscription enforcement, desktop activation UI, onboarding and the Windows installer remain planned.
 
 ## Online administration
 
 apps/admin is an independent SPA. It shares branding, design tokens, the browser client and Zod contracts. It never imports Worker or database drivers. The client uses same-origin requests under /api/v1/admin. Each request runs in the existing Worker against PostgreSQL. Hono validates origin, challenge or session and platform role. Mutations and their success events commit together. Local customer services have no admin endpoints. The portal exposes platform metadata and membership management only.
+
+## Activation and customer distribution
+
+The Worker owns one activation service for all entry points. The Super Admin route verifies the platform role, origin, session and fresh MFA. Customer issuance accepts an active owner session for the future website, or a company owner or administrator acting on an authorized workspace from ERP settings. The server resolves role and branch assignments from PostgreSQL. No request can choose its privilege level. Customer paths currently expose issuance only. The desktop branch-bound session adapter still relies on the existing development workspace configuration.
+
+The future public website will support self-service company registration, verified email/mobile onboarding, automatic pending trials, published plans, account management, software downloads and private activation-code delivery. Super Admin-assisted registration and manual assignment remain available. Neither a delivery channel nor the website is implemented in this phase.
+
+An activation transaction acquires the same company lock as subscription changes, verifies the branch, resolves cutover and validates capacity. It atomically records the registration, retires any predecessor, consumes the code, starts an eligible trial and audits the result. Online workspace retrieval checks the independent device credential. A local server registration identifies authority only. It conveys no LAN address, user role or offline license. See [API and retry protocol](ACTIVATION.md).

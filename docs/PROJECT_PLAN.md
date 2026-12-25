@@ -17,3 +17,16 @@ Implemented for local evaluation are the branded online shell, password and MFA 
 Partial areas include onboarding by private link, authenticated session recovery, multi-company profile editing, member removal by deactivation and grant removal, manual plan assignment and dashboard queries. Plan and branch selectors currently load the first 250 choices. No automatic email delivery, company logo upload, owner transfer, TOTP replacement or deployment-mode change is provided. Cloud subscription transitions and capacity rules are implemented for isolated evaluation. See [verification](PHASE_2_3.md). No customer business records are exposed.
 
 Before release test a real Neon development branch, production-like Access controls, real authenticators and recovery procedures, concurrent writes, rollback, capacity limits and permission policies. Local service enrollment, synchronization, offline licensing, payment gateways and GST invoicing remain later work.
+
+## Phase 2.4.1 and future distribution
+
+The backend supports one-time codes, device credentials, company-wide device limits, local server authority, trial start, replacement, revocation and history. See [activation](ACTIVATION.md). The admin portal, public website customer portal and company desktop settings will all call the same activation service. Super Admins can assist with registration and manual subscription assignment. Verified company owners will issue codes through the website. Authorized owners and company administrators will issue them from desktop settings.
+
+Plan self-service company registration with verified email and mobile onboarding, automatic pending trial assignment, a published plan catalogue, customer account management, software downloads and private code delivery. Desktop and management screens, the Windows installer, LAN discovery, delivery channels, payment gateway, synchronization and signed offline enforcement are separate future work.
+
+## Future business modules
+
+- Legacy software migration, Excel and CSV imports, opening balances and historical data migration.
+- Banking integration, direct bulk NEFT payments, approval workflows and automatic payment reconciliation.
+
+These modules require their own requirements and approval. No banking or import code is included here.

@@ -7,3 +7,4 @@ export * from './password'
 
 export * from './admin'
 export * from './subscription-access'
+export * from './devices'

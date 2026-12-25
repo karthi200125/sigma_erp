@@ -1,0 +1,79 @@
+import { Hono, type Context } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
+import { devicePaths, activateRequest } from '@saree/api-contracts/devices'
+import { digest } from '@saree/db-postgres'
+import { transaction, Conflict, type Run, type Tx } from '../admin/core'
+import { authenticate, throttle, type Principal } from '../auth/store'
+import { type Env, workspace } from '../auth/middleware'
+import { activate, resolve } from './activation'
+import { manage } from './management'
+import { record } from './scope'
+
+export async function managementResponse(
+  c: Context<Env>,
+  db: Tx,
+  p: Principal,
+  body: unknown,
+  platform: boolean,
+) {
+  const result = await manage(db, p, body, platform)
+  if ('status' in result && 'code' in result) return c.json({ code: result.code }, result.status)
+  return c.json(result)
+}
+
+export function deviceRouter(run: Run = transaction) {
+  const app = new Hono<Env>()
+  app.use(
+    '/api/v1/devices/*',
+    async (c, next) => {
+      c.header('Cache-Control', 'no-store')
+      if (c.req.header('Content-Type') !== 'application/json')
+        return c.json({ code: 'INVALID_REQUEST' }, 400)
+      await next()
+    },
+    bodyLimit({ maxSize: 4096, onError: (c) => c.json({ code: 'INVALID_REQUEST' }, 400) }),
+  )
+  app.onError((error, c) => {
+    if (
+      error instanceof Conflict ||
+      (error as { cause?: { code?: string } }).cause?.code === '23505'
+    )
+      return c.req.path === devicePaths.activate
+        ? c.json({ code: 'ACTIVATION_DENIED' }, 401)
+        : c.json({ code: 'CONFLICT' }, 409)
+    return c.json({ code: 'UNAVAILABLE' }, 503)
+  })
+  app.post(devicePaths.manage, async (c) =>
+    run(c.env, async (db) => {
+      const token = /^Bearer ([a-f0-9]{64})$/.exec(c.req.header('Authorization') ?? '')?.[1]
+      const p = token && (await authenticate(db, await digest(token), workspace(c)))
+      if (!p || p.account.platform || p.account.mustChangePassword)
+        return c.json({ code: 'UNAUTHENTICATED' }, 401)
+      return managementResponse(c, db, p, await c.req.json().catch(() => null), false)
+    }),
+  )
+  app.post(devicePaths.workspace, async (c) =>
+    run(c.env, async (db) => {
+      const token = /^Device ([a-f0-9]{64})$/.exec(c.req.header('Authorization') ?? '')?.[1]
+      const result = token && (await resolve(db, token))
+      return result ? c.json(result) : c.json({ code: 'UNAUTHENTICATED' }, 401)
+    }),
+  )
+  app.post(devicePaths.activate, async (c) => {
+    const ip = await digest('device-activation:' + (c.req.header('CF-Connecting-IP') ?? 'local'))
+    // Commit the throttle even if registration subsequently rolls back.
+    const gate = await run(c.env, async (db) => {
+      if (await throttle(db, ip, 60)) return c.body(null, 204)
+      await record(db, undefined, 'rate_limited', undefined, undefined, undefined, undefined, true)
+      return c.json({ code: 'RATE_LIMITED' }, 429)
+    })
+    if (gate.status !== 204) return gate
+    const input = activateRequest.safeParse(await c.req.json().catch(() => null))
+    if (!input.success) return c.json({ code: 'INVALID_REQUEST' }, 400)
+    return run(c.env, async (db) => {
+      const result = await activate(db, input.data)
+      return result ? c.json(result) : c.json({ code: 'ACTIVATION_DENIED' }, 401)
+    })
+  })
+  return app
+}

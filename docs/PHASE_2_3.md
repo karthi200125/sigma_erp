@@ -1,6 +1,6 @@
 # Phase 2.3 verification
 
-Status is open. No deployment or change to Neon, existing accounts or customer data was performed. Review and apply migration 0003_subscription_policy through the normal database migration process before using the updated API on a persistent database. See [approved rules](DECISIONS.md#approved-subscription-and-capacity-rules) and [local test commands](DEVELOPMENT.md).
+Status is open. No deployment or change to Neon, existing accounts or customer data was performed. Migration 0003_subscription_policy was subsequently applied to the configured development database to resolve the login schema mismatch. The read-only login lookup then passed. See [approved rules](DECISIONS.md#approved-subscription-and-capacity-rules) and [local test commands](DEVELOPMENT.md).
 
 ## Isolated checks
 

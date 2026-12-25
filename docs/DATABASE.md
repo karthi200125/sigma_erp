@@ -56,3 +56,11 @@ Prices and manual amounts are validated decimal strings with up to two fractiona
 Review migration 0003_subscription_policy before starting the updated API. It extends subscriptions and audit events. Apply migrations through the existing migration runner. Existing databases were not migrated during isolated verification.
 
 The company row serializes administrative changes. The subscription revision guards stale transitions. The effective subscription query projects expiry, cancellation and scheduled plan changes at database time. The first successful company mutation after cutover persists the outcome and writes history. Branches and active memberships must be counted under the same lock before writes. See [approved rules](DECISIONS.md#approved-subscription-and-capacity-rules).
+
+## Migration 0004_device_activation
+
+Review and apply this migration before running the updated cloud backend. It allows null subscription dates only as a pair for a pending trial. Existing dated agreements stay unchanged. A company license links to the existing scoped subscription and is allocated with the first code.
+
+The registered_devices table also represents branch server registrations. A partial unique index enforces one active SERVER per branch. Another prevents duplicate active installations. Device credentials are separate and deleted on retirement. The registration remains for history. Composite foreign keys on activation_codes preserve company, branch and type for both the resulting and replaced devices. The scoped auth_events index supports activation and revocation history. The existing subscription history records trial start.
+
+Use the normal operator migration command. No new seed or bootstrap is required. Test restoration from a backup before production use.

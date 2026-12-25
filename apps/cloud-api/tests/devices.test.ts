@@ -1,0 +1,373 @@
+import { redeem } from '../src/admin/members'
+import { Hono } from 'hono'
+import { admin } from '../src/admin/routes'
+import type { Run } from '../src/admin/core'
+import type { Env } from '../src/auth/middleware'
+import { deviceRouter } from '../src/devices/routes'
+import { activationResult, devicePaths as paths } from '@saree/api-contracts/devices'
+import { it, expect } from 'vitest'
+import { env } from 'node:process'
+import { drizzle as postgres } from 'drizzle-orm/node-postgres'
+import { migrate as migratePostgres } from 'drizzle-orm/node-postgres/migrator'
+import { PGlite } from '@electric-sql/pglite'
+import { drizzle } from 'drizzle-orm/pglite'
+import { migrate } from 'drizzle-orm/pglite/migrator'
+import { eq } from 'drizzle-orm'
+import * as s from '@saree/db-postgres'
+import { companyPermissions } from '@saree/permissions'
+import { command, query, type List } from '@saree/api-contracts/admin'
+import { execute } from '../src/admin/commands'
+import { Conflict } from '../src/admin/core'
+import { read } from '../src/admin/read'
+import { authenticate, identity } from '../src/auth/store'
+import { issue } from '../src/auth/sessions'
+
+it('isolates registration, retries, revocation, competing devices and trial activation', async () => {
+  const url = env.SAREE_TEST_DATABASE_URL
+  if (url && !new URL(url).pathname.startsWith('/saree_test_'))
+    throw new Error('Disposable database required')
+  const remote = url ? postgres(url) : undefined
+  const pg = remote ? undefined : new PGlite()
+  try {
+    const config = { migrationsFolder: '../../packages/db-postgres/migrations' }
+    const local = pg && drizzle(pg)
+    if (remote) await migratePostgres(remote, config)
+    else await migrate(local!, config)
+    const db = remote ?? local!
+    const id = () => crypto.randomUUID(),
+      actor = id(),
+      now = new Date()
+    await db.insert(s.users).values({
+      id: actor,
+      email: 'device-admin@example.org',
+      fullName: 'Admin',
+      status: 'ACTIVE',
+      passwordHash: await s.hashPassword(id()),
+      createdAt: now,
+      updatedAt: now,
+    })
+    await db.insert(s.platformRoles).values({ key: 'SUPER_ADMIN' }).onConflictDoNothing()
+    await db.insert(s.platformUserRoles).values({ roleKey: 'SUPER_ADMIN', userId: actor })
+    await db
+      .insert(s.permissions)
+      .values(companyPermissions.map((key) => ({ key })))
+      .onConflictDoNothing()
+    const account = (await identity(db, { userId: actor }))!
+    const tokens = (await issue(db, account))!
+    const principal = (await authenticate(db, await s.digest(tokens.accessToken), undefined))!
+    const run = (action: string, data: object, key: string = id()) =>
+      db.transaction((tx) => execute(tx, principal, command.parse({ action, ...data }), key))
+    const deny = async (action: string, data: object) =>
+      expect(run(action, data)).rejects.toBeInstanceOf(Conflict)
+    const list = (name: List, scope = {}) => read(db, name, query.parse(scope), actor)
+    const planId = id(),
+      companyId = id(),
+      other = id()
+    const terms = {
+      monthly: '10',
+      yearly: '100',
+      currency: 'INR',
+      trialDays: 14,
+      maxBranches: 3,
+      maxEmployees: 4,
+      maxDevices: 1,
+      storageMB: 1,
+      offline: true,
+      mobile: true,
+    }
+    await run('plan.save', { name: planId, terms }, planId)
+    await run('plan.status', { id: planId, status: 'PUBLISHED' })
+    const branch = { name: 'Store', code: 'ST', deploymentMode: 'LOCAL', isHeadOffice: true }
+    for (const key of [companyId, other])
+      await run(
+        'company.create',
+        {
+          company: { code: key.slice(0, 8), name: 'Textiles' },
+          branch,
+          planId,
+          owner: { email: key + '@example.org', fullName: 'Owner' },
+          status: 'TRIAL',
+          pendingTrial: true,
+        },
+        key,
+      )
+    const branchId = String((await list('branches', { companyId })).rows[0]!.id)
+    const scope = { companyId, branchId }
+    const cloud = id()
+    await run(
+      'branch.save',
+      {
+        companyId,
+        branch: { ...branch, code: 'CL', deploymentMode: 'CLOUD', isHeadOffice: false },
+      },
+      cloud,
+    )
+    const sub = async () => (await list('subscriptions', { companyId })).rows[0]!
+    expect((await sub()).status).toBe('PENDING')
+    expect((await sub()).starts).toBeNull()
+    const tx: Run = (_, work) => db.transaction(work)
+    const app = new Hono<Env>().route('/api/v1/admin', admin(tx)).route('/', deviceRouter(tx))
+    const origin = 'http://localhost'
+    const envVars = {
+      AUTH_MODE: 'local-development' as const,
+      DEV_COMPANY_ID: companyId,
+      DEV_BRANCH_ID: branchId,
+      ADMIN_ORIGIN: origin,
+      ADMIN_MFA_KEY: btoa(s.randomSecret(16)),
+    }
+    const call = async (path: string, body: unknown, auth = '', expected = 200) => {
+      const response = await app.request(
+        origin + path,
+        {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'Content-Type': 'application/json',
+            'X-Sigma-Admin': '1',
+            Authorization: auth,
+            cookie: path === paths.admin ? 'sigma-access=' + tokens.accessToken : '',
+          },
+          body: JSON.stringify(body),
+        },
+        envVars,
+      )
+      if (expected) expect(response.status, path).toBe(expected)
+      return { status: response.status, data: (await response.json()) as Record<string, unknown> }
+    }
+    const operation = (action: string, fields: object = {}) => ({
+      requestId: id(),
+      confirm: action,
+      command: { action, ...scope, ...fields },
+    })
+    const manage = async (action: string, fields: object = {}, expected = 200) =>
+      (await call(paths.admin, operation(action, fields), '', expected)).data
+    await manage('list', {}, 401)
+    await db
+      .update(s.sessions)
+      .set({ mfaAt: new Date() })
+      .where(eq(s.sessions.id, principal.session.id))
+    await manage('issue', { companyId: other, kind: 'SERVER' }, 409)
+    await manage('issue', { branchId: cloud, kind: 'SERVER' }, 409)
+    await manage('issue', { kind: 'MOBILE' }, 409)
+    const input = (code: unknown, kind = 'DESKTOP') => ({
+      kind,
+      code,
+      installationId: id(),
+      retrySecret: s.randomSecret(),
+    })
+    const provision = async (kind = 'DESKTOP') =>
+      input((await manage('issue', { kind })).code, kind)
+    const register = (body: unknown, status = 200) => call(paths.activate, body, '', status)
+    const workspace = (credential: unknown, status = 200) =>
+      call(paths.workspace, {}, 'Device ' + credential, status)
+    await register(input(s.randomSecret()), 401)
+    const expired = await manage('issue', { kind: 'SERVER' })
+    await db
+      .update(s.activationCodes)
+      .set({ createdAt: new Date(Date.now() - 7200000), expiresAt: new Date(Date.now() - 10000) })
+      .where(eq(s.activationCodes.id, String(expired.codeId)))
+    await register(input(expired.code, 'SERVER'), 401)
+    const cancelled = await manage('issue', { kind: 'SERVER' })
+    await manage('revokeCode', { codeId: cancelled.codeId, reason: 'Cancelled' })
+    await register(input(cancelled.code, 'SERVER'), 401)
+    expect((await sub()).status).toBe('PENDING')
+    const first = await provision('SERVER'),
+      second = await provision('SERVER')
+    const race = await Promise.all([register(first, 0), register(second, 0)])
+    expect(race.map((x) => x.status).sort()).toEqual([200, 401])
+    const server = race.find((x) => x.status === 200)!
+    const original = race[0]!.status === 200 ? first : second
+    const retry = await register(original)
+    expect(retry.data.credential === server.data.credential).toBe(true)
+    await register({ ...original, retrySecret: s.randomSecret() }, 401)
+    await register({ ...original, installationId: id() }, 401)
+    await manage('issue', { kind: 'SERVER' }, 409)
+    expect((await manage('servers')).rows).toHaveLength(1)
+    expect((await manage('usage')).used).toBe(0)
+    const trial = await sub()
+    expect(trial.status).toBe('TRIAL')
+    expect((await manage('entitlements')).status).toBe('TRIAL')
+    expect(Date.parse(String(trial.ends)) - Date.parse(String(trial.starts))).toBe(14 * 86400000)
+    // Issue customer sessions independently of the device that started the trial.
+    const owner = (
+      await db
+        .select()
+        .from(s.users)
+        .where(eq(s.users.email, companyId + '@example.org'))
+    )[0]!
+    await db
+      .update(s.users)
+      .set({ passwordHash: await s.hashPassword(id()), mustChange: false, status: 'ACTIVE' })
+      .where(eq(s.users.id, owner.id))
+    const ownerSession = (await issue(db, (await identity(db, { userId: owner.id }))!))!
+    const issueAs = (token: string, fields: object = {}, expected = 200) =>
+      call(
+        paths.manage,
+        operation('issue', { kind: 'DESKTOP', ...fields }),
+        'Bearer ' + token,
+        expected,
+      )
+    await issueAs(ownerSession.accessToken)
+    await issueAs(ownerSession.accessToken, { branchId: cloud }, 403)
+    await issueAs(ownerSession.accessToken, { companyId: other }, 403)
+    await call(paths.manage, operation('list'), 'Bearer ' + ownerSession.accessToken, 403)
+    await issueAs(tokens.accessToken, {}, 401)
+    for (const role of ['COMPANY_ADMIN', 'EMPLOYEE']) {
+      const username = role.toLowerCase()
+      const setup = await run('member.create', {
+        companyId,
+        fullName: role,
+        username,
+        role,
+        branches: [branchId],
+      })
+      if (!('token' in setup) || !setup.token) throw Error('Missing invitation')
+      await db.transaction((tx) => redeem(tx, { token: String(setup.token), password: id() }))
+      const employee = (await identity(db, { companyId, branchId, username }))!
+      const credentials = (await issue(db, employee))!
+      await issueAs(credentials.accessToken, {}, role === 'COMPANY_ADMIN' ? 200 : 403)
+      await issueAs(credentials.accessToken, { branchId: cloud }, 403)
+    }
+    await register({ ...original, companyId: other }, 400)
+    const otherBranch = String((await list('branches', { companyId: other })).rows[0]!.id)
+    const otherCode = await manage('issue', {
+      companyId: other,
+      branchId: otherBranch,
+      kind: 'DESKTOP',
+    })
+    const otherDevice = activationResult.parse((await register(input(otherCode.code))).data)
+    expect(otherDevice.workspace.subscription).toBe('TRIAL')
+    await manage(
+      'revoke',
+      { deviceId: otherDevice.workspace.deviceId, reason: 'Wrong tenant' },
+      409,
+    )
+    await workspace(otherDevice.credential)
+    const one = await provision(),
+      two = await provision('MOBILE')
+    expect((await manage('usage')).available).toBe(1)
+    const contests = await Promise.all([register(one, 0), register(two, 0)])
+    expect(contests.map((x) => x.status).sort()).toEqual([200, 401])
+    const accepted = contests[0]!.status === 200 ? one : two
+    const current = activationResult.parse(contests.find((x) => x.status === 200)!.data)
+    expect(current.workspace.entitlements).not.toHaveProperty('monthly')
+    expect(current.workspace.serverId).toBe(activationResult.parse(server.data).workspace.deviceId)
+    expect((await manage('usage', { branchId: cloud })).available).toBe(0)
+    await manage('issue', { branchId: cloud, kind: 'DESKTOP' }, 409)
+    await workspace(tokens.accessToken, 401)
+    await call(
+      paths.manage,
+      operation('issue', { kind: 'SERVER' }),
+      'Bearer ' + current.credential,
+      401,
+    )
+    const deviceId = current.workspace.deviceId
+    await manage('revoke', { branchId: cloud, deviceId, reason: 'Wrong branch' }, 409)
+    const replacement = await manage('replace', { deviceId, reason: 'New installation' })
+    await workspace(current.credential)
+    const replaceInput = input(replacement.code, accepted.kind)
+    await register({ ...replaceInput, kind: 'SERVER' }, 401)
+    await workspace(current.credential)
+    await register({ ...replaceInput, installationId: original.installationId }, 401)
+    await workspace(current.credential)
+    const fresh = activationResult.parse((await register(replaceInput)).data)
+    await workspace(current.credential, 401)
+    await register(accepted, 401)
+    await workspace(fresh.credential)
+    expect((await manage('usage')).used).toBe(1)
+    expect((await manage('list')).rows).toHaveLength(3)
+    const logs = JSON.stringify([
+      await manage('history'),
+      await manage('codes'),
+      await manage('list'),
+    ])
+    expect(logs).toContain('device.replaced')
+    expect(logs).toContain('device.license.created')
+    for (const value of [
+      original.code,
+      original.retrySecret,
+      current.credential,
+      replacement.code,
+      fresh.credential,
+    ])
+      expect(logs.includes(String(value))).toBe(false)
+    const change = async (status: string) =>
+      run('subscription.status', {
+        companyId,
+        status,
+        reason: 'Testing',
+        revision: (await sub()).revision,
+      })
+    await change('SUSPENDED')
+    await workspace(fresh.credential, 401)
+    await change('RESUME')
+    const date = (days: number) => new Date(Date.now() + days * 86400000)
+    await run('subscription.assign', {
+      companyId,
+      planId,
+      status: 'ACTIVE',
+      starts: date(-30).toISOString(),
+      ends: date(5).toISOString(),
+    })
+    await run('subscription.renew', {
+      companyId,
+      revision: (await sub()).revision,
+      ends: date(30).toISOString(),
+    })
+    await workspace(fresh.credential)
+    const upgrade = id()
+    await run('plan.save', { name: upgrade, terms: { ...terms, maxDevices: 'UNLIMITED' } }, upgrade)
+    await run('plan.status', { id: upgrade, status: 'PUBLISHED' })
+    await run('subscription.change', {
+      companyId,
+      revision: (await sub()).revision,
+      planId: upgrade,
+      direction: 'UPGRADE',
+      reason: 'Authorized upgrade',
+    })
+    expect((await manage('usage')).available).toBe('UNLIMITED')
+    expect((await workspace(fresh.credential)).data.licenseId).toBe(fresh.workspace.licenseId)
+    const smaller = id()
+    await run('plan.save', { name: smaller, terms: { ...terms, maxDevices: 0 } }, smaller)
+    await run('plan.status', { id: smaller, status: 'PUBLISHED' })
+    const down = {
+      companyId,
+      direction: 'DOWNGRADE',
+      revision: (await sub()).revision,
+      planId: smaller,
+      ends: date(40).toISOString(),
+    }
+    await deny('subscription.change', down)
+    await manage('revoke', { deviceId: fresh.workspace.deviceId, reason: 'Retired' })
+    await workspace(fresh.credential, 401)
+    await run('subscription.change', down)
+    const desktop = activationResult.parse((await register(await provision())).data)
+    const age = async (days: number) =>
+      db
+        .update(s.subscriptions)
+        .set({ ends: date(days) })
+        .where(eq(s.subscriptions.companyId, companyId))
+    await age(-1)
+    expect((await sub()).downgradeBlocked).toBe(true)
+    expect((await workspace(desktop.credential)).data.subscription).toBe('GRACE')
+    await manage('issue', { kind: 'SERVER', branchId: cloud }, 409)
+    await age(-9)
+    expect((await workspace(desktop.credential)).data.readOnly).toBe(true)
+    await manage('replace', { deviceId: desktop.workspace.deviceId, reason: 'Expired' }, 409)
+    await run('company.status', { companyId, status: 'SUSPENDED' })
+    await workspace(desktop.credential, 401)
+    expect(
+      (await list('history', { companyId })).rows.filter(
+        (row) => (row.snapshot as { action: string }).action === 'subscription.trial.started',
+      ),
+    ).toHaveLength(1)
+    await db
+      .update(s.loginLimits)
+      .set({ attempts: 60, resetAt: date(1) })
+      .where(eq(s.loginLimits.key, await s.digest('device-activation:local')))
+    await register(input(s.randomSecret()), 429)
+  } finally {
+    await pg?.close()
+    await remote?.$client.end()
+  }
+}, 300000)

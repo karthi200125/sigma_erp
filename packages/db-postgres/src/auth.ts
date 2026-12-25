@@ -60,6 +60,7 @@ export const authEvents = pgTable(
       foreignColumns: [branches.companyId, branches.id],
     }),
     index('event_time').on(t.createdAt),
+    index('branch_events').on(t.companyId, t.branchId, t.createdAt),
     index('auth_history').on(t.userId, t.createdAt),
   ],
 )

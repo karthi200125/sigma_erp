@@ -45,3 +45,10 @@ export function hasGrant(
       : grant.permission === requirement.permission,
   )
 }
+
+// Only the platform path can perform destructive device management.
+export const deviceManagers = {
+  platform: 'SUPER_ADMIN',
+  portal: 'COMPANY_OWNER',
+  desktop: ['COMPANY_OWNER', 'COMPANY_ADMIN'],
+} as const

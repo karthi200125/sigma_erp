@@ -1,3 +1,4 @@
+import { managementResponse } from '../devices/routes'
 import { Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { bodyLimit } from 'hono/body-limit'
@@ -217,6 +218,7 @@ export function admin(run: Run = transaction) {
           return filter.success ? c.json(await read(db, list.data, filter.data, userId)) : invalid()
         }
         if (!fresh) return c.json({ code: 'FRESH_MFA_REQUIRED' }, 403)
+        if (op === 'devices') return managementResponse(c, db, p, body, true)
         if (op === 'passkey') {
           const options = await generateRegistrationOptions({
             rpID,

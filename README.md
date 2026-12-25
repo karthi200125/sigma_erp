@@ -26,3 +26,5 @@ Open http://localhost:3100/api/v1/health or http://localhost:8787/api/v1/health.
 See [development](docs/DEVELOPMENT.md), [architecture](docs/ARCHITECTURE.md), [stack](docs/TECH_STACK.md), [plan](docs/PROJECT_PLAN.md), [database](docs/DATABASE.md), [sync](docs/SYNC_STRATEGY.md), [security](docs/SECURITY.md) and [decisions](docs/DECISIONS.md).
 
 See [Phase 2.3 verification and migration prerequisites](docs/PHASE_2_3.md).
+
+For Phase 2.4.1 review [activation prerequisites and contracts](docs/ACTIVATION.md) before updating the cloud backend.

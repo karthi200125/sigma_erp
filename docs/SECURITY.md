@@ -35,3 +35,11 @@ Fresh MFA within five minutes and typed action confirmation protect commands. De
 ## Cloud subscription authorization
 
 Check company status and effective subscription on each tenant request. Read-only access still requires the relevant membership, branch grant and permission. Mark authorized export routes explicitly. Keep mutation routes behind the write guard. No business export endpoint or offline enforcement is supplied in this phase. See [subscription decisions](DECISIONS.md#approved-subscription-and-capacity-rules).
+
+## Device credentials
+
+Route all activation requests over trusted TLS. Use the trusted edge IP header for the existing five-minute throttle, currently 60 attempts per IP. Local requests share a fallback bucket. The throttle commits independently of registration. Keep request bodies, Authorization, cookies, issuance responses and setup secrets out of telemetry. Use non-sensitive audit reasons.
+
+Activation codes are 256 random bits. The database stores domain-separated SHA-256 digests. The client needs both the original code and a separate securely generated retry secret, together with the same installation ID and device type, to recover an interrupted response before expiry. The credential also incorporates a random server-generated device ID. No plaintext code or credential is persisted. Treat the complete activation request as sensitive until discarded. The installation UUID identifies an installation and is not proof of hardware identity.
+
+Registration and replacement validate current access under a company lock. Revocation removes the stored credential in the same transaction. Online workspace resolution rechecks revocation and effective access. Device credentials cannot authorize company administration, employee actions or data exports. The future client must keep device secrets in OS-backed storage outside renderer storage. This release has no hardware attestation, offline signing or disconnected revocation.

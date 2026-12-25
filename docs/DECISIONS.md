@@ -34,3 +34,11 @@ Approved monetary input precision is up to two decimal places with rejection of 
 - Manual subscription suspension immediately blocks normal cloud access, including trial and grace. Check company status and dates on resume. Audit actor, timestamp and reason. Ordinary cancellation takes effect at period end. A cancelled agreement requires a new assignment. Preserve customer data.
 - One effective subscription per company. Snapshot terms independently of plan edits and represent unlimited entitlements explicitly. Immediate upgrades require confirmed payment or audited authorization. Schedule downgrades at period end, reject excess usage and retain current limits until cutover. Recheck then and block the change if the target cannot accommodate usage. No automatic proration.
 - Serialize capacity and lifecycle writes on the backend. Device limits, signed offline licensing and disconnected enforcement remain outside Phase 2.3.
+
+## Phase 2.4.1 approved device policies
+
+- Count active DESKTOP and MOBILE registrations across the company against maxDevices. Exclude branch servers, revoked devices and outstanding codes. Preserve explicit UNLIMITED. Reject a downgrade above the target limit at scheduling and block it at cutover if usage grew.
+- Permit activation during active paid periods, paid grace and trials. Pending trials can start on authorized DESKTOP or SERVER activation. Reserve MOBILE for mobile-enabled agreements. One authoritative SERVER can be active per LOCAL branch. CLOUD branches cannot register a server.
+- A code expires after one hour and can create only one registration. Replacements are restricted to the same branch and device type. Retire the old device only on successful replacement, in the same transaction.
+- A credential remains valid until revocation or replacement. Recheck the effective agreement on each request. Renewal and plan upgrades do not require device enrollment. Company and subscription suspension block cloud access. Expiry outside grace and effective cancellation restrict existing devices to read-only access.
+- Separate device identity from user authentication. Persist only digests of activation codes and credentials. Keep a stable license reference to the existing subscription so the same terms and effective-status query govern devices and users.

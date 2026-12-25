@@ -67,3 +67,7 @@ Run pnpm --filter @saree/cloud-api test to migrate disposable PGlite and test Ho
 ### Phase 2.3 database checks
 
 The cloud test command runs sequentially to bound memory for PGlite. Without SAREE_TEST_DATABASE_URL the subscription suite uses PGlite. To check row locking with separate connections, point that variable at a freshly created disposable PostgreSQL database whose name begins with saree_test_ and run pnpm --filter @saree/cloud-api test. Use another fresh database for pnpm --filter @saree/db-postgres test. Each suite applies migrations and creates test records. Never use a shared development database. See [verification results](PHASE_2_3.md).
+
+## Phase 2.4.1
+
+Review migration 0004_device_activation before updating an existing backend. Follow [activation setup and tests](ACTIVATION.md). Device registration is online only. The portal and desktop activation screens remain future work.

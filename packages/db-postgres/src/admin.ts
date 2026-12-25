@@ -78,8 +78,8 @@ export const subscriptions = pgTable(
     nextEnds: instant('next_ends'),
     revision: integer().notNull().default(1),
     status: text({ enum: ['TRIAL', 'ACTIVE', 'SUSPENDED', 'CANCELLED'] }).notNull(),
-    starts: instant('starts').notNull(),
-    ends: instant('ends').notNull(),
+    starts: instant('starts'),
+    ends: instant('ends'),
     updatedAt: instant('updated_at').notNull().defaultNow(),
   },
   (t) => [
@@ -87,7 +87,10 @@ export const subscriptions = pgTable(
       'scheduled_terms',
       sql`num_nonnulls(${t.nextPlanId},${t.nextTerms},${t.nextEnds}) in (0,3) and (${t.nextEnds} is null or (${t.nextEnds}>${t.ends} and not ${t.cancelAtEnd}))`,
     ),
-    check('term_dates', sql`${t.ends}>${t.starts}`),
+    check(
+      'term_dates',
+      sql`(starts is not null and ends is not null and ends>starts) or (starts is null and ends is null and status='TRIAL' and next_plan_id is null and not cancel_at_end)`,
+    ),
     check('subscription_state', sql`${t.status} in ('TRIAL','ACTIVE','SUSPENDED','CANCELLED')`),
     index('renewal').on(t.ends),
     unique('subscription_scope').on(t.companyId, t.id),

@@ -2,6 +2,7 @@ import { and, eq, sql, count } from 'drizzle-orm'
 import * as s from '@saree/db-postgres'
 import { terms } from '@saree/api-contracts/admin'
 import { Conflict, type Tx } from './core'
+import { slots } from '../devices/policy'
 export const stamp = () => ({
   createdAt: new Date(),
   updatedAt: new Date(),
@@ -21,11 +22,20 @@ export async function usage(db: Tx, companyId: string) {
     .where(
       and(eq(s.companyMemberships.companyId, companyId), eq(s.companyMemberships.status, 'ACTIVE')),
     )
-  return { branches: b!.n, active: b!.active, members: m!.n }
+  return {
+    branches: b!.n,
+    active: b!.active,
+    members: m!.n,
+    devices: (await slots(db, companyId, 'UNLIMITED')).used,
+  }
 }
-export function checkLimits(raw: unknown, used: { branches: number; members: number }) {
+export function checkLimits(
+  raw: unknown,
+  used: { branches: number; members: number; devices: number },
+) {
   const plan = terms.parse(raw)
   if (
+    (plan.maxDevices !== 'UNLIMITED' && used.devices > plan.maxDevices) ||
     (plan.maxBranches !== 'UNLIMITED' && used.branches > plan.maxBranches) ||
     (plan.maxEmployees !== 'UNLIMITED' && used.members > plan.maxEmployees)
   )

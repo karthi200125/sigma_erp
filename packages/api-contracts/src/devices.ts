@@ -1,0 +1,83 @@
+import { z } from 'zod'
+import { terms, limit } from './admin'
+
+export const devicePaths = {
+  admin: '/api/v1/admin/devices',
+  manage: '/api/v1/devices/manage',
+  activate: '/api/v1/devices/activate',
+  workspace: '/api/v1/devices/workspace',
+} as const
+
+export const deviceKind = z.enum(['SERVER', 'DESKTOP', 'MOBILE'])
+export type DeviceKind = z.infer<typeof deviceKind>
+const id = z.uuid()
+const scope = { companyId: id, branchId: id }
+const page = {
+  offset: z.int().nonnegative().max(2147483647).default(0),
+  size: z.int().min(1).max(100).default(25),
+}
+const reason = z.string().trim().min(1).max(300)
+export const deviceCommand = z.discriminatedUnion('action', [
+  z.strictObject({ ...scope, action: z.literal('issue'), kind: deviceKind }),
+  z.strictObject({ ...scope, action: z.literal('replace'), deviceId: id, reason }),
+  z.strictObject({ ...scope, action: z.literal('revokeCode'), codeId: id, reason }),
+  z.strictObject({ ...scope, action: z.literal('revoke'), deviceId: id, reason }),
+  z.strictObject({ ...scope, ...page, action: z.enum(['list', 'history', 'servers', 'codes']) }),
+  z.strictObject({ ...scope, action: z.enum(['usage', 'entitlements']) }),
+])
+export type DeviceCommand = z.infer<typeof deviceCommand>
+export const deviceRequest = z.strictObject({
+  command: deviceCommand,
+  confirm: z.string().optional(),
+  requestId: id.optional(),
+})
+export type DeviceRequest = z.infer<typeof deviceRequest>
+const secret = z.string().regex(/^[0-9a-f]{64}$/)
+export const activateRequest = z
+  .strictObject({
+    code: secret,
+    installationId: id,
+    kind: deviceKind,
+    retrySecret: secret,
+  })
+  .refine((input) => input.code !== input.retrySecret)
+export type ActivateRequest = z.infer<typeof activateRequest>
+export const issueResult = z.strictObject({ code: secret, codeId: id, expiresAt: z.iso.datetime() })
+export const deviceUsage = z.strictObject({
+  used: z.int().nonnegative(),
+  maximum: limit,
+  available: limit,
+})
+export const deviceEntitlements = terms
+  .pick({
+    maxBranches: true,
+    maxEmployees: true,
+    maxDevices: true,
+    storageMB: true,
+    modules: true,
+    offline: true,
+    mobile: true,
+  })
+  .strip()
+export const entitlementResult = z.strictObject({
+  status: z.enum(['TRIAL', 'ACTIVE', 'PENDING', 'GRACE', 'EXPIRED', 'SUSPENDED', 'CANCELLED']),
+  terms,
+  ends: z.iso.datetime().nullable(),
+})
+export const workspaceResult = z.strictObject({
+  ...scope,
+  company: z.string(),
+  branch: z.string(),
+  deploymentMode: z.enum(['LOCAL', 'CLOUD']),
+  licenseId: id,
+  deviceId: id,
+  kind: deviceKind,
+  serverId: id.nullable(),
+  subscription: z.enum(['TRIAL', 'ACTIVE', 'GRACE', 'EXPIRED', 'CANCELLED']),
+  readOnly: z.boolean(),
+  ends: z.iso.datetime(),
+  entitlements: deviceEntitlements,
+})
+export type DeviceWorkspace = z.infer<typeof workspaceResult>
+export const activationResult = z.strictObject({ credential: secret, workspace: workspaceResult })
+export type ActivationResult = z.infer<typeof activationResult>

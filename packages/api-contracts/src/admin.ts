@@ -68,6 +68,7 @@ const dates = {
   starts: z.iso.datetime().optional(),
   ends: z.iso.datetime().optional(),
   manualTrial: z.boolean().optional(),
+  pendingTrial: z.boolean().optional(),
 }
 const assignment = { planId: id, status: z.enum(['TRIAL', 'ACTIVE']), ...dates }
 const owner = { fullName: name, email: emailSchema, phone: optional }
