@@ -20,3 +20,20 @@ The Edge walkthrough passed on an isolated origin with a virtual WebAuthn authen
 ## Remaining release checks
 
 Exercise the intended identity proxy, real passkey devices and recovery runbook in an isolated staging environment before release. No disconnected enforcement, device activation, customer business export implementation or other Phase 2.4 work was attempted. See [project status](PROJECT_PLAN.md) for remaining portal limitations.
+
+## Plans and Features walkthrough
+
+Use a disposable database with migrations through 0005 and an isolated Super Admin session. Never exercise these mutations on customer accounts.
+
+1. Open Plans & Features. Verify that Features describes device registration, mobile and offline entitlement limitations and disabled future capabilities.
+2. Create a draft. Check the INR default. Enter 10 monthly and 110 annually for a saving of 10, then 121 annually for a warning. Use 1.5 GB for 1500 MB and try 0.0001 GB to check rejection. Toggle Unlimited for devices. Check that only mobile and offline flags are selectable.
+3. Publish the draft. Open the plan by name, check pricing, storage, version and counts, then unpublish, edit and republish it. This stays at version 1.
+4. Assign to an isolated company. Reopen the plan and create a revision. Check that the old terms remain live until publication. Publish the revision. Compare version history and customer counts. Assign to another company and renew the first. Only the second should have the new price and limits.
+5. Archive and check the new assignment picker, then restore. Duplicate under another name and check for a version 1 draft without customers. In two tabs try to save stale edits. Refresh after the rejected change.
+6. Review the audit log for the successful commands. Confirm that a historical assignment still prevents unpublishing after a plan change.
+
+The editor uses 1 GB = 1,000 MB. Values must convert exactly to whole MB. Earlier module text remains visible and read-only.
+
+### Refinement verification
+
+All 44 workspace lint, typecheck, test and build tasks passed. The default run passed 14 tests and skipped two PostgreSQL cases. A separate run of identity, authentication and plan suites with disposable PostgreSQL databases passed all six tests, including both skipped cases and the assignment versus unpublish race. The isolated Edge portal walkthrough passed with the new plan controls, disabled planned features, mobile flag persistence, revision history, archive, restore and duplicate actions. No customer database was migrated.

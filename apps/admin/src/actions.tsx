@@ -1,3 +1,4 @@
+import { PlanFields } from './plan-fields'
 import { createContext, useContext, useRef, useEffect, useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -33,8 +34,7 @@ const fields: Partial<Record<Action, string>> = {
   'platform.edit': 'fullName phone',
   'subscription.status': 'reason',
   'subscription.extend': 'ends reason',
-  'plan.save':
-    'name terms.description terms.currency terms.monthly terms.yearly terms.trialDays terms.maxBranches terms.maxEmployees terms.maxDevices terms.storageMB terms.modules terms.offline terms.mobile',
+  'plan.duplicate': 'name',
   'subscription.assign': assign,
   'payment.record': 'amount paid method reference',
   'settings.save':
@@ -129,11 +129,12 @@ function Editor({ task, close }: { task: Task; close: () => void }) {
   const [fresh, verify] = useState(session.fresh),
     [error, fail] = useState(''),
     [result, show] = useState<{ token?: string | undefined; codes?: string[] | undefined }>()
+  const form = useForm<Record<string, unknown>>({ defaultValues: values })
   const {
     register,
     handleSubmit,
     formState: { isSubmitting },
-  } = useForm<Record<string, unknown>>({ defaultValues: values })
+  } = form
   const client = useQueryClient()
   const plans = useQuery({
     queryKey: ['published'],
@@ -154,6 +155,17 @@ function Editor({ task, close }: { task: Task; close: () => void }) {
   const submit = handleSubmit(async (raw) => {
     fail('')
     const { confirm, otp, ...rest } = raw
+    if (action === 'plan.save' || action === 'plan.revise') {
+      const input = { ...(rest.terms as Row) }
+      delete input.modules
+      if (input.storageMB !== 'UNLIMITED')
+        input.storageMB = {
+          quantity: String(input.storageMB ?? ''),
+          unit: rest.storageUnit ?? 'MB',
+        }
+      delete rest.storageUnit
+      rest.terms = input
+    }
     if (names.includes('branches')) rest.branches = selected
     if (assignment) {
       if (mode === 'TRIAL') {
@@ -211,7 +223,9 @@ function Editor({ task, close }: { task: Task; close: () => void }) {
       } else
         fail(
           code === 'CONFLICT'
-            ? 'Change blocked. Check for duplicate values, plan limits or protected accounts.'
+            ? action.startsWith('plan.')
+              ? 'Plan changed or unavailable. Check the name and usage, then reopen the latest record.'
+              : 'Change blocked. Check for duplicate values, plan limits or protected accounts.'
             : code === 'INVALID_CREDENTIALS'
               ? action === 'password.change'
                 ? 'Check your current password and use a different new password.'
@@ -222,7 +236,6 @@ function Editor({ task, close }: { task: Task; close: () => void }) {
   })
   function field(path: string) {
     const key = path.split('.').pop()!,
-      limit = /^(max|storageMB)/.test(key),
       numeric = /^(trialDays|graceDays|renewalDays)/.test(key),
       date = ['starts', 'ends', 'paid'].includes(key),
       check = ['mobile', 'offline', 'isHeadOffice', 'manualTrial'].includes(key)
@@ -242,18 +255,13 @@ function Editor({ task, close }: { task: Task; close: () => void }) {
     const props = register(path, {
       ...(key === 'status'
         ? { onChange: (e: { target: { value: string } }) => choose(e.target.value) }
-        : limit
-          ? {
-              setValueAs: (v: unknown) =>
-                typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v,
-            }
-          : numeric
-            ? { valueAsNumber: true }
-            : date
-              ? { setValueAs: (v: string) => (v ? new Date(v).toISOString() : undefined) }
-              : ['email', 'username'].includes(path) && action === 'member.create'
-                ? { setValueAs: (v: string) => v || undefined }
-                : {}),
+        : numeric
+          ? { valueAsNumber: true }
+          : date
+            ? { setValueAs: (v: string) => (v ? new Date(v).toISOString() : undefined) }
+            : ['email', 'username'].includes(path) && action === 'member.create'
+              ? { setValueAs: (v: string) => v || undefined }
+              : {}),
     })
     if (key === 'branches')
       return (
@@ -380,8 +388,17 @@ function Editor({ task, close }: { task: Task; close: () => void }) {
         </div>
       ) : (
         <form className="stack" onSubmit={submit}>
-          {action === 'plan.save' && (
-            <p>Enter a whole number or UNLIMITED for capacity limits. Zero allows no usage.</p>
+          {(action === 'plan.save' || action === 'plan.revise') && (
+            <PlanFields form={form} revision={action === 'plan.revise'} />
+          )}
+          {action === 'plan.duplicate' && (
+            <p>Creates an independent draft with a unique name and a copy of the current terms.</p>
+          )}
+          {action === 'plan.status' && base.status === 'ARCHIVED' && (
+            <p>Stop new assignments. Existing subscriptions retain their terms.</p>
+          )}
+          {action === 'plan.status' && base.status === 'PUBLISHED' && (
+            <p>Only new assignments use the newly published terms.</p>
           )}
           {action === 'subscription.renew' && (
             <p>

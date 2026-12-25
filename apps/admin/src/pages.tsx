@@ -1,3 +1,4 @@
+import { Features } from './plan-fields'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -199,6 +200,7 @@ export function Pages({ page, title }: { page: string; title: string }) {
     : typeof prefs?.renewalDays === 'number'
       ? prefs.renewalDays
       : 7
+  const [features, setFeatures] = useState(false)
   const dash = page === 'dashboard'
   return (
     <>
@@ -218,7 +220,7 @@ export function Pages({ page, title }: { page: string; title: string }) {
                   title: 'Create plan',
                   action: 'plan.save',
                   values: {
-                    terms: { currency: prefs?.currency, trialDays: prefs?.trialDays ?? 14 },
+                    terms: { currency: 'INR', trialDays: prefs?.trialDays ?? 14 },
                   },
                 })
               }
@@ -283,7 +285,20 @@ export function Pages({ page, title }: { page: string; title: string }) {
           <Records list="companies" />
         </>
       )}
-      {(page === 'plans' || page === 'audit' || page === 'platform') && <Records list={page} />}
+      {page === 'plans' && (
+        <>
+          <div className="tabs" aria-label="Plan management">
+            <button aria-pressed={!features} onClick={() => setFeatures(false)}>
+              Plans
+            </button>
+            <button aria-pressed={features} onClick={() => setFeatures(true)}>
+              Features
+            </button>
+          </div>
+          {features ? <Features /> : <Records list="plans" />}
+        </>
+      )}
+      {(page === 'audit' || page === 'platform') && <Records list={page} />}
       {page === 'subscriptions' && (
         <>
           <p>Open a subscription to manage its period, plan or payments.</p>

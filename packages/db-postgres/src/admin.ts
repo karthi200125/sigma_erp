@@ -55,11 +55,30 @@ export const plans = pgTable(
   {
     id: id(),
     name: text().unique().notNull(),
+    version: integer().notNull().default(1),
+    generation: integer().notNull().default(1),
+    draftTerms: jsonb('draft_terms'),
+    publishedAt: instant('published_at'),
+    archivedFrom: text('archived_from', { enum: ['PUBLISHED', 'DRAFT'] }),
     status: text({ enum: ['DRAFT', 'PUBLISHED', 'ARCHIVED'] }).notNull(),
     terms: jsonb().notNull(),
     createdAt: created(),
   },
   (t) => [check('plan_state', sql`${t.status} in ('DRAFT','PUBLISHED','ARCHIVED')`)],
+)
+export const planVersions = pgTable(
+  'plan_versions',
+  {
+    id: id(),
+    planId: uuid('plan_id')
+      .notNull()
+      .references(() => plans.id),
+    version: integer().notNull(),
+    terms: jsonb().notNull(),
+    publishedAt: instant('published_at'),
+    createdAt: created(),
+  },
+  (t) => [unique('plan_version').on(t.planId, t.version)],
 )
 export const subscriptions = pgTable(
   'subscriptions',
@@ -70,6 +89,8 @@ export const subscriptions = pgTable(
       .notNull()
       .references(() => plans.id),
     terms: jsonb().notNull(),
+    planVersion: integer('plan_version').notNull().default(1),
+    nextPlanVersion: integer('next_plan_version'),
     suspended: boolean().notNull().default(false),
     cancelAtEnd: boolean('cancel_at_end').notNull().default(false),
     trialUsed: boolean('trial_used').notNull().default(false),

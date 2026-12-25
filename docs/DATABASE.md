@@ -51,7 +51,7 @@ Node owns branch.sqlite and the adjacent files directory under DATA_DIR. Keep th
 
 Review the additive migration and Drizzle snapshot. Existing rows retain their flags. Company suspension and archival both set status INACTIVE so previous cloud guards deny access. Restoring returns to inactive for explicit activation. Branch authority is immutable here. The setup indicator derives from active owners with a password. Admin MFA timestamps extend sessions. Factors, expiring challenges, invitations, preferences, plan terms, subscription snapshots, manual payments and audit fields live only in PostgreSQL.
 
-Prices and manual amounts are validated decimal strings with up to two fractional digits. Extra digits are rejected. There is no automatic rounding, conversion, tax, invoice or collection. Manual references are unique per company and amounts must be positive. The command UUID is also the audit primary key and prevents duplicate commits. Retries with the same key conflict. Read back before retrying with another key. Published plans cannot be edited. Each assignment copies terms and records a history snapshot. Only initial assignments are enabled.
+Prices and manual amounts are validated decimal strings with up to two fractional digits. Extra digits are rejected. There is no automatic rounding, conversion, tax, invoice or collection. Manual references are unique per company and amounts must be positive. The command UUID is also the audit primary key and prevents duplicate commits. Retries with the same key conflict. Read back before retrying with another key. Assignments copy terms and record a history snapshot. Ordinary renewal retains those terms.
 
 Review migration 0003_subscription_policy before starting the updated API. It extends subscriptions and audit events. Apply migrations through the existing migration runner. Existing databases were not migrated during isolated verification.
 
@@ -64,3 +64,9 @@ Review and apply this migration before running the updated cloud backend. It all
 The registered_devices table also represents branch server registrations. A partial unique index enforces one active SERVER per branch. Another prevents duplicate active installations. Device credentials are separate and deleted on retirement. The registration remains for history. Composite foreign keys on activation_codes preserve company, branch and type for both the resulting and replaced devices. The scoped auth_events index supports activation and revocation history. The existing subscription history records trial start.
 
 Use the normal operator migration command. No new seed or bootstrap is required. Test restoration from a backup before production use.
+
+## Plan revisions
+
+Apply migration 0005_plan_revisions after 0004 with the existing database migrator before running the updated API. This adds plan_versions with a unique plan and version pair, version and generation counters, revision drafts, publication and archive metadata, and current and scheduled subscription version references. Existing plan IDs, prices, module strings and agreement snapshots stay intact. Existing agreements and legacy scheduled changes resolve to version 1. Unknown historical publication dates remain null.
+
+Assignment reads the published row under a shared lock. Mutations lock the same row for update, check the generation and then check current, scheduled and historical references when required. Publication saves the previous terms and advances the active version in one transaction. Customer counts exclude cancelled subscriptions and include expired agreements that remain assigned. Historical usage counts distinct companies across current, scheduled and recorded past references.

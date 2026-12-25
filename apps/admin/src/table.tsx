@@ -24,6 +24,7 @@ export const get = (r: Row, k: string) => String(r[k] ?? '')
 export function display(r: Row, k: string) {
   const v = r[k]
   if (v === null || v === undefined || v === '') return '—'
+  if (v === 'UNLIMITED') return 'Unlimited'
   if (typeof v === 'boolean') return v ? 'Yes' : 'No'
   if (typeof v === 'object') return JSON.stringify(v, null, 2)
   if (['createdAt', 'starts', 'ends', 'lastLogin', 'lastUsed', 'expiresAt', 'paid'].includes(k))
@@ -121,7 +122,7 @@ export function DataTable({ list, fields, scope = {}, actions, view, compact }: 
         const r = row.original,
           v = display(list === 'plans' && !(k in r) ? (r.terms as Row) : r, k)
         if (['status', 'subscription', 'setup', 'outcome'].includes(k)) return <Status value={v} />
-        if (companies && k === 'name')
+        if ((companies || list === 'plans') && k === 'name')
           return (
             <button className="link" onClick={() => view?.(r)}>
               {v}

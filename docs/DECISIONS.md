@@ -42,3 +42,11 @@ Approved monetary input precision is up to two decimal places with rejection of 
 - A code expires after one hour and can create only one registration. Replacements are restricted to the same branch and device type. Retire the old device only on successful replacement, in the same transaction.
 - A credential remains valid until revocation or replacement. Recheck the effective agreement on each request. Renewal and plan upgrades do not require device enrollment. Company and subscription suspension block cloud access. Expiry outside grace and effective cancellation restrict existing devices to read-only access.
 - Separate device identity from user authentication. Persist only digests of activation codes and credentials. Keep a stable license reference to the existing subscription so the same terms and effective-status query govern devices and users.
+
+## Plan publication and agreements
+
+A draft is editable. A never-assigned publication may return to draft for correction. After any assignment or scheduling, keep its identity and publish a new revision. Draft revisions do not affect sales until published. New assignments use the latest publication. Ordinary renewal keeps the customer's version and terms. Existing customers change terms only through explicit subscription workflows.
+
+Archive removes a plan from new assignments. Restore returns it to its prior state. A legacy archive with no state and no known assignments returns to draft for review. Duplication starts a separate draft from the displayed base terms, without customers or history.
+
+The catalogue uses the existing mobile and offline flags. No additional commercial module has been authorized. Legacy module text is preserved as read-only data. Planned capabilities cannot be added through free text. The editor labels decimal storage units explicitly and stores whole MB. Annual comparisons use integer minor units and reject inputs beyond two decimal places.

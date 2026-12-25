@@ -16,6 +16,7 @@ export const effectiveSubscriptions = sql`(
  select id, company_id, revision + case when next_plan_id is not null and statement_timestamp()>=ends then 1 else 0 end revision, updated_at, cancel_at_end,
  suspended or status='SUSPENDED' paused, status='CANCELLED' or (cancel_at_end and statement_timestamp()>=ends) cancelled,
  case when switched then next_plan_id else plan_id end plan_id,
+ case when switched then coalesce(next_plan_version,1) else plan_version end plan_version,
  case when switched then next_terms else terms end terms,
  case when switched then ends else starts end starts,
  case when switched then next_ends else ends end ends,

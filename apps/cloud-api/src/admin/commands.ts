@@ -1,3 +1,4 @@
+import { updatePlan } from './plans'
 import { and, eq, gt, sql, isNull } from 'drizzle-orm'
 import * as s from '@saree/db-postgres'
 import { terms, type Command } from '@saree/api-contracts/admin'
@@ -141,36 +142,10 @@ export async function execute(db: Tx, p: Principal, x: Command, requestId: strin
     case 'member.access':
       return manageMember(db, x, requestId)
     case 'plan.save':
-      if (x.id)
-        requireRow(
-          (
-            await db
-              .update(s.plans)
-              .set({ name: x.name, terms: x.terms })
-              .where(and(eq(s.plans.id, x.id), eq(s.plans.status, 'DRAFT')))
-              .returning()
-          )[0],
-        )
-      else
-        await db
-          .insert(s.plans)
-          .values({ id: requestId, name: x.name, terms: x.terms, status: 'DRAFT' })
-      break
+    case 'plan.revise':
+    case 'plan.duplicate':
     case 'plan.status':
-      requireRow(
-        (
-          await db
-            .update(s.plans)
-            .set({ status: x.status })
-            .where(
-              and(
-                eq(s.plans.id, x.id),
-                x.status === 'PUBLISHED' ? eq(s.plans.status, 'DRAFT') : sql`status <> 'ARCHIVED'`,
-              ),
-            )
-            .returning()
-        )[0],
-      )
+      await updatePlan(db, x, requestId)
       break
     case 'subscription.assign':
       await assign(db, x.companyId, x, actor)

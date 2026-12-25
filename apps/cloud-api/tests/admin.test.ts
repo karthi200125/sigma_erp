@@ -117,9 +117,9 @@ it('migrates a disposable database and enforces platform boundaries across the f
     await command('plan.save', { name: 'Basic', terms }, 200, planId)
     await command('plan.save', { id: planId, name: 'Revised', terms })
     expect((await call('plans')).rows[0].name).toBe('Revised')
-    await command('plan.status', { id: planId, status: 'PUBLISHED' })
+    await command('plan.status', { id: planId, generation: 2, status: 'PUBLISHED' })
     await command('plan.save', { id: planId, name: 'Invalid', terms }, 409)
-    await command('plan.status', { id: planId, status: 'PUBLISHED' }, 409)
+    await command('plan.status', { id: planId, generation: 2, status: 'PUBLISHED' }, 409)
     const branch = { name: 'Head office', code: 'HQ', deploymentMode: 'CLOUD', isHeadOffice: true },
       owner = { fullName: 'Owner', email: 'owner@example.com' }
     const creation = {
@@ -268,7 +268,7 @@ it('migrates a disposable database and enforces platform boundaries across the f
     const reset = await command('member.access', { companyId, id: member.id, operation: 'RESET' })
     await call('setup', { token: reset.token, password: id() })
     await command('member.access', { companyId, id: member.id, operation: 'REMOVE' })
-    await command('plan.status', { id: planId, status: 'ARCHIVED' })
+    await command('plan.status', { id: planId, generation: 3, status: 'ARCHIVED' })
     expect((await call('subscriptions', { companyId })).rows[0].terms.monthly).toBe('12.50')
     await db
       .update(s.sessions)

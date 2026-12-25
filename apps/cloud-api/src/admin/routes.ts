@@ -275,7 +275,11 @@ export function admin(run: Run = transaction) {
           return limited()
         const companyId = 'companyId' in command ? command.companyId : undefined
         const target =
-          ('id' in command ? command.id : undefined) ??
+          (command.action === 'plan.duplicate'
+            ? requestId
+            : 'id' in command
+              ? command.id
+              : undefined) ??
           ([
             'member.create',
             'branch.save',

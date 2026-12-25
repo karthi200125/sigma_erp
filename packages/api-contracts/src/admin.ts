@@ -1,3 +1,5 @@
+import { planPrice, storageInput, megabytesPerGB } from './plan-values'
+export { annualComparison, features, megabytesPerGB } from './plan-values'
 import { z } from 'zod'
 import { emailSchema, usernameSchema, changePasswordSchema } from '@saree/validation'
 export const adminPath = '/api/v1/admin'
@@ -28,10 +30,7 @@ export const branch = z.strictObject({
 })
 const count = z.int().min(0).max(2147483647)
 export const limit = z.union([count, z.literal('UNLIMITED')])
-const decimal = z
-  .string()
-  .max(100)
-  .regex(/^(0|[1-9]\d*)(\.\d{1,2})?$/)
+const decimal = planPrice
 const currency = z.string().regex(/^[A-Z]{3}$/)
 export const terms = z.strictObject({
   monthly: decimal,
@@ -46,6 +45,11 @@ export const terms = z.strictObject({
   offline: z.boolean(),
   mobile: z.boolean(),
   description: optional,
+})
+const generation = count.positive().default(1)
+const planInput = terms.extend({
+  storageMB: z.union([limit, storageInput(megabytesPerGB)]),
+  modules: z.literal('').default(''),
 })
 export const preferences = z.strictObject({
   name,
@@ -114,11 +118,20 @@ export const command = z.discriminatedUnion('action', [
     ...target,
     operation: z.enum(['ACTIVE', 'INACTIVE', 'REVOKE', 'RESET', 'REMOVE']),
   }),
-  z.strictObject({ action: z.literal('plan.save'), id: id.optional(), name, terms }),
+  z.strictObject({
+    action: z.literal('plan.save'),
+    id: id.optional(),
+    generation,
+    name,
+    terms: planInput,
+  }),
+  z.strictObject({ action: z.literal('plan.revise'), id, generation, terms: planInput }),
+  z.strictObject({ action: z.literal('plan.duplicate'), id, generation, name }),
   z.strictObject({
     action: z.literal('plan.status'),
     id,
-    status: z.enum(['PUBLISHED', 'ARCHIVED']),
+    generation,
+    status: z.enum(['PUBLISHED', 'ARCHIVED', 'DRAFT', 'RESTORE']),
   }),
   z.strictObject({ action: z.literal('subscription.assign'), ...scope, ...assignment }),
   z.strictObject({
@@ -196,6 +209,7 @@ export const lists = [
   'branches',
   'members',
   'plans',
+  'planVersions',
   'subscriptions',
   'history',
   'payments',

@@ -13,7 +13,7 @@ type Transition = Extract<
 >
 type Agreement = typeof s.subscriptions.$inferSelect
 const day = 86400000
-const cleared = { nextPlanId: null, nextEnds: null, nextTerms: null }
+const cleared = { nextPlanId: null, nextPlanVersion: null, nextEnds: null, nextTerms: null }
 async function clock(db: Tx) {
   const [row] = await db
     .select({
@@ -79,6 +79,7 @@ export async function settle(db: Tx, companyId: string, actor: string) {
       starts: sub.ends,
       ends: sub.nextEnds,
       planId: sub.nextPlanId,
+      planVersion: sub.nextPlanVersion ?? 1,
       terms: sub.nextTerms,
       status: 'ACTIVE',
     })
@@ -113,6 +114,7 @@ export async function assign(db: Tx, companyId: string, x: Assignment, actor: st
     companyId,
     status: x.status,
     planId: plan.id,
+    planVersion: plan.version,
     terms: plan.terms,
     starts: x.pendingTrial ? null : starts,
     ends: x.pendingTrial ? null : ends,
@@ -203,6 +205,7 @@ export async function transition(db: Tx, x: Transition, actor: string) {
         if (!x.ends || new Date(x.ends) <= sub.ends) throw new Conflict()
         Object.assign(sub, {
           nextPlanId: plan.id,
+          nextPlanVersion: plan.version,
           nextTerms: plan.terms,
           nextEnds: new Date(x.ends),
         })
@@ -234,7 +237,7 @@ export async function transition(db: Tx, x: Transition, actor: string) {
             .limit(1)
           if (used) throw new Conflict()
         }
-        Object.assign(sub, { planId: plan.id, terms: plan.terms })
+        Object.assign(sub, { planId: plan.id, planVersion: plan.version, terms: plan.terms })
       }
       meta = { direction: x.direction, plan: plan.name, reason: x.reason, paymentId: x.paymentId }
       break

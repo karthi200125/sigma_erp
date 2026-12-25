@@ -619,3 +619,47 @@ fieldset {
   background: var(--dangerSoft);
   color: var(--danger);
 }
+
+.plan-group,
+.plan-price {
+  padding: var(--gap);
+  border: var(--line);
+  border-radius: var(--radius);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.plan-group {
+  row-gap: var(--space);
+}
+section.plan-group {
+  display: grid;
+}
+.plan-price {
+  background: var(--primarySoft);
+  color: var(--primary);
+}
+.plan-price.over {
+  background: var(--warningSoft);
+  color: var(--warning);
+}
+.plan-limit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--small);
+  min-width: 0;
+}
+.plan-feature {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space);
+  padding-block: var(--space);
+  border-top: var(--line);
+}
+.plan-feature span {
+  background: var(--background);
+  font-size: var(--caption);
+  border-radius: var(--radius);
+  padding: var(--unit) var(--small);
+}

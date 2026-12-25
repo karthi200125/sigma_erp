@@ -1,3 +1,4 @@
+import { PlanDetails } from './plan-details'
 import { SubscriptionActions } from './subscriptions'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -21,8 +22,9 @@ export function Details({ row }: { row: Row }) {
 const columns: Partial<Record<List, string>> = {
   companies: 'name owner plan branches users createdAt status subscription setup',
   platform: 'fullName email role status mfa passkey lastLogin',
-  plans: 'name status monthly yearly currency trialDays maxBranches maxEmployees',
-  subscriptions: 'name plan status starts ends cancelAtEnd',
+  plans:
+    'name status version customers monthly yearly currency trialDays maxBranches maxEmployees maxDevices storageMB',
+  subscriptions: 'name plan planVersion status starts ends cancelAtEnd',
   branches: 'name code deploymentMode isHeadOffice assigned status',
   members: 'fullName email username role status invited',
   audit: 'actor action target createdAt outcome',
@@ -61,7 +63,7 @@ export function Records({
         fields={columns[list]!}
         scope={scope}
         compact={compact}
-        view={(r) => open(get(r, 'id'))}
+        view={(r) => (list === 'plans' ? select(r) : open(get(r, 'id')))}
         actions={(r) => (
           <button className="icon" aria-label="View details and actions" onClick={() => select(r)}>
             <Ellipsis />
@@ -206,48 +208,6 @@ export function Records({
                   ))}
               </>
             )}
-            {list === 'plans' && !archived && (
-              <>
-                {status === 'DRAFT' && (
-                  <>
-                    <button
-                      onClick={() =>
-                        act({
-                          title: 'Edit ' + name,
-                          action: 'plan.save',
-                          base: { id },
-                          values: { name, terms: row.terms },
-                        })
-                      }
-                    >
-                      Edit draft
-                    </button>
-                    <button
-                      onClick={() =>
-                        act({
-                          title: 'Publish ' + name,
-                          action: 'plan.status',
-                          base: { id, status: 'PUBLISHED' },
-                        })
-                      }
-                    >
-                      Publish plan
-                    </button>
-                  </>
-                )}
-                <button
-                  onClick={() =>
-                    act({
-                      title: 'Archive ' + name,
-                      action: 'plan.status',
-                      base: { id, status: 'ARCHIVED' },
-                    })
-                  }
-                >
-                  Archive plan
-                </button>
-              </>
-            )}
             {list === 'subscriptions' && row.companyArchived !== true && (
               <>
                 <SubscriptionActions row={row} act={act} />
@@ -282,7 +242,7 @@ export function Records({
               </button>
             )}
           </div>
-          <Details row={row} />
+          {list === 'plans' ? <PlanDetails row={row} act={act} /> : <Details row={row} />}
           {list === 'platform' && (
             <>
               <h2>Administrative activity</h2>

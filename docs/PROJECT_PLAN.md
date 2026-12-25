@@ -30,3 +30,7 @@ Plan self-service company registration with verified email and mobile onboarding
 - Banking integration, direct bulk NEFT payments, approval workflows and automatic payment reconciliation.
 
 These modules require their own requirements and approval. No banking or import code is included here.
+
+## Phase 2.3 catalogue refinement
+
+Plans & Features supports unused-plan correction, separate revision drafts, publication history, duplication and archival with restoration. See [manual verification](PHASE_2_3.md#plans-and-features-walkthrough). No new commercial modules or Phase 2.4.2 work are included.

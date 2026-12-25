@@ -1,3 +1,4 @@
+import { catalogue, previousVersions } from './plans'
 import { sql, type SQL } from 'drizzle-orm'
 import { effectiveSubscriptions, warningDays, graceDays } from '@saree/db-postgres'
 import type { List, Query, Row } from '@saree/api-contracts/admin'
@@ -13,7 +14,7 @@ left join lateral (select string_agg(u.full_name,', ') owner,string_agg(concat_w
 case when bool_or(u.password_hash is not null) then 'READY' else 'PENDING' end setup
 from company_memberships m join users u on m.user_id=u.id join membership_roles mr on mr.membership_id=m.id and mr.company_id=m.company_id join roles r on r.id=mr.role_id and r.company_id=m.company_id
 where m.company_id=c.id and m.status='ACTIVE' and r.key='COMPANY_OWNER' group by m.company_id) o on true`
-const subscription = sql`select s.id,s.company_id "companyId",c.name,p.name plan,s.plan_id "planId",s.starts,s.ends,s.status,s.kind,c.archived "companyArchived",now()>=s.ends+${graceDays}*interval '24 hours' as "lateRenewal",s.revision,s.terms,s.cancel_at_end "cancelAtEnd",case when now()<s.ends then s.next_plan_id end "nextPlanId",s.next_plan_id is not null and now()>=s.ends as "downgradeBlocked",s.next_ends "nextEnds",case when s.kind='ACTIVE' then s.ends+${graceDays}*interval '24 hours' else s.ends end as "graceEnds",s.updated_at "createdAt" from ${effectiveSubscriptions} s join companies c on s.company_id=c.id join plans p on s.plan_id=p.id`
+const subscription = sql`select s.id,s.company_id "companyId",c.name,p.name plan,s.plan_version "planVersion",s.plan_id "planId",s.starts,s.ends,s.status,s.kind,c.archived "companyArchived",now()>=s.ends+${graceDays}*interval '24 hours' as "lateRenewal",s.revision,s.terms,s.cancel_at_end "cancelAtEnd",case when now()<s.ends then s.next_plan_id end "nextPlanId",s.next_plan_id is not null and now()>=s.ends as "downgradeBlocked",s.next_ends "nextEnds",case when s.kind='ACTIVE' then s.ends+${graceDays}*interval '24 hours' else s.ends end as "graceEnds",s.updated_at "createdAt" from ${effectiveSubscriptions} s join companies c on s.company_id=c.id join plans p on s.plan_id=p.id`
 const upcoming = (days?: number) =>
   sql`ends>now() and ends<=now()+${days ?? warningDays}::integer * interval '24 hours' and status in ('ACTIVE','TRIAL')`
 function dashboard(q: Query) {
@@ -37,7 +38,9 @@ function source(list: List, q: Query, actor: string) {
     case 'subscriptions':
       return subscription
     case 'plans':
-      return sql`select id,name,status,terms,created_at "createdAt" from plans`
+      return catalogue
+    case 'planVersions':
+      return previousVersions(q.planId)
     case 'payments':
       return sql`select id,amount,currency,method,reference,paid,created_at "createdAt" from manual_payments where company_id=${cid}`
     case 'history':
