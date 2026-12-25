@@ -51,6 +51,10 @@ Archive removes a plan from new assignments. Restore returns it to its prior sta
 
 The catalogue uses the existing mobile and offline flags. No additional commercial module has been authorized. Legacy module text is preserved as read-only data. Planned capabilities cannot be added through free text. The editor labels decimal storage units explicitly and stores whole MB. Annual comparisons use integer minor units and reject inputs beyond two decimal places.
 
+## Staging hosting
+
+Ship the React admin and Hono API together using Cloudflare Workers Static Assets and a separate empty Neon project. Keep one stable origin for CSRF validation, passkeys and host-only cookies. Scope automatic deployment to the staging Worker and main branch, use one trigger at a time and keep database operations outside the build. See [staging setup](STAGING.md).
+
 ## Super Admin page navigation
 
 Use the existing React Router browser history for large management screens. Reload records by validated UUID through the authenticated list API, including company scope for branch and member lookups. Keep the current section in the URL and use breadcrumbs to reach its parents. A missing record must never fall back to the first list item. The hosting server must return the admin entry point for frontend routes while preserving API and static asset paths.

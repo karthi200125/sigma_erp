@@ -11,6 +11,8 @@ Start with the root README. pnpm dev starts all five long-running processes. On 
 
 ## Checks
 
+From the root, run `pnpm staging:build` then `pnpm staging:smoke` for the combined admin and API Worker. These commands package assets and test the Worker locally without publishing or running migrations. See [staging setup](STAGING.md) before enabling any remote trigger.
+
 Run pnpm format, pnpm typecheck, pnpm lint, pnpm test and pnpm build from root. Production checks compile Electron and Node, export Android JS/assets and dry-run the Worker. No upload, signing or native installer build is involved. Run pnpm e2e for Playwright against the built Electron entry. Run pnpm smoke with ports 3197, 8797 and 8097 free for branch, Worker and Metro startup probes. Stop dev servers with Ctrl+C.
 
 For Expo run pnpm --filter @saree/mobile exec expo install --check and pnpm --filter @saree/mobile exec expo config --type public. Upgrade SDK, React and React Native together. Keep desktop and mobile React peer versions consistent.

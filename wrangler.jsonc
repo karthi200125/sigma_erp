@@ -1,0 +1,16 @@
+{
+  "$schema": "./apps/cloud-api/node_modules/wrangler/config-schema.json",
+  "name": "sigma-erp-staging",
+  "main": "apps/cloud-api/src/app.ts",
+  "compatibility_date": "2026-03-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./apps/admin/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api", "/api/*"],
+  },
+  "secrets": {
+    "required": ["DATABASE_URL", "ADMIN_ORIGIN", "ADMIN_MFA_KEY", "ADMIN_ENROLLMENT_KEY"],
+  },
+}

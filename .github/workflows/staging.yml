@@ -1,0 +1,33 @@
+name: Sigma ERP staging
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: sigma-erp-staging
+  cancel-in-progress: false
+jobs:
+  publish:
+    # Opt in only after provisioning the staging database and Worker secrets.
+    if: vars.SIGMA_STAGING_AUTODEPLOY == 'true' && !contains(github.event.head_commit.message, '[skip staging]')
+    environment: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @saree/admin --filter @saree/cloud-api typecheck
+      - run: pnpm --filter @saree/cloud-api test
+      - run: pnpm staging:build
+      - run: pnpm staging:smoke
+      - run: pnpm staging:deploy
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

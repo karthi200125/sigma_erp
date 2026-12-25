@@ -8,6 +8,9 @@
     "node": ">=24.14 <25"
   },
   "scripts": {
+    "staging:build": "pnpm --filter @saree/admin build && pnpm --filter @saree/cloud-api exec wrangler deploy --config ../../wrangler.jsonc --dry-run --outdir dist/staging",
+    "staging:smoke": "node apps/cloud-api/tests/staging.mjs",
+    "staging:deploy": "pnpm --filter @saree/cloud-api exec wrangler deploy --config ../../wrangler.jsonc",
     "dev": "turbo run dev",
     "build": "turbo run build --concurrency=1",
     "lint": "turbo run lint --concurrency=1",

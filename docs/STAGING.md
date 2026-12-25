@@ -1,0 +1,97 @@
+# Sigma ERP staging
+
+The repository is prepared for one HTTPS origin. No remote resource is created by the build, tests or dry run. Provisioning and deployment below are later operator steps. Check free-tier availability before creating resources. Never authorize a paid upgrade as part of setup.
+
+## Verify locally
+
+Use Node 24 and the pinned pnpm from the repository root.
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm staging:build
+pnpm staging:smoke
+```
+
+The build runs Vite and Wrangler in dry-run mode. The smoke test runs the combined Worker on loopback with disposable test bindings and no usable database URL. It checks SPA deep links, static files, API priority, API 404s and cross-origin rejection. Continue using the two existing development commands in [development](DEVELOPMENT.md). Their local origins and emulated storage stay unchanged.
+
+## Cloudflare dashboard
+
+Choose a single deployment trigger. The recommended native option is Cloudflare Workers Builds with GitHub. Connecting a repository can start a deployment. Wait for release authorization before connecting, publishing or enabling triggers. When authorized, provision the staging Worker and its runtime secrets first. Use **Workers & Pages → sigma-erp-staging → Settings → Build** for the Git connection. Keep GitHub Actions deployment disabled in this mode.
+
+| Setting                                   | Value                                                       |
+| ----------------------------------------- | ----------------------------------------------------------- |
+| Repository                                | `karthi200125/sigma_erp`                                    |
+| Worker name                               | `sigma-erp-staging`                                         |
+| Production branch for this staging Worker | `main`                                                      |
+| Root directory                            | `/` (repository root)                                       |
+| Build command                             | `pnpm staging:build && pnpm staging:smoke`                  |
+| Deploy command                            | `pnpm staging:deploy`                                       |
+| Non-production builds and previews        | Disabled                                                    |
+| Build variables                           | `NODE_VERSION=24`, `PNPM_VERSION=11.22.0`                   |
+| Wrangler config                           | Root `wrangler.jsonc`                                       |
+| Static assets                             | `apps/admin/dist` configured in Wrangler                    |
+| Host                                      | `https://sigma-erp-staging.<account-subdomain>.workers.dev` |
+
+Use the actual host shown under Domains & Routes. No extra frontend project, cross-origin API URL, output-directory setting, R2 bucket or custom domain is required. Workers Builds manages its deploy token. Do not put runtime secrets in Build Variables, Vite variables, the Git repository or public files.
+
+### Alternative automatic deployment from GitHub
+
+The checked-in `.github/workflows/staging.yml` provides a second way to implement the same main-branch deployment when using GitHub Actions instead of Workers Builds. Leave the Cloudflare Git connection disconnected in this mode. After authorization, configure a GitHub environment named `staging` restricted to `main`. Set its secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` using a scoped Workers deployment token for the staging account. Set the **repository variable** `SIGMA_STAGING_AUTODEPLOY=true` only when ready. Future pushes to main run type checks, isolated API tests, build and smoke checks before deploying. Only the deploy step receives Cloudflare credentials. Remove the variable to disable future deployments. A head commit with `[skip staging]` skips this workflow. This marker does not control Cloudflare's native Git integration.
+
+Neither trigger migrates, seeds or bootstraps a database. For subsequent schema changes, coordinate migrations before enabling a build that depends on them.
+
+## Database and first administrator
+
+Create a **new empty Neon project** for staging and a database named `sigma_erp_staging` after authorization. Do not clone customer data or branch from a populated environment. Use the Neon Connect dialog to obtain direct and pooled URLs for that same staging database, retaining TLS settings. Prefer separate operator and runtime roles, with the runtime role granted only the needed application table access. Keep the migration role local.
+
+Use a fresh PowerShell terminal from the repository root. This procedure checks the database name and rejects pooled operator URLs. Verify the project endpoint against the Neon dashboard before continuing. Use a unique password of at least 16 characters from a password manager.
+
+```powershell
+try {
+  $connection = Read-Host 'Direct staging Neon URL' -AsSecureString
+  $env:DATABASE_URL = [System.Net.NetworkCredential]::new('', $connection).Password
+  $target = [uri]$env:DATABASE_URL
+  if ($target.AbsolutePath -ne '/sigma_erp_staging' -or $target.Host -notlike '*.neon.tech' -or $target.Host -like '*-pooler.*') {
+    throw 'Expected the direct staging Neon URL'
+  }
+  pnpm --filter @saree/db-postgres db migrate
+  if ($LASTEXITCODE) { throw 'Migration failed' }
+  pnpm --filter @saree/db-postgres db seed
+  if ($LASTEXITCODE) { throw 'Seed failed' }
+  $env:ADMIN_EMAIL = Read-Host 'Staging Super Admin email'
+  $env:ADMIN_FULL_NAME = Read-Host 'Full name'
+  $username = Read-Host 'Optional username (leave blank to omit)'
+  if ($username) { $env:ADMIN_USERNAME = $username }
+  $password = Read-Host 'New staging password' -AsSecureString
+  $env:ADMIN_PASSWORD = [System.Net.NetworkCredential]::new('', $password).Password
+  pnpm --filter @saree/db-postgres db bootstrap
+  if ($LASTEXITCODE) { throw 'Bootstrap failed' }
+} finally {
+  Remove-Item Env:DATABASE_URL,Env:ADMIN_EMAIL,Env:ADMIN_FULL_NAME,Env:ADMIN_USERNAME,Env:ADMIN_PASSWORD -ErrorAction SilentlyContinue
+  Remove-Variable connection,target,password,username -ErrorAction SilentlyContinue
+}
+```
+
+Seed installs the platform catalogue and permissions. Bootstrap creates the first Super Admin. Never add these operator credentials to the Worker. Do not repeat bootstrap to reset a password.
+
+## Worker runtime secrets
+
+Under **Settings → Variables and Secrets**, add all four as **Secret** bindings before the first application deployment. Wrangler requires these names. The origin is public but stored as a secret binding to keep account-specific values outside the code. Use unique values for this environment.
+
+| Name                   | Value                                                                                                                                                                   |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`         | Pooled Neon connection string for `sigma_erp_staging` with TLS                                                                                                          |
+| `ADMIN_ORIGIN`         | Exact HTTPS staging origin without trailing slash, port override or path                                                                                                |
+| `ADMIN_MFA_KEY`        | Standard Base64 encoding of 32 cryptographically random bytes. Keep a secure backup. Replacing this key without migrating encrypted factors prevents TOTP verification. |
+| `ADMIN_ENROLLMENT_KEY` | Separate high-entropy string of at least 32 characters. Use a password manager and share privately with authorized enrolling administrators.                            |
+
+Do not set `AUTH_MODE`, `DEV_COMPANY_ID`, `DEV_BRANCH_ID` or `SAREE_TEST_DATABASE_URL` on staging. The development R2 binding is unused by the current API. The frontend makes same-origin requests with HttpOnly cookies, strict origin and custom-header checks. Use one stable hostname for passkeys.
+
+## After an authorized deployment
+
+1. Verify `/api/v1/health` returns JSON, an unknown API path returns 404 and a browser refresh of `/plans/new` loads the SPA. Health alone does not exercise Neon.
+2. Sign in with the staging account and enrollment key. Enroll a new authenticator, save recovery codes privately and check the dashboard and plans. Verify passkeys, session refresh and logout on the actual host.
+3. Confirm the admin cookies are host-only, Secure, HttpOnly and SameSite Strict. Verify cross-origin admin requests are rejected and session responses are not cached.
+4. Check CPU and request limits with the configured password hashing work factor. If limits are exceeded, stop and review the deployment. Do not weaken authentication.
+
+See [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/), [static asset routing](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/), [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/), [GitHub Actions](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) and [Neon connection settings](https://neon.com/docs/connect/connect-from-any-app).

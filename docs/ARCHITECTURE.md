@@ -8,6 +8,10 @@ Both Hono apps expose GET /api/v1/health and /api/v1/openapi.json. Health report
 
 ## Deployment targets
 
+The [staging deployment](STAGING.md) uses the repository root Wrangler configuration for a single Cloudflare Worker. Workers Static Assets serves Vite's `apps/admin/dist` output. Browser navigation falls back to the React entry point. The Worker runs Hono first for `/api` and `/api/*`, including requests with navigation headers. API errors therefore remain API responses. Only the Worker talks to the dedicated Neon staging project. The application does not need a second frontend host, CORS proxy or public database credentials.
+
+Local development still uses the application-level Wrangler configuration and Vite proxy. No staging storage binding points at the emulated development bucket.
+
 | Mode       | Planned path                                           | Authoritative write location |
 | ---------- | ------------------------------------------------------ | ---------------------------- |
 | LAN        | Multiple desktop clients to one branch Windows service | Branch SQLite                |

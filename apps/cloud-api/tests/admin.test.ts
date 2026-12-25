@@ -55,6 +55,10 @@ it('migrates a disposable database and enforces platform boundaries across the f
       for (const cookie of (
         response.headers as Headers & { getSetCookie(): string[] }
       ).getSetCookie()) {
+        expect(cookie.startsWith('__Host-sigma-')).toBe(true)
+        for (const attribute of ['Secure', 'HttpOnly', 'SameSite=Strict', 'Path=/'])
+          expect(cookie.split('; ').includes(attribute)).toBe(true)
+        expect(/;\s*Domain=/i.test(cookie)).toBe(false)
         const [k, v] = cookie.split(';')[0]!.split('=')
         jar.set(k!, v!)
       }

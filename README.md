@@ -2,6 +2,10 @@
 
 Textile Business Management System by Sigma Software. Phase 2.3 adds a separate online Super Admin portal to the Electron, Expo, branch service and cloud API foundation. Keep development services private. See [phase status](docs/PROJECT_PLAN.md), [design system](docs/DESIGN_SYSTEM.md) and [setup](docs/DEVELOPMENT.md).
 
+## Staging
+
+One Cloudflare Worker serves the admin SPA and Hono API on the same HTTPS origin. Use `pnpm staging:build` and `pnpm staging:smoke` to check the combined package without deploying. See [staging setup](docs/STAGING.md) for GitHub automation, dashboard settings and a separate Neon database.
+
 ## Windows quick start
 
 Install Git, Node 24.14 or later in the 24 line and pnpm 11.22.0. Install the [Microsoft Visual C++ x64 Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe) on x64 Windows for native modules. Run from the repository root.
