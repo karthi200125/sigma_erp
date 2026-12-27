@@ -60,10 +60,15 @@ function App() {
                   ) : screen.page === 'activate' ? (
                     <Activate
                       error={screen.error}
+                      cancel={screen.recovery ? () => void run(api.start) : undefined}
                       submit={(code) => void run(() => api.activate(code))}
                     />
                   ) : screen.page === 'unavailable' ? (
-                    <Unavailable screen={screen} retry={() => void run(api.start)} />
+                    <Unavailable
+                      recover={() => setScreen({ page: 'activate', recovery: true })}
+                      screen={screen}
+                      retry={() => void run(api.start)}
+                    />
                   ) : (
                     <Workspace
                       details={screen.details}

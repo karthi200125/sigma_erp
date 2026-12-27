@@ -1,11 +1,11 @@
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
-import { devicePaths, activateRequest } from '@saree/api-contracts/devices'
+import { devicePaths, activateRequest, desktopCheck } from '@saree/api-contracts/devices'
 import { digest } from '@saree/db-postgres'
 import { transaction, Conflict, type Run, type Tx } from '../admin/core'
 import { authenticate, throttle, type Principal } from '../auth/store'
 import { type Env, workspace } from '../auth/middleware'
-import { activate, resolve } from './activation'
+import { activate, resolve, canRecover } from './activation'
 import { manage } from './management'
 import { record } from './scope'
 import { unavailable } from '../diagnostics'
@@ -58,7 +58,11 @@ export function deviceRouter(run: Run = transaction) {
       const token = /^Device ([a-f0-9]{64})$/.exec(c.req.header('Authorization') ?? '')?.[1]
       const options = await c.req.json().catch(() => null)
       const result = token && (await resolve(db, token, options?.client === 'desktop'))
-      return result ? c.json(result) : c.json({ code: 'UNAUTHENTICATED' }, 401)
+      if (result) return c.json(result)
+      const check = desktopCheck.safeParse(options)
+      if (token && check.success && (await canRecover(db, check.data)))
+        return c.json({ code: 'RECOVERY_AVAILABLE' }, 401)
+      return c.json({ code: 'UNAUTHENTICATED' }, 401)
     }),
   )
   app.post(devicePaths.activate, async (c) => {
@@ -74,6 +78,7 @@ export function deviceRouter(run: Run = transaction) {
     if (!input.success) return c.json({ code: 'INVALID_REQUEST' }, 400)
     return run(c.env, async (db) => {
       const result = await activate(db, input.data)
+      if (result === 'pending') return c.json({ code: 'ACTIVATION_PENDING' }, 409)
       return result ? c.json(result) : c.json({ code: 'ACTIVATION_DENIED' }, 401)
     })
   })

@@ -57,3 +57,7 @@ The explicit assignment and branch-bound session rules above describe current en
 ## [Desktop activation](DESKTOP_ACTIVATION.md)
 
 The main process binds encrypted enrollment to the service origin and OS profile. Renderer input is untrusted. Deny access on failed online verification. Never log codes, retry material, authorization headers or the contents of the local state file.
+
+### Registration recovery
+
+Only a fresh scoped activation code can authorize [reactivation](ACTIVATION.md). Identifiers used for the prompt carry no authority. A blocked registration occupies its installation and slot. Even a direct IPC request must recheck eligibility, and backend registration checks also apply without a recovery reference. Never treat a missing credential as permission to clear an existing installation binding. This protection covers the retained installation. A completely erased profile or another machine identity cannot be identified as the same physical computer by the current software UUID. Issue codes only to verified installations.

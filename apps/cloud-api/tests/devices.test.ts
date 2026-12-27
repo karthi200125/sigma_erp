@@ -241,7 +241,24 @@ it('isolates registration, retries, revocation, competing devices and trial acti
       deviceId: serverAccess.workspace.deviceId,
       reason: 'Server access test',
     }
+    const recovery = { deviceId: blockedServer.deviceId, companyId }
+    const checkRecovery = async () =>
+      (
+        await call(
+          paths.workspace,
+          { client: 'desktop', installationId: original.installationId, ...recovery },
+          'Device ' + serverAccess.credential,
+          401,
+        )
+      ).data.code
+    const spare = await provision()
     await manage('block', blockedServer)
+    expect(await checkRecovery()).toBe('UNAUTHENTICATED')
+    await register({ ...spare, installationId: original.installationId }, 401)
+    await register(
+      { ...spare, kind: 'COMPUTER', installationId: original.installationId, recovery },
+      401,
+    )
     await workspace(serverAccess.credential, 401)
     await manage('issue', { kind: 'SERVER' }, 409)
     expect((await manage('servers')).rows).toMatchObject([{ status: 'BLOCKED' }])
@@ -405,6 +422,28 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     await manage('unblock', { deviceId: fresh.workspace.deviceId, reason: 'Invalid' }, 409)
     await workspace(fresh.credential, 401)
     await run('subscription.change', down)
+    await manage('revoke', blockedServer)
+    expect(await checkRecovery()).toBe('RECOVERY_AVAILABLE')
+    const recover = {
+      ...(await provision('SERVER')),
+      kind: 'COMPUTER',
+      installationId: original.installationId,
+      recovery,
+    }
+    await register({ ...recover, recovery: undefined }, 401)
+    await register({ ...recover, recovery: { ...recovery, companyId: other } }, 401)
+    await register({ ...recover, code: spare.code }, 401)
+    const restored = activationResult.parse((await register(recover)).data)
+    expect(restored.workspace.deviceId).not.toBe(recovery.deviceId)
+    expect(restored.credential === serverAccess.credential).toBe(false)
+    expect((await register(recover)).data.credential === restored.credential).toBe(true)
+    await workspace(serverAccess.credential, 401)
+    expect(await checkRecovery()).toBe('UNAUTHENTICATED')
+    const restoredRef = { deviceId: restored.workspace.deviceId, reason: 'Temporary' }
+    await manage('block', restoredRef)
+    await register(recover, 409)
+    await manage('unblock', restoredRef)
+    await workspace(restored.credential)
     const desktop = activationResult.parse((await register(await provision())).data)
     const age = async (days: number) =>
       db

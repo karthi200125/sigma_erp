@@ -14,11 +14,19 @@ export type Details = Pick<
   | 'readOnly'
 > & { computer: string }
 export type Screen =
-  | { page: 'activate'; error?: 'invalid' | 'denied' }
+  | { page: 'activate'; error?: 'invalid' | 'denied'; recovery?: boolean }
   | { page: 'verified' | 'pending'; details: Details }
   | {
       page: 'unavailable'
-      error: 'storage' | 'configuration' | 'restricted' | 'network' | 'service' | 'limited' | 'busy'
+      error:
+        | 'recoverable'
+        | 'storage'
+        | 'configuration'
+        | 'restricted'
+        | 'network'
+        | 'service'
+        | 'limited'
+        | 'busy'
     }
 export interface DesktopBridge {
   version(): Promise<string>

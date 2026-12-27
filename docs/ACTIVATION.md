@@ -54,3 +54,9 @@ Phase 2.4.1 passed isolated backend verification. All 44 workspace tasks succeed
 The device workflow ran on PGlite and PostgreSQL. It checked invalid, expired, revoked and replayed codes, identical interrupted retries, concurrent server and final-slot claims, tenant and branch isolation, customer role checks, trial timing, grace, subscription and company suspension, replacement rollback, credential retirement, upgrade and renewal continuity, downgrade limits, audit redaction and throttling. No migration was applied to Neon during this phase.
 
 Ready for the next backend integration step after review. Existing Phase 2.3 release checks remain open. Physical device protection, production proxy configuration, disconnected behavior and the future client workflow were outside these tests.
+
+## Phase 2.4.3 recovery
+
+The desktop workspace check can include installationId, companyId and deviceId with client desktop. A denied check may return 401 RECOVERY_AVAILABLE for a matching retired installation eligible for enrollment. This signal grants no access. Historical revocation deletes the credential hash, so the service uses registration history solely to decide whether to offer the prompt.
+
+For COMPUTER redemption include recovery with the prior deviceId and companyId and reuse the original installationId. Inside the company transaction the server checks current registration history, branch, company, kind, fresh non-replacement code and normal activation eligibility. The prior row remains revoked. Successful recovery records device.recovered against the retired registration and device.activated for the new registration. A matching interrupted recovery temporarily denied after commit returns 409 ACTIVATION_PENDING so the app keeps the retry inputs. The original expiry still applies. No migration or new secret is required.

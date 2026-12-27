@@ -5,7 +5,7 @@ export default ts.config(
   {
     files: [
       'apps/admin/src/**/*.{ts,tsx}',
-'apps/mobile/**/*.{ts,tsx}',
+      'apps/mobile/**/*.{ts,tsx}',
       'apps/desktop/src/renderer/**/*.{ts,tsx}',
       'packages/{domain,validation,types,api-client,design-tokens,ui-desktop,sync-core,permissions,utils}/**/*.{ts,tsx}',
     ],

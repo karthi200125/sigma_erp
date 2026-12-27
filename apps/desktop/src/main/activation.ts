@@ -32,17 +32,34 @@ export function activation(
         installationId: saved?.installationId ?? randomUUID(),
       }
       let state: Registration = saved ?? { ...identity, phase: 'new' }
-      if (state.phase === 'new') {
+      async function workspace(reg: Extract<Registration, { phase: 'registered' }>) {
+        const { installationId, companyId, deviceId } = reg
+        return api.workspace(reg.credential, { installationId, companyId, deviceId })
+      }
+      let previous: Extract<Registration, { phase: 'redeeming' }>['previous']
+      if (state.phase === 'registered' && action.op === 'activate') {
+        // Never trust the renderer's choice of screen as recovery authorization.
+        try {
+          await workspace(state)
+          return { page: 'unavailable', error: 'restricted' }
+        } catch (error) {
+          if (!(error instanceof DeviceError && error.message === 'recoverable')) throw error
+        }
+        const { credential, companyId, deviceId, continued } = state
+        previous = { credential, companyId, deviceId, continued }
+      }
+      if (state.phase === 'new' || previous) {
         if (action.op !== 'activate') return { page: 'activate' }
         if (
           typeof action.code !== 'string' ||
           action.code.length > 128 ||
           !/^[a-f0-9]{64}$/i.test(action.code.trim())
         )
-          return { page: 'activate', error: 'invalid' }
+          return { page: 'activate', error: 'invalid', ...(previous ? { recovery: true } : {}) }
         state = {
           ...identity,
           phase: 'redeeming',
+          previous,
           code: action.code.trim().toLowerCase(),
           retrySecret: randomBytes(32).toString('hex'),
         }
@@ -57,14 +74,32 @@ export function activation(
             code: state.code,
             installationId: state.installationId,
             retrySecret: state.retrySecret,
+            ...(state.previous
+              ? {
+                  recovery: {
+                    companyId: state.previous.companyId,
+                    deviceId: state.previous.deviceId,
+                  },
+                }
+              : {}),
           })
         } catch (e) {
           if (e instanceof DeviceError && e.message === 'denied') {
+            if (state.previous) {
+              await store.save({ ...identity, phase: 'registered', ...state.previous })
+              return { page: 'activate', error: 'denied', recovery: true }
+            }
             await store.save({ ...identity, phase: 'new' })
             return { page: 'activate', error: 'denied' }
           }
           throw e
         }
+        if (
+          state.previous &&
+          (state.previous.companyId !== result.workspace.companyId ||
+            state.previous.deviceId === result.workspace.deviceId)
+        )
+          return { page: 'unavailable', error: 'restricted' }
         progress('saving')
         state = {
           ...identity,
@@ -72,12 +107,12 @@ export function activation(
           credential: result.credential,
           deviceId: result.workspace.deviceId,
           companyId: result.workspace.companyId,
-          continued: false,
+          continued: state.previous?.continued ?? false,
         }
         await store.save(state)
       }
       progress('workspace')
-      const data = await api.workspace(state.credential)
+      const data = await workspace(state)
       if (data.companyId !== state.companyId || data.deviceId !== state.deviceId)
         return { page: 'unavailable', error: 'restricted' }
       if (action.op === 'continue' && !state.continued) {
@@ -117,7 +152,10 @@ export function activation(
         return {
           page: 'unavailable',
           error:
-            reason === 'network' || reason === 'limited' || reason === 'restricted'
+            reason === 'recoverable' ||
+            reason === 'network' ||
+            reason === 'limited' ||
+            reason === 'restricted'
               ? reason
               : 'service',
         }

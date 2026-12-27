@@ -49,18 +49,16 @@ export async function bootstrap(db: NodePgDatabase, env: NodeJS.ProcessEnv) {
     }
     const now = new Date(),
       id = randomUUID()
-    await tx
-      .insert(users)
-      .values({
-        id,
-        username: username ?? null,
-        email,
-        fullName,
-        passwordHash: await hashPassword(password),
-        status: 'ACTIVE',
-        createdAt: now,
-        updatedAt: now,
-      })
+    await tx.insert(users).values({
+      id,
+      username: username ?? null,
+      email,
+      fullName,
+      passwordHash: await hashPassword(password),
+      status: 'ACTIVE',
+      createdAt: now,
+      updatedAt: now,
+    })
     await tx.insert(platformUserRoles).values({ userId: id, roleKey: 'SUPER_ADMIN' })
   })
 }

@@ -48,3 +48,7 @@ Future self-service will connect public registration and subscription purchases 
 ## Before branch selection
 
 Review [company activation and multi-branch access](MULTI_BRANCH_ACCESS.md) before adding user access. Separate the connection branch from authorization in cloud and local APIs, add owner-managed scopes and module operations, then expose the authorized branch selector and All Branches in the future ERP shell. Validate cross-branch ownership and offline visibility before enabling those operations.
+
+### Phase 2.4.3 follow-up
+
+[Registration recovery](DESKTOP_ACTIVATION.md) supports fresh codes after eligible permanent revocation, preserves setup and retains block enforcement. Signed offline licensing remains outside this phase.

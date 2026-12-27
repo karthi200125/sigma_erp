@@ -182,3 +182,13 @@ dd {
     padding: var(--space);
   }
 }
+
+button.secondary {
+  margin-top: var(--small);
+  background: var(--surface);
+  color: var(--primary);
+  border: 1px solid var(--border);
+}
+button.secondary:hover:enabled {
+  background: var(--primarySoft);
+}

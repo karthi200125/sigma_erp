@@ -53,6 +53,9 @@ export const deviceRequest = z.strictObject({
 })
 export type DeviceRequest = z.infer<typeof deviceRequest>
 const secret = z.string().regex(/^[0-9a-f]{64}$/)
+export const recoveryRef = z.strictObject({ deviceId: id, companyId: id })
+export const desktopCheck = recoveryRef.extend({ client: z.literal('desktop'), installationId: id })
+export type DesktopCheck = z.infer<typeof desktopCheck>
 export const activateRequest = z
   .strictObject({
     code: secret,
@@ -60,7 +63,9 @@ export const activateRequest = z
     // COMPUTER is a redemption hint. Persist only the authorized kind.
     kind: deviceKind.or(z.literal('COMPUTER')),
     retrySecret: secret,
+    recovery: recoveryRef.optional(),
   })
+  .refine((input) => !input.recovery || input.kind === 'COMPUTER')
   .refine((input) => input.code !== input.retrySecret)
 export type ActivateRequest = z.infer<typeof activateRequest>
 export const issueResult = z.strictObject({ code: secret, codeId: id, expiresAt: z.iso.datetime() })

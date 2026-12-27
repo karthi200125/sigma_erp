@@ -1,9 +1,10 @@
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import {
   activationResult,
   desktopWorkspaceResult,
   workspaceResult,
   type ActivateRequest,
+  type DesktopCheck,
 } from '@saree/api-contracts/devices'
 import {
   activationCodes as codes,
@@ -18,6 +19,29 @@ import { active, eligibility, waiting } from './policy'
 import { agreement, lock, record, server, scoped, type Scope } from './scope'
 import { retire } from './management'
 
+// Installation identifiers only qualify a recovery prompt. A fresh code authorizes enrollment.
+async function latest(db: Tx, installationId: string) {
+  const [row] = await db
+    .select()
+    .from(devices)
+    .where(eq(devices.installationId, installationId))
+    .orderBy(desc(sql<boolean>`${devices.revokedAt} is null`), desc(devices.createdAt))
+    .limit(1)
+  return row
+}
+export async function canRecover(db: Tx, check: DesktopCheck) {
+  const prior = await latest(db, check.installationId)
+  if (
+    !prior?.revokedAt ||
+    prior.id !== check.deviceId ||
+    prior.companyId !== check.companyId ||
+    prior.kind === 'MOBILE'
+  )
+    return false
+  const site = await lock(db, prior)
+  if (!active(site)) return false
+  return eligibility(db, site, await agreement(db, prior.companyId), prior.kind, null)
+}
 async function lookup(db: Tx, token: string) {
   const [row] = await db
     .select({ device: devices })
@@ -110,10 +134,36 @@ export async function activate(db: Tx, input: ActivateRequest) {
   const token = await credential({ ...input, kind: code.kind }, deviceId)
   if (code.consumedAt) {
     const workspace = await resolve(db, token)
-    if (!workspace || workspace.deviceId !== deviceId) return reject(candidate, code.id)
+    if (!workspace || workspace.deviceId !== deviceId) {
+      // Preserve pending retry inputs if access was suspended after the commit.
+      const [match] = await db
+        .select({ id: credentials.deviceId })
+        .from(credentials)
+        .where(
+          and(
+            eq(credentials.deviceId, deviceId),
+            eq(credentials.hash, await digest('device:' + token)),
+          ),
+        )
+      if (match && input.recovery) return 'pending' as const
+      return reject(candidate, code.id)
+    }
     await record(db, candidate, 'retry', deviceId)
     return activationResult.parse({ credential: token, workspace })
   }
+  const prior = await latest(db, input.installationId)
+  if (prior) {
+    const sameScope =
+      prior.companyId === candidate.companyId &&
+      prior.branchId === candidate.branchId &&
+      prior.kind === code.kind
+    const authorized = prior.revokedAt
+      ? !code.replaces &&
+        input.recovery?.deviceId === prior.id &&
+        input.recovery.companyId === prior.companyId
+      : !input.recovery && !prior.blockedAt && code.replaces === prior.id
+    if (!sameScope || !authorized) return reject(candidate, code.id)
+  } else if (input.recovery) return reject(candidate, code.id)
   const { companyId } = candidate
   await settle(db, companyId, code.issuedBy)
   const sub = await agreement(db, companyId)
@@ -136,6 +186,8 @@ export async function activate(db: Tx, input: ActivateRequest) {
   if (!consumed) throw new Conflict()
   if (waiting(sub)) await activateTrial(db, companyId, deviceId)
   if (code.replaces) await record(db, candidate, 'replaced', code.replaces, code.issuedBy)
+  if (input.recovery)
+    await record(db, candidate, 'recovered', input.recovery.deviceId, code.issuedBy)
   await record(db, candidate, 'activated', deviceId)
   return activationResult.parse({
     credential: token,

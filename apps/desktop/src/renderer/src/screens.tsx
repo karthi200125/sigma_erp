@@ -19,6 +19,10 @@ const messages = {
   workspace: 'Checking your subscription and retrieving workspace details',
 }
 const errors = {
+  recoverable: [
+    'Device access restricted',
+    'You can register this computer again. Ask your administrator for a new code for the original company, branch and device type. Your setup will be preserved.',
+  ],
   storage: [
     'Secure storage unavailable',
     'Open Sigma ERP with the original Windows profile. Check disk space and ask your administrator to review this computer’s registration before replacing it.',
@@ -75,7 +79,9 @@ export function Checking({ phase }: { phase: Progress }) {
 export function Unavailable({
   screen,
   retry,
+  recover,
 }: {
+  recover: () => void
   screen: Extract<Screen, { page: 'unavailable' }>
   retry: () => void
 }) {
@@ -83,7 +89,13 @@ export function Unavailable({
   return (
     <div role="alert">
       <Heading icon={ShieldAlert} title={title} description={description} />
-      <button onClick={retry}>
+      {screen.error === 'recoverable' && (
+        <button onClick={recover}>
+          <KeyRound />
+          Enter New Activation Code
+        </button>
+      )}
+      <button className={screen.error === 'recoverable' ? 'secondary' : ''} onClick={retry}>
         <RefreshCw />
         Try again
       </button>
@@ -93,7 +105,9 @@ export function Unavailable({
 export function Activate({
   error,
   submit,
+  cancel,
 }: {
+  cancel?: (() => void) | undefined
   error: 'invalid' | 'denied' | undefined
   submit: (code: string) => void
 }) {
@@ -108,8 +122,12 @@ export function Activate({
     <>
       <Heading
         icon={KeyRound}
-        title="Activate Sigma ERP"
-        description="Enter the one-time code issued for this computer."
+        title={cancel ? 'Reactivate Sigma ERP' : 'Activate Sigma ERP'}
+        description={
+          cancel
+            ? 'Use a new code for the same company, branch and device type.'
+            : 'Enter the one-time code issued for this computer.'
+        }
       />
       <form
         onSubmit={(e) => {
@@ -141,9 +159,14 @@ export function Activate({
           {message ? <p role="alert">{message}</p> : <p>Codes expire one hour after issue.</p>}
         </div>
         <button disabled={!value.trim()}>
-          Activate Software
+          {cancel ? 'Reactivate Software' : 'Activate Software'}
           <ArrowRight />
         </button>
+        {cancel && (
+          <button type="button" className="secondary" onClick={cancel}>
+            Cancel
+          </button>
+        )}
       </form>
       <aside>
         <LifeBuoy />

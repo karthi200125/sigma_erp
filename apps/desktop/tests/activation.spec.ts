@@ -34,6 +34,12 @@ test('activation survives interruption and relaunch in an isolated Windows profi
       modules: '',
     },
   }
+  const replacement = randomBytes(32).toString('hex'),
+    renewed = randomBytes(32).toString('hex'),
+    newId = randomUUID()
+  let revoked = false,
+    recoveryBody = '',
+    updated = false
   let original = '',
     attempts = 0,
     blocked = false
@@ -41,6 +47,48 @@ test('activation survives interruption and relaunch in an isolated Windows profi
     let body = ''
     for await (const chunk of req) body += chunk
     res.setHeader('Content-Type', 'application/json')
+    const data = JSON.parse(body)
+    if (
+      revoked &&
+      req.url === '/api/v1/devices/workspace' &&
+      req.headers.authorization === 'Device ' + credential
+    ) {
+      res.writeHead(401).end(JSON.stringify({ code: 'RECOVERY_AVAILABLE' }))
+      return
+    }
+    if (req.url === '/api/v1/devices/activate' && data.recovery) {
+      if (
+        data.installationId !== JSON.parse(original).installationId ||
+        data.recovery.deviceId !== workspace.deviceId ||
+        data.recovery.companyId !== workspace.companyId ||
+        data.code !== replacement
+      ) {
+        res.writeHead(401).end(JSON.stringify({ code: 'ACTIVATION_DENIED' }))
+        return
+      }
+      if (!recoveryBody) {
+        recoveryBody = body
+        res.destroy()
+        return
+      }
+      if (recoveryBody === body) {
+        updated = true
+        res.end(
+          JSON.stringify({ credential: renewed, workspace: { ...workspace, deviceId: newId } }),
+        )
+        return
+      }
+    }
+    if (
+      updated &&
+      req.url === '/api/v1/devices/workspace' &&
+      req.headers.authorization === 'Device ' + renewed
+    ) {
+      res.end(
+        JSON.stringify({ ...workspace, deviceId: newId, companyCode: 'MILL', plan: 'Starter' }),
+      )
+      return
+    }
     if (
       req.url === '/api/v1/devices/activate' &&
       JSON.parse(body).kind === 'COMPUTER' &&
@@ -127,7 +175,29 @@ test('activation survives interruption and relaunch in an isolated Windows profi
     blocked = true
     await page.reload()
     await expect(page.getByRole('heading')).toHaveText('Device access restricted')
+    const recover = page.getByText('Enter New Activation Code')
+    await expect(recover).toHaveCount(0)
+    blocked = false
+    await page.getByText('Try again').click()
+    await expect(page.getByRole('heading')).toHaveText('Setup pending')
+    revoked = true
+    await page.reload()
+    await recover.click()
+    await page.getByText('Cancel').click()
+    await recover.click()
+    await page.getByLabel('Activation code').fill(code)
+    await page.getByText('Reactivate Software').click()
+    await expect(page.getByRole('alert')).toContainText('denied')
+    await page.getByLabel('Activation code').fill(replacement)
+    await page.getByText('Reactivate Software').click()
+    await expect(page.getByRole('heading')).toHaveText('Connection interrupted')
+    page = await launch()
+    await expect(page.getByRole('heading')).toHaveText('Setup pending')
+    expect(updated).toBe(true)
     expect(attempts).toBe(2)
+    await rm(join(profile, 'activation-v1.bin'))
+    await page.reload()
+    await expect(page.getByRole('heading')).toHaveText('Secure storage unavailable')
   } finally {
     await app?.close()
     server.close()

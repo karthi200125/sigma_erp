@@ -73,12 +73,8 @@
           "name": "branch_memberships_company_id_companies_id_fk",
           "tableFrom": "branch_memberships",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -86,14 +82,8 @@
           "name": "branch_memberships_left_fk",
           "tableFrom": "branch_memberships",
           "tableTo": "company_memberships",
-          "columnsFrom": [
-            "company_id",
-            "membership_id"
-          ],
-          "columnsTo": [
-            "company_id",
-            "id"
-          ],
+          "columnsFrom": ["company_id", "membership_id"],
+          "columnsTo": ["company_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -101,14 +91,8 @@
           "name": "branch_memberships_right_fk",
           "tableFrom": "branch_memberships",
           "tableTo": "branches",
-          "columnsFrom": [
-            "company_id",
-            "branch_id"
-          ],
-          "columnsTo": [
-            "company_id",
-            "id"
-          ],
+          "columnsFrom": ["company_id", "branch_id"],
+          "columnsTo": ["company_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -116,11 +100,7 @@
       "compositePrimaryKeys": {
         "branch_memberships_company_id_membership_id_branch_id_pk": {
           "name": "branch_memberships_company_id_membership_id_branch_id_pk",
-          "columns": [
-            "company_id",
-            "membership_id",
-            "branch_id"
-          ]
+          "columns": ["company_id", "membership_id", "branch_id"]
         }
       },
       "uniqueConstraints": {},
@@ -223,12 +203,8 @@
           "name": "branches_company_id_companies_id_fk",
           "tableFrom": "branches",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -238,18 +214,12 @@
         "branch_code": {
           "name": "branch_code",
           "nullsNotDistinct": false,
-          "columns": [
-            "company_id",
-            "code"
-          ]
+          "columns": ["company_id", "code"]
         },
         "branch_scope": {
           "name": "branch_scope",
           "nullsNotDistinct": false,
-          "columns": [
-            "company_id",
-            "id"
-          ]
+          "columns": ["company_id", "id"]
         }
       },
       "policies": {},
@@ -393,9 +363,7 @@
         "companies_code_unique": {
           "name": "companies_code_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "code"
-          ]
+          "columns": ["code"]
         }
       },
       "policies": {},
@@ -460,12 +428,8 @@
           "name": "company_memberships_company_id_companies_id_fk",
           "tableFrom": "company_memberships",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -473,12 +437,8 @@
           "name": "company_memberships_user_id_users_id_fk",
           "tableFrom": "company_memberships",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -488,18 +448,12 @@
         "member_scope": {
           "name": "member_scope",
           "nullsNotDistinct": false,
-          "columns": [
-            "company_id",
-            "id"
-          ]
+          "columns": ["company_id", "id"]
         },
         "user_company": {
           "name": "user_company",
           "nullsNotDistinct": false,
-          "columns": [
-            "user_id",
-            "company_id"
-          ]
+          "columns": ["user_id", "company_id"]
         }
       },
       "policies": {},
@@ -562,12 +516,8 @@
           "name": "membership_roles_company_id_companies_id_fk",
           "tableFrom": "membership_roles",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -575,14 +525,8 @@
           "name": "membership_roles_left_fk",
           "tableFrom": "membership_roles",
           "tableTo": "company_memberships",
-          "columnsFrom": [
-            "company_id",
-            "membership_id"
-          ],
-          "columnsTo": [
-            "company_id",
-            "id"
-          ],
+          "columnsFrom": ["company_id", "membership_id"],
+          "columnsTo": ["company_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -590,14 +534,8 @@
           "name": "membership_roles_right_fk",
           "tableFrom": "membership_roles",
           "tableTo": "roles",
-          "columnsFrom": [
-            "company_id",
-            "role_id"
-          ],
-          "columnsTo": [
-            "company_id",
-            "id"
-          ],
+          "columnsFrom": ["company_id", "role_id"],
+          "columnsTo": ["company_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -605,11 +543,7 @@
       "compositePrimaryKeys": {
         "membership_roles_company_id_membership_id_role_id_pk": {
           "name": "membership_roles_company_id_membership_id_role_id_pk",
-          "columns": [
-            "company_id",
-            "membership_id",
-            "role_id"
-          ]
+          "columns": ["company_id", "membership_id", "role_id"]
         }
       },
       "uniqueConstraints": {},
@@ -686,12 +620,8 @@
           "name": "role_permissions_company_id_companies_id_fk",
           "tableFrom": "role_permissions",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -699,12 +629,8 @@
           "name": "role_permissions_permission_key_permissions_key_fk",
           "tableFrom": "role_permissions",
           "tableTo": "permissions",
-          "columnsFrom": [
-            "permission_key"
-          ],
-          "columnsTo": [
-            "key"
-          ],
+          "columnsFrom": ["permission_key"],
+          "columnsTo": ["key"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -712,14 +638,8 @@
           "name": "role_permissions_left_fk",
           "tableFrom": "role_permissions",
           "tableTo": "roles",
-          "columnsFrom": [
-            "company_id",
-            "role_id"
-          ],
-          "columnsTo": [
-            "company_id",
-            "id"
-          ],
+          "columnsFrom": ["company_id", "role_id"],
+          "columnsTo": ["company_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -727,11 +647,7 @@
       "compositePrimaryKeys": {
         "role_permissions_company_id_role_id_permission_key_pk": {
           "name": "role_permissions_company_id_role_id_permission_key_pk",
-          "columns": [
-            "company_id",
-            "role_id",
-            "permission_key"
-          ]
+          "columns": ["company_id", "role_id", "permission_key"]
         }
       },
       "uniqueConstraints": {},
@@ -768,12 +684,8 @@
           "name": "roles_company_id_companies_id_fk",
           "tableFrom": "roles",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -783,18 +695,12 @@
         "role_scope": {
           "name": "role_scope",
           "nullsNotDistinct": false,
-          "columns": [
-            "company_id",
-            "id"
-          ]
+          "columns": ["company_id", "id"]
         },
         "role_key": {
           "name": "role_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "company_id",
-            "key"
-          ]
+          "columns": ["company_id", "key"]
         }
       },
       "policies": {},
@@ -907,16 +813,12 @@
         "users_username_unique": {
           "name": "users_username_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "username"
-          ]
+          "columns": ["username"]
         },
         "users_email_unique": {
           "name": "users_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {},
@@ -999,12 +901,8 @@
           "name": "platform_role_permissions_role_key_platform_roles_key_fk",
           "tableFrom": "platform_role_permissions",
           "tableTo": "platform_roles",
-          "columnsFrom": [
-            "role_key"
-          ],
-          "columnsTo": [
-            "key"
-          ],
+          "columnsFrom": ["role_key"],
+          "columnsTo": ["key"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1012,12 +910,8 @@
           "name": "platform_role_permissions_permission_key_platform_permissions_key_fk",
           "tableFrom": "platform_role_permissions",
           "tableTo": "platform_permissions",
-          "columnsFrom": [
-            "permission_key"
-          ],
-          "columnsTo": [
-            "key"
-          ],
+          "columnsFrom": ["permission_key"],
+          "columnsTo": ["key"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1025,10 +919,7 @@
       "compositePrimaryKeys": {
         "platform_role_permissions_role_key_permission_key_pk": {
           "name": "platform_role_permissions_role_key_permission_key_pk",
-          "columns": [
-            "role_key",
-            "permission_key"
-          ]
+          "columns": ["role_key", "permission_key"]
         }
       },
       "uniqueConstraints": {},
@@ -1094,12 +985,8 @@
           "name": "platform_user_roles_user_id_users_id_fk",
           "tableFrom": "platform_user_roles",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1107,12 +994,8 @@
           "name": "platform_user_roles_role_key_platform_roles_key_fk",
           "tableFrom": "platform_user_roles",
           "tableTo": "platform_roles",
-          "columnsFrom": [
-            "role_key"
-          ],
-          "columnsTo": [
-            "key"
-          ],
+          "columnsFrom": ["role_key"],
+          "columnsTo": ["key"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1120,10 +1003,7 @@
       "compositePrimaryKeys": {
         "platform_user_roles_user_id_role_key_pk": {
           "name": "platform_user_roles_user_id_role_key_pk",
-          "columns": [
-            "user_id",
-            "role_key"
-          ]
+          "columns": ["user_id", "role_key"]
         }
       },
       "uniqueConstraints": {},
@@ -1263,12 +1143,8 @@
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1276,16 +1152,8 @@
           "name": "session_workspace_fk",
           "tableFrom": "sessions",
           "tableTo": "branch_memberships",
-          "columnsFrom": [
-            "company_id",
-            "membership_id",
-            "branch_id"
-          ],
-          "columnsTo": [
-            "company_id",
-            "membership_id",
-            "branch_id"
-          ],
+          "columnsFrom": ["company_id", "membership_id", "branch_id"],
+          "columnsTo": ["company_id", "membership_id", "branch_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1295,16 +1163,12 @@
         "sessions_token_hash_unique": {
           "name": "sessions_token_hash_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token_hash"
-          ]
+          "columns": ["token_hash"]
         },
         "sessions_access_hash_unique": {
           "name": "sessions_access_hash_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "access_hash"
-          ]
+          "columns": ["access_hash"]
         }
       },
       "policies": {},
@@ -1385,16 +1249,8 @@
           "name": "branch_assignment_fk",
           "tableFrom": "branch_roles",
           "tableTo": "branch_memberships",
-          "columnsFrom": [
-            "company_id",
-            "membership_id",
-            "branch_id"
-          ],
-          "columnsTo": [
-            "company_id",
-            "membership_id",
-            "branch_id"
-          ],
+          "columnsFrom": ["company_id", "membership_id", "branch_id"],
+          "columnsTo": ["company_id", "membership_id", "branch_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1402,14 +1258,8 @@
           "name": "branch_role_fk",
           "tableFrom": "branch_roles",
           "tableTo": "roles",
-          "columnsFrom": [
-            "company_id",
-            "role_id"
-          ],
-          "columnsTo": [
-            "company_id",
-            "id"
-          ],
+          "columnsFrom": ["company_id", "role_id"],
+          "columnsTo": ["company_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1417,12 +1267,7 @@
       "compositePrimaryKeys": {
         "branch_roles_company_id_membership_id_branch_id_role_id_pk": {
           "name": "branch_roles_company_id_membership_id_branch_id_role_id_pk",
-          "columns": [
-            "company_id",
-            "membership_id",
-            "branch_id",
-            "role_id"
-          ]
+          "columns": ["company_id", "membership_id", "branch_id", "role_id"]
         }
       },
       "uniqueConstraints": {},
@@ -1527,12 +1372,8 @@
           "name": "auth_events_user_id_users_id_fk",
           "tableFrom": "auth_events",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1540,14 +1381,8 @@
           "name": "event_branch_fk",
           "tableFrom": "auth_events",
           "tableTo": "branches",
-          "columnsFrom": [
-            "company_id",
-            "branch_id"
-          ],
-          "columnsTo": [
-            "company_id",
-            "id"
-          ],
+          "columnsFrom": ["company_id", "branch_id"],
+          "columnsTo": ["company_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1607,14 +1442,8 @@
           "name": "employee_membership_fk",
           "tableFrom": "employee_credentials",
           "tableTo": "company_memberships",
-          "columnsFrom": [
-            "company_id",
-            "membership_id"
-          ],
-          "columnsTo": [
-            "company_id",
-            "id"
-          ],
+          "columnsFrom": ["company_id", "membership_id"],
+          "columnsTo": ["company_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1624,10 +1453,7 @@
         "employee_login": {
           "name": "employee_login",
           "nullsNotDistinct": false,
-          "columns": [
-            "company_id",
-            "username"
-          ]
+          "columns": ["company_id", "username"]
         }
       },
       "policies": {},
@@ -1750,12 +1576,8 @@
           "name": "admin_challenges_user_id_users_id_fk",
           "tableFrom": "admin_challenges",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1820,12 +1642,8 @@
           "name": "admin_factors_user_id_users_id_fk",
           "tableFrom": "admin_factors",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1835,9 +1653,7 @@
         "admin_factors_key_id_unique": {
           "name": "admin_factors_key_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "key_id"
-          ]
+          "columns": ["key_id"]
         }
       },
       "policies": {},
@@ -1902,12 +1718,8 @@
           "name": "subscription_history_company_id_companies_id_fk",
           "tableFrom": "subscription_history",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1966,12 +1778,8 @@
           "name": "setup_invitations_user_id_users_id_fk",
           "tableFrom": "setup_invitations",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1979,14 +1787,8 @@
           "name": "setup_invitations_company_id_membership_id_company_memberships_company_id_id_fk",
           "tableFrom": "setup_invitations",
           "tableTo": "company_memberships",
-          "columnsFrom": [
-            "company_id",
-            "membership_id"
-          ],
-          "columnsTo": [
-            "company_id",
-            "id"
-          ],
+          "columnsFrom": ["company_id", "membership_id"],
+          "columnsTo": ["company_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1996,9 +1798,7 @@
         "setup_invitations_membership_id_unique": {
           "name": "setup_invitations_membership_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "membership_id"
-          ]
+          "columns": ["membership_id"]
         }
       },
       "policies": {},
@@ -2076,12 +1876,8 @@
           "name": "manual_payments_company_id_companies_id_fk",
           "tableFrom": "manual_payments",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2089,14 +1885,8 @@
           "name": "manual_payments_company_id_subscription_id_subscriptions_company_id_id_fk",
           "tableFrom": "manual_payments",
           "tableTo": "subscriptions",
-          "columnsFrom": [
-            "company_id",
-            "subscription_id"
-          ],
-          "columnsTo": [
-            "company_id",
-            "id"
-          ],
+          "columnsFrom": ["company_id", "subscription_id"],
+          "columnsTo": ["company_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2106,10 +1896,7 @@
         "payment_reference": {
           "name": "payment_reference",
           "nullsNotDistinct": false,
-          "columns": [
-            "company_id",
-            "reference"
-          ]
+          "columns": ["company_id", "reference"]
         }
       },
       "policies": {},
@@ -2164,9 +1951,7 @@
         "plans_name_unique": {
           "name": "plans_name_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "name"
-          ]
+          "columns": ["name"]
         }
       },
       "policies": {},
@@ -2279,12 +2064,8 @@
           "name": "subscriptions_company_id_companies_id_fk",
           "tableFrom": "subscriptions",
           "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["company_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2292,12 +2073,8 @@
           "name": "subscriptions_plan_id_plans_id_fk",
           "tableFrom": "subscriptions",
           "tableTo": "plans",
-          "columnsFrom": [
-            "plan_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["plan_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2307,17 +2084,12 @@
         "subscriptions_company_id_unique": {
           "name": "subscriptions_company_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "company_id"
-          ]
+          "columns": ["company_id"]
         },
         "subscription_scope": {
           "name": "subscription_scope",
           "nullsNotDistinct": false,
-          "columns": [
-            "company_id",
-            "id"
-          ]
+          "columns": ["company_id", "id"]
         }
       },
       "policies": {},

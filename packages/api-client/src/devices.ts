@@ -7,7 +7,7 @@ import {
 export type { DesktopWorkspace } from '@saree/api-contracts/devices'
 
 export class DeviceError extends Error {
-  constructor(reason: 'denied' | 'restricted' | 'limited' | 'network' | 'service') {
+  constructor(reason: 'denied' | 'recoverable' | 'restricted' | 'limited' | 'network' | 'service') {
     super(reason)
   }
 }
@@ -44,6 +44,10 @@ export function deviceClient(origin: string, request = fetch) {
       throw new DeviceError('network')
     }
     const data = await res.json().catch(() => null)
+    if (credential && res.status === 401 && data?.code === 'RECOVERY_AVAILABLE')
+      throw new DeviceError('recoverable')
+    if (!credential && res.status === 409 && data?.code === 'ACTIVATION_PENDING')
+      throw new DeviceError('restricted')
     if (res.status === 429) throw new DeviceError('limited')
     if (res.status === 401 && data?.code === (credential ? 'UNAUTHENTICATED' : 'ACTIVATION_DENIED'))
       throw new DeviceError(credential ? 'restricted' : 'denied')
@@ -55,15 +59,28 @@ export function deviceClient(origin: string, request = fetch) {
     }
   }
   return {
-    activate(input: { code: string; installationId: string; retrySecret: string }) {
+    activate(input: {
+      code: string
+      installationId: string
+      retrySecret: string
+      recovery?: { deviceId: string; companyId: string }
+    }) {
       return post(
         devicePaths.activate,
         activationResult,
         activateRequest.parse({ ...input, kind: 'COMPUTER' }),
       )
     },
-    workspace(credential: string) {
-      return post(devicePaths.workspace, desktopWorkspaceResult, { client: 'desktop' }, credential)
+    workspace(
+      credential: string,
+      identity?: { installationId: string; companyId: string; deviceId: string },
+    ) {
+      return post(
+        devicePaths.workspace,
+        desktopWorkspaceResult,
+        { client: 'desktop', ...identity },
+        credential,
+      )
     },
   }
 }
