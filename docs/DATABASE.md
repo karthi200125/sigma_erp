@@ -70,3 +70,7 @@ Use the normal operator migration command. No new seed or bootstrap is required.
 Apply migration 0005_plan_revisions after 0004 with the existing database migrator before running the updated API. This adds plan_versions with a unique plan and version pair, version and generation counters, revision drafts, publication and archive metadata, and current and scheduled subscription version references. Existing plan IDs, prices, module strings and agreement snapshots stay intact. Existing agreements and legacy scheduled changes resolve to version 1. Unknown historical publication dates remain null.
 
 Assignment reads the published row under a shared lock. Mutations lock the same row for update, check the generation and then check current, scheduled and historical references when required. Publication saves the previous terms and advances the active version in one transaction. Customer counts exclude cancelled subscriptions and include expired agreements that remain assigned. Historical usage counts distinct companies across current, scheduled and recorded past references.
+
+## Migration 0006_admin_controls
+
+Four nullable timestamps with time zone record companies.banned_at, company_memberships.banned_at, registered_devices.blocked_at and registered_devices.last_seen_at. A ban also sets the existing account status to inactive. Existing usage queries continue to count blocked registrations until revocation. No account or payment backfill is required.

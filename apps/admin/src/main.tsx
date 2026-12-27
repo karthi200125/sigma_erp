@@ -35,6 +35,7 @@ import { theme } from '@saree/design-tokens'
 import { SigmaIcon, installSigmaIcon, SigmaLogo } from '@saree/ui-desktop'
 import { SessionProvider, useSession, logout } from './session'
 import { lazy, Suspense } from 'react'
+const Licenses = lazy(() => import('./licenses'))
 const Management = lazy(() => import('./management'))
 const Pages = lazy(() => import('./pages').then(({ Pages }) => ({ default: Pages })))
 import { Actions } from './actions'
@@ -164,6 +165,7 @@ function AppShell() {
             ].map((path) => (
               <Route key={path} path={path} element={<Management section={root!} />} />
             ))}
+            <Route path="licenses/:id/:tab?" element={<Licenses />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </Actions>

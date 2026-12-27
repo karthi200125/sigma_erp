@@ -3,7 +3,7 @@ import { createContext, useContext, useRef, useEffect, useState, type ReactNode 
 import { useForm } from 'react-hook-form'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { adminList, adminRequest } from '@saree/api-client'
-import { command, type Command, type Row } from '@saree/api-contracts/admin'
+import { command, needsReason, type Command, type Row } from '@saree/api-contracts/admin'
 import { z } from 'zod'
 import { X } from 'lucide-react'
 import { toast } from 'sonner'
@@ -50,6 +50,9 @@ export function label(key: string) {
         storageMB: 'Storage (MB)',
         planId: 'Plan',
         id: 'Record ID',
+        maxDevices: 'Device limit',
+        licenseEnds: 'Period ends',
+        licensedAt: 'License issued',
         companyId: 'Company ID',
         planVersion: 'Plan version',
         isHeadOffice: 'Head office',
@@ -154,6 +157,24 @@ export function Editor({
     queryFn: () => adminList('plans', { size: 250, status: 'PUBLISHED' }),
     enabled: names.includes('planId'),
   })
+  const transfer = action === 'member.access' && base.operation === 'TRANSFER'
+  const owners = useQuery({
+    queryKey: ['successors', base.companyId],
+    enabled: transfer,
+    queryFn: async () => {
+      const options: Row[] = []
+      for (let page = 1; ; page++) {
+        const { rows, total } = await adminList('members', {
+          companyId: String(base.companyId),
+          status: 'ACTIVE',
+          size: 250,
+          page,
+        })
+        options.push(...rows.filter((row) => row.role === 'COMPANY_OWNER' && row.enrolled))
+        if (page * 250 >= total) return options
+      }
+    },
+  })
   const payments = useQuery({
     queryKey: ['confirmed-payments', base.companyId],
     queryFn: () => adminList('payments', { companyId: String(base.companyId), size: 250 }),
@@ -167,7 +188,7 @@ export function Editor({
   })
   const submit = handleSubmit(async (raw) => {
     fail('')
-    const { confirm, otp, ...rest } = raw
+    const { confirm, otp, auditReason, ...rest } = raw
     if (action === 'plan.save' || action === 'plan.revise') {
       const input = { ...(rest.terms as Row) }
       delete input.modules
@@ -185,8 +206,8 @@ export function Editor({
         delete rest.starts
         delete rest.ends
         if (!rest.manualTrial) {
-          fail('Confirm manual trial activation to continue.')
-          return
+          rest.pendingTrial = true
+          delete rest.manualTrial
         }
       } else delete rest.manualTrial
     }
@@ -223,7 +244,7 @@ export function Editor({
           token: z.string().optional(),
           codes: z.array(z.string()).optional(),
         }),
-        { command: parsed.data, confirm, requestId },
+        { command: parsed.data, confirm, requestId, reason: auditReason },
       )
       // A successful invitation can fill the last seat. Refetch on returning to
       // the record so a capacity update cannot unmount the one-time setup link.
@@ -323,7 +344,7 @@ export function Editor({
                     checked
                     onChange={() => setSelected(selected.filter((v) => v !== id))}
                   />{' '}
-                  Branch outside active results ({id}). Uncheck to remove this assignment.{' '}
+                  Branch outside active results. Uncheck to remove this assignment.{' '}
                 </label>
               ))}
         </div>
@@ -331,7 +352,7 @@ export function Editor({
     return (
       <label key={path} className={check ? 'inline' : ''}>
         {key === 'manualTrial'
-          ? 'Authorize manual trial start now'
+          ? 'Start trial now (leave unchecked to start on first desktop or server activation)'
           : key === 'paymentId'
             ? 'Confirmed payment'
             : key === 'reason' && base.direction === 'UPGRADE'
@@ -404,10 +425,46 @@ export function Editor({
   const confirmation = (
     <>
       {' '}
+      {transfer && (
+        <>
+          <p>
+            Transfer to an enrolled owner of this company. The previous owner will lose membership
+            access and be signed out.
+          </p>
+          <label>
+            Receiving owner
+            <select required {...register('successorId')}>
+              <option value="">Choose an active owner</option>
+              {owners.data
+                ?.filter((row) => row.id !== base.id)
+                .map((row) => (
+                  <option key={String(row.id)} value={String(row.id)}>
+                    {String(row.fullName)} ? {String(row.email)}
+                  </option>
+                ))}
+            </select>
+          </label>
+          {owners.isPending && <p>Loading owners?</p>}
+          {owners.isError && (
+            <button type="button" onClick={() => owners.refetch()}>
+              Retry loading owners
+            </button>
+          )}
+        </>
+      )}
+      {base.operation === 'UNBAN' || base.status === 'UNBAN' ? (
+        <p>Access remains suspended until you activate this account separately.</p>
+      ) : null}
       {!fresh && (
         <label>
           New authenticator or recovery code
           <input required {...register('otp')} />
+        </label>
+      )}
+      {needsReason(action) && !form.watch('reason') && (
+        <label>
+          Reason for this change
+          <input required maxLength={300} pattern=".*\S.*" {...register('auditReason')} />
         </label>
       )}
       <label>

@@ -137,6 +137,8 @@ export async function manageMember(
       })
   } else {
     const member = requireRow((await db.select().from(m).where(scoped).for('update'))[0])
+    if (!!member.bannedAt !== (x.action === 'member.access' && x.operation === 'UNBAN'))
+      throw new Conflict()
     userId = member.userId
     if (
       (await db.select().from(s.platformUserRoles).where(eq(s.platformUserRoles.userId, userId)))
@@ -155,7 +157,18 @@ export async function manageMember(
           .where(and(grants, eq(s.roles.key, 'COMPANY_OWNER')))
       ).length > 0
     const shared = (await db.select().from(m).where(eq(m.userId, userId))).length > 1
-    if (x.action === 'member.access' && owner && ['INACTIVE', 'REMOVE'].includes(x.operation)) {
+    if (
+      x.action === 'member.access' &&
+      (x.operation === 'TRANSFER'
+        ? !owner || member.status !== 'ACTIVE' || !x.successorId
+        : !!x.successorId)
+    )
+      throw new Conflict()
+    if (
+      x.action === 'member.access' &&
+      owner &&
+      ['INACTIVE', 'REMOVE', 'BAN', 'TRANSFER'].includes(x.operation)
+    ) {
       const other = await db
         .select({ id: m.id })
         .from(m)
@@ -180,7 +193,11 @@ export async function manageMember(
             sql`${m.id} <>${membershipId} and ${u.passwordHash} is not null`,
           ),
         )
-      if (!other.length) throw new Conflict()
+      if (
+        !other.length ||
+        (x.operation === 'TRANSFER' && !other.some((other) => other.id === x.successorId))
+      )
+        throw new Conflict()
     }
     await db
       .update(s.sessions)
@@ -218,7 +235,11 @@ export async function manageMember(
       if (x.operation !== 'ACTIVE') await db.delete(i).where(eq(i.membershipId, membershipId))
       await db
         .update(m)
-        .set({ status: x.operation === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE', updatedAt: now })
+        .set({
+          status: x.operation === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE',
+          bannedAt: x.operation === 'BAN' ? now : null,
+          updatedAt: now,
+        })
         .where(scoped)
       if (x.operation === 'REMOVE') {
         await db.update(b).set({ status: 'INACTIVE', updatedAt: now }).where(assignments)

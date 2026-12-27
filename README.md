@@ -31,4 +31,6 @@ See [development](docs/DEVELOPMENT.md), [architecture](docs/ARCHITECTURE.md), [s
 
 See [Phase 2.3 verification and migration prerequisites](docs/PHASE_2_3.md).
 
+For Phase 2.4.2 follow the [licenses and devices walkthrough](docs/PHASE_2_4_2.md) and apply migration 0006 before deploying the backend.
+
 For Phase 2.4.1 review [activation prerequisites and contracts](docs/ACTIVATION.md) before updating the cloud backend.

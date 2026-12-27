@@ -1,17 +1,34 @@
+import { Devices } from './licenses'
 import { blocked, Usage, Overview } from './company-overview'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { SubscriptionActions } from './subscriptions'
 import { useState } from 'react'
 import { Ellipsis, Plus } from 'lucide-react'
 import type { Row, List, Query } from '@saree/api-contracts/admin'
-import { DataTable, display, Empty, get } from './table'
+import { DataTable, display, get } from './table'
 import { Modal, label, useAction } from './actions'
 import { useSession } from './session'
 export function Details({ row }: { row: Row }) {
   return (
     <dl>
       {Object.keys(row)
-        .filter((k) => !['otherOwner', 'sharedAccount', 'activeBranches'].includes(k))
+        .filter(
+          (k) =>
+            ![
+              'otherOwner',
+              'enrolled',
+              'sharedAccount',
+              'activeBranches',
+              'id',
+              'branches',
+              'hasServer',
+            ].includes(k) &&
+            !k.endsWith('Id') &&
+            !(
+              typeof row[k] === 'string' &&
+              /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(String(row[k]))
+            ),
+        )
         .map((k) => (
           <div key={k}>
             <dt>{k === 'planId' ? 'Plan ID' : label(k)}</dt>
@@ -46,19 +63,22 @@ export function Records({
   list,
   scope = {},
   compact = false,
+  licenses = false,
   readOnly = false,
   company,
 }: {
   list: List
   scope?: Partial<Query>
   compact?: boolean
+  licenses?: boolean
   readOnly?: boolean
   company?: Row
 }) {
   const [row, select] = useState<Row>()
   const navigate = useNavigate()
   function view(r: Row) {
-    if (list === 'companies') navigate('/companies/' + r.id + '/overview')
+    if (licenses) navigate('/licenses/' + r.id + '/list')
+    else if (list === 'companies') navigate('/companies/' + r.id + '/overview')
     else if (['plans', 'platform', 'subscriptions'].includes(list))
       navigate('/' + list + '/' + r.id)
     else select(r)
@@ -67,7 +87,9 @@ export function Records({
     <>
       <DataTable
         list={list}
-        fields={columns[list]!}
+        fields={
+          licenses ? 'name status plan subscription licenseEnds devices maxDevices' : columns[list]!
+        }
         scope={scope}
         compact={compact}
         view={view}
@@ -118,7 +140,8 @@ export function RecordBody({
     companyId = scope.companyId ?? id
   const name = row ? get(row, 'name') || get(row, 'fullName') || get(row, 'action') || id : ''
   const status = row ? get(row, 'status') : '',
-    archived = status === 'ARCHIVED'
+    archived = status === 'ARCHIVED',
+    banned = status === 'BANNED'
   const profile = row ? { fullName: row.fullName, phone: row.phone ?? '' } : {}
   const access = ['ACTIVE', 'INACTIVE', 'REVOKE'].filter((o) => o !== status)
   function restriction(action: string) {
@@ -133,7 +156,7 @@ export function RecordBody({
     if (list === 'members' && company) {
       if (action === 'ACTIVE') return blocked(company, 'users')
       if (row.role === 'COMPANY_OWNER') {
-        if (['INACTIVE', 'REMOVE'].includes(action) && !row.otherOwner)
+        if (['INACTIVE', 'REMOVE', 'BAN', 'TRANSFER'].includes(action) && !row.otherOwner)
           return 'Keep at least one active owner with completed setup.'
         if (action === 'RESET' && row.sharedAccount)
           return 'Password reset is unavailable for a shared owner account.'
@@ -146,9 +169,16 @@ export function RecordBody({
       <div className="actions">
         {!readOnly &&
           ['companies', 'branches'].includes(list) &&
-          (archived
-            ? ['RESTORE']
-            : ['ACTIVE', 'INACTIVE', ...(list === 'companies' ? ['SUSPENDED'] : []), 'ARCHIVED']
+          (banned
+            ? ['UNBAN']
+            : archived
+              ? ['RESTORE']
+              : [
+                  'ACTIVE',
+                  'INACTIVE',
+                  ...(list === 'companies' ? ['SUSPENDED', 'BAN'] : []),
+                  'ARCHIVED',
+                ]
           )
             .filter((s) => s !== status)
             .map((s) => (
@@ -164,15 +194,19 @@ export function RecordBody({
                   })
                 }
               >
-                {s === 'ACTIVE'
-                  ? 'Activate'
-                  : s === 'INACTIVE'
-                    ? 'Deactivate'
-                    : s === 'SUSPENDED'
-                      ? 'Suspend'
-                      : s === 'RESTORE'
-                        ? 'Restore'
-                        : 'Archive'}
+                {s === 'BAN'
+                  ? 'Ban company'
+                  : s === 'UNBAN'
+                    ? 'Unban company'
+                    : s === 'ACTIVE'
+                      ? 'Activate'
+                      : s === 'INACTIVE'
+                        ? 'Deactivate'
+                        : s === 'SUSPENDED'
+                          ? 'Suspend'
+                          : s === 'RESTORE'
+                            ? 'Restore'
+                            : 'Archive'}
               </button>
             ))}
         {!readOnly && list === 'branches' && !archived && (
@@ -182,10 +216,22 @@ export function RecordBody({
         )}
         {!readOnly && list === 'members' && (
           <>
-            <Link className="button" to={'/companies/' + companyId + '/users/' + id + '/edit'}>
-              Edit role &amp; branches
-            </Link>
-            {[...access, ...(status === 'ACTIVE' ? ['RESET'] : []), 'REMOVE'].map((operation) => (
+            {!banned && (
+              <Link className="button" to={'/companies/' + companyId + '/users/' + id + '/edit'}>
+                Edit role &amp; branches
+              </Link>
+            )}
+            {(banned
+              ? ['UNBAN']
+              : [
+                  ...access,
+                  ...(status === 'ACTIVE'
+                    ? ['RESET', ...(row.role === 'COMPANY_OWNER' ? ['TRANSFER'] : [])]
+                    : []),
+                  'BAN',
+                  'REMOVE',
+                ]
+            ).map((operation) => (
               <button
                 key={operation}
                 disabled={!!restriction(operation)}
@@ -198,15 +244,23 @@ export function RecordBody({
                   })
                 }
               >
-                {operation === 'REVOKE'
-                  ? 'Revoke sessions'
-                  : operation === 'RESET'
-                    ? 'Reset password'
-                    : operation === 'REMOVE'
-                      ? 'Remove membership'
-                      : operation === 'ACTIVE'
-                        ? 'Activate'
-                        : 'Deactivate'}
+                {operation === 'TRANSFER'
+                  ? 'Transfer ownership'
+                  : operation === 'BAN'
+                    ? 'Ban user'
+                    : operation === 'UNBAN'
+                      ? 'Unban user'
+                      : operation === 'INACTIVE'
+                        ? 'Suspend'
+                        : operation === 'REVOKE'
+                          ? 'Force logout'
+                          : operation === 'RESET'
+                            ? 'Reset password'
+                            : operation === 'REMOVE'
+                              ? 'Remove membership'
+                              : operation === 'ACTIVE'
+                                ? 'Activate'
+                                : 'Deactivate'}
               </button>
             ))}
           </>
@@ -268,9 +322,7 @@ export function RecordBody({
         )}
         {list === 'sessions' && (
           <button
-            onClick={() =>
-              act({ title: 'Revoke session ' + id, action: 'session.revoke', base: { id } })
-            }
+            onClick={() => act({ title: 'Revoke session', action: 'session.revoke', base: { id } })}
           >
             Revoke {id === session.sid ? 'this session' : 'session'}
           </button>
@@ -409,9 +461,7 @@ export function CompanyPage({ row, tab }: { row: Row; tab: string }) {
           </p>
         </>
       )}
-      {tab === 'Devices' && (
-        <Empty message="Device management is not available in this portal yet." />
-      )}
+      {tab === 'Devices' && <Devices company={row} />}
     </section>
   )
 }

@@ -21,7 +21,13 @@ async function lookup(db: Tx, token: string) {
     .select({ device: devices })
     .from(credentials)
     .innerJoin(devices, eq(credentials.deviceId, devices.id))
-    .where(and(eq(credentials.hash, await digest('device:' + token)), isNull(devices.revokedAt)))
+    .where(
+      and(
+        eq(credentials.hash, await digest('device:' + token)),
+        isNull(devices.revokedAt),
+        isNull(devices.blockedAt),
+      ),
+    )
   return row?.device
 }
 
@@ -34,6 +40,10 @@ export async function resolve(db: Tx, token: string) {
   const sub = await agreement(db, scope.companyId)
   if (!sub.ends || !['ACTIVE', 'TRIAL', 'GRACE', 'EXPIRED', 'CANCELLED'].includes(sub.status))
     return
+  await db
+    .update(devices)
+    .set({ lastSeenAt: sql`clock_timestamp()` })
+    .where(and(scoped(devices, scope), eq(devices.id, device.id)))
   return workspaceResult.parse({
     ...scope,
     company: site.company.name,
@@ -42,7 +52,7 @@ export async function resolve(db: Tx, token: string) {
     licenseId: device.licenseId,
     deviceId: device.id,
     kind: device.kind,
-    serverId: await server(db, scope),
+    serverId: await server(db, scope, true),
     subscription: sub.status,
     readOnly: ['EXPIRED', 'CANCELLED'].includes(sub.status),
     ends: sub.ends,

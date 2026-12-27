@@ -15,14 +15,34 @@ const scope = { companyId: id, branchId: id }
 const page = {
   offset: z.int().nonnegative().max(2147483647).default(0),
   size: z.int().min(1).max(100).default(25),
+  search: z.string().trim().max(100).optional(),
+  status: z
+    .enum(['ACTIVE', 'BLOCKED', 'REVOKED', 'EXPIRED', 'REDEEMED', 'UNUSED', 'success', 'failure'])
+    .optional(),
+  kind: deviceKind.optional(),
 }
 const reason = z.string().trim().min(1).max(300)
 export const deviceCommand = z.discriminatedUnion('action', [
-  z.strictObject({ ...scope, action: z.literal('issue'), kind: deviceKind }),
+  z.strictObject({
+    ...scope,
+    action: z.literal('issue'),
+    kind: deviceKind,
+    reason: reason.optional(),
+  }),
   z.strictObject({ ...scope, action: z.literal('replace'), deviceId: id, reason }),
   z.strictObject({ ...scope, action: z.literal('revokeCode'), codeId: id, reason }),
-  z.strictObject({ ...scope, action: z.literal('revoke'), deviceId: id, reason }),
-  z.strictObject({ ...scope, ...page, action: z.enum(['list', 'history', 'servers', 'codes']) }),
+  z.strictObject({
+    ...scope,
+    action: z.enum(['revoke', 'block', 'unblock']),
+    deviceId: id,
+    reason,
+  }),
+  z.strictObject({
+    companyId: id,
+    branchId: id.optional(),
+    ...page,
+    action: z.enum(['list', 'history', 'servers', 'codes']),
+  }),
   z.strictObject({ ...scope, action: z.enum(['usage', 'entitlements']) }),
 ])
 export type DeviceCommand = z.infer<typeof deviceCommand>

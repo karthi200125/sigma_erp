@@ -1,10 +1,6 @@
-import { and, desc, ne, eq, isNull, like, sql } from 'drizzle-orm'
-import {
-  deviceRequest,
-  issueResult,
-  entitlementResult,
-  type DeviceCommand,
-} from '@saree/api-contracts/devices'
+import { browse } from './browse'
+import { and, ne, eq, isNull, isNotNull, sql } from 'drizzle-orm'
+import { deviceRequest, issueResult, entitlementResult } from '@saree/api-contracts/devices'
 import * as s from '@saree/db-postgres'
 import { Conflict, requireRow, type Tx, isAdmin } from '../admin/core'
 import { settle } from '../admin/subscriptions'
@@ -13,8 +9,7 @@ import { agreement, customerManager, lock, record, scoped, type Scope } from './
 import { eligibility, slots } from './policy'
 
 const codes = s.activationCodes,
-  d = s.devices,
-  h = s.authEvents
+  d = s.devices
 export async function retire(db: Tx, scope: Scope, id: string, except?: string) {
   const [old] = await db
     .update(d)
@@ -37,65 +32,25 @@ export async function retire(db: Tx, scope: Scope, id: string, except?: string) 
     )
 }
 
-async function browse(db: Tx, x: Extract<DeviceCommand, { offset: number }>) {
-  if (x.action === 'history')
-    return db
-      .select({
-        id: h.id,
-        action: h.event,
-        target: h.target,
-        userId: h.userId,
-        reason: h.reason,
-        createdAt: h.createdAt,
-        outcome: h.outcome,
-      })
-      .from(h)
-      .where(and(scoped(h, x), like(h.event, 'device.%')))
-      .orderBy(desc(h.createdAt), desc(h.id))
-      .limit(x.size)
-      .offset(x.offset)
-  if (x.action === 'codes')
-    return db
-      .select({
-        id: codes.id,
-        kind: codes.kind,
-        issuedBy: codes.issuedBy,
-        replaces: codes.replaces,
-        deviceId: codes.deviceId,
-        createdAt: codes.createdAt,
-        expiresAt: codes.expiresAt,
-        revokedAt: codes.revokedAt,
-        consumedAt: codes.consumedAt,
-      })
-      .from(codes)
-      .where(scoped(codes, x))
-      .orderBy(desc(codes.createdAt), desc(codes.id))
-      .limit(x.size)
-      .offset(x.offset)
-  return db
-    .select()
-    .from(d)
-    .where(
-      and(
-        scoped(d, x),
-        x.action === 'servers' ? and(eq(d.kind, 'SERVER'), isNull(d.revokedAt)) : undefined,
-      ),
-    )
-    .orderBy(desc(d.createdAt), desc(d.id))
-    .limit(x.size)
-    .offset(x.offset)
-}
-
 // Called by the authenticated admin router and customer session router only.
 export async function manage(db: Tx, p: Principal, body: unknown, platform: boolean) {
   const request = deviceRequest.safeParse(body)
   if (!request.success) return { status: 400, code: 'INVALID_REQUEST' } as const
   const { command: x, confirm, requestId } = request.data
+
+  const actor = p.account.user.id
+  if ('offset' in x) {
+    if (!platform || !(await isAdmin(db, actor))) return { status: 403, code: 'FORBIDDEN' } as const
+    if (x.branchId) await lock(db, { companyId: x.companyId, branchId: x.branchId })
+    return browse(db, x)
+  }
   const { companyId, branchId } = x
-  const scope = { companyId, branchId },
-    actor = p.account.user.id
-  const write = ['issue', 'replace', 'revoke', 'revokeCode'].includes(x.action)
-  if (write && (!requestId || confirm !== x.action))
+  const scope = { companyId, branchId }
+  const write = x.action !== 'usage' && x.action !== 'entitlements'
+  if (
+    write &&
+    (!requestId || confirm !== x.action || (platform && x.action === 'issue' && !x.reason))
+  )
     return { status: 400, code: 'INVALID_REQUEST' } as const
   if (!platform && !(await customerManager(db, p, scope)))
     return { status: 403, code: 'FORBIDDEN' } as const
@@ -108,10 +63,31 @@ export async function manage(db: Tx, p: Principal, body: unknown, platform: bool
     await record(db, undefined, 'denied', undefined, actor, undefined, undefined, true)
     return { status: 403, code: 'FORBIDDEN' } as const
   }
-  if ('offset' in x) return { rows: await browse(db, x) }
+
   if (write) await settle(db, companyId, actor)
+  if (x.action === 'block' || x.action === 'unblock') {
+    const block = x.action === 'block'
+    requireRow(
+      (
+        await db
+          .update(d)
+          .set({ blockedAt: block ? sql`clock_timestamp()` : null })
+          .where(
+            and(
+              scoped(d, x),
+              eq(d.id, x.deviceId),
+              isNull(d.revokedAt),
+              block ? isNull(d.blockedAt) : isNotNull(d.blockedAt),
+            ),
+          )
+          .returning({ id: d.id })
+      )[0],
+    )
+    await record(db, scope, x.action, x.deviceId, actor, x.reason, requestId)
+    return { ok: true }
+  }
   if (x.action === 'revoke' || x.action === 'revokeCode') {
-    const id = x.action === 'revoke' ? x.deviceId : x.codeId
+    const id = 'codeId' in x ? x.codeId : x.deviceId
     if (x.action === 'revoke') await retire(db, scope, id)
     else
       requireRow(
@@ -123,6 +99,7 @@ export async function manage(db: Tx, p: Principal, body: unknown, platform: bool
               and(
                 scoped(codes, x),
                 eq(codes.id, id),
+                sql`${codes.expiresAt}>clock_timestamp()`,
                 isNull(codes.revokedAt),
                 isNull(codes.consumedAt),
               ),

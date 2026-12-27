@@ -63,6 +63,7 @@ export const companies = pgTable(
     code: text('code').notNull().unique(),
     name: text('name').notNull(),
     suspended: boolean().default(false).notNull(),
+    bannedAt: instant('banned_at'),
     archived: boolean().default(false).notNull(),
     city: text(),
     district: text(),
@@ -110,6 +111,7 @@ export const companyMemberships = pgTable(
       .notNull()
       .references(() => users.id),
     joinedAt: instant('joined_at').notNull(),
+    bannedAt: instant('banned_at'),
     status: status(),
     ...audit(),
   },

@@ -37,7 +37,6 @@ const stats = [
   ['upcoming', 'Upcoming renewals', CalendarClock],
 ] as const
 const deferred: Record<string, string> = {
-  licenses: 'Device registration and offline licensing are planned for a later phase.',
   versions: 'Release distribution has not been configured.',
   support: 'Support case management is planned for a later phase.',
   backup: 'Backup monitoring is not connected.',
@@ -249,6 +248,12 @@ export function Pages({ page, title }: { page: string; title: string }) {
         </div>
       )}
       {dash && <Dashboard days={days} />}
+      {page === 'licenses' && (
+        <>
+          <p>Open a company to manage registrations, activation codes and device access.</p>
+          <Records list="companies" licenses />
+        </>
+      )}
       {page === 'companies' && (
         <>
           <Dashboard summary days={undefined} />

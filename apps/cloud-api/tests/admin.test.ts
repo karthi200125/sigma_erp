@@ -69,7 +69,7 @@ it('migrates a disposable database and enforces platform boundaries across the f
     const command = (action: string, fields: object, status = 200, requestId: string = id()) =>
       call(
         'command',
-        { action: undefined, command: { action, ...fields }, confirm: action, requestId },
+        { reason: 'Verification', command: { action, ...fields }, confirm: action, requestId },
         status,
       )
     await call('companies', {}, 401)
@@ -146,6 +146,22 @@ it('migrates a disposable database and enforces platform boundaries across the f
     expect((await call('companies', { search: 'owner' })).rows[0].name).toBe('Updated')
     const ownerId = (await call('members', { companyId })).rows[0].id
     await command('member.access', { companyId, id: ownerId, operation: 'INACTIVE' }, 409)
+    await command('member.access', { companyId, id: ownerId, operation: 'BAN' }, 409)
+    await call(
+      'command',
+      {
+        requestId: id(),
+        confirm: 'company.status',
+        command: { action: 'company.status', companyId, status: 'BAN' },
+      },
+      400,
+    )
+    await command('company.status', { companyId, status: 'BAN' })
+    await command('company.status', { companyId, status: 'ACTIVE' }, 409)
+    await command('company.status', { companyId, status: 'ARCHIVED' }, 409)
+    await command('company.status', { companyId, status: 'UNBAN' })
+    expect((await call('companies', { recordId: companyId })).rows[0].status).toBe('SUSPENDED')
+    await command('company.status', { companyId, status: 'ACTIVE' })
     const branchId = id()
     await command('branch.save', { companyId, branch: { ...branch, code: 'BR' } }, 200, branchId)
     await command('branch.save', {
@@ -214,6 +230,35 @@ it('migrates a disposable database and enforces platform boundaries across the f
       users: 3,
       upcoming: 1,
     })
+    await command('member.access', { companyId, id: member.id, operation: 'BAN' })
+    await command('member.access', { companyId, id: member.id, operation: 'ACTIVE' }, 409)
+    await command('member.access', { companyId, id: member.id, operation: 'UNBAN' })
+    expect((await call('members', { companyId, recordId: member.id })).rows[0].status).toBe(
+      'INACTIVE',
+    )
+    const successorId = id()
+    const successor = await command(
+      'member.create',
+      {
+        companyId,
+        role: 'COMPANY_OWNER',
+        fullName: 'Second owner',
+        email: 'second@example.org',
+        branches: [branchId],
+      },
+      200,
+      successorId,
+    )
+    const transfer = { companyId, id: ownerId, operation: 'TRANSFER', successorId }
+    await command('member.access', transfer, 409)
+    await call('setup', { token: successor.token, password })
+    await command('member.access', { ...transfer, successorId: member.id }, 409)
+    await command('member.access', transfer)
+    expect((await call('members', { companyId, recordId: ownerId })).rows[0].status).toBe(
+      'INACTIVE',
+    )
+    await command('member.access', { companyId, id: successorId, operation: 'BAN' }, 409)
+    await command('member.access', { companyId, id: member.id, operation: 'ACTIVE' })
     for (const path of ['branches', 'history', 'subscriptions'])
       expect((await call(path, { companyId })).total).toBeGreaterThan(0)
     for (const path of ['platform', 'settings', 'sessions', 'plans']) await call(path)

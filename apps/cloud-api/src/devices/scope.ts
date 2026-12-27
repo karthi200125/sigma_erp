@@ -80,11 +80,18 @@ export async function customerManager(db: Tx, p: Principal, scope: Scope) {
   )
 }
 
-export async function server(db: Tx, scope: Scope) {
+export async function server(db: Tx, scope: Scope, usableOnly = false) {
   const [row] = await db
     .select({ id: s.devices.id })
     .from(s.devices)
-    .where(and(scoped(s.devices, scope), eq(s.devices.kind, 'SERVER'), isNull(s.devices.revokedAt)))
+    .where(
+      and(
+        scoped(s.devices, scope),
+        eq(s.devices.kind, 'SERVER'),
+        isNull(s.devices.revokedAt),
+        usableOnly ? isNull(s.devices.blockedAt) : undefined,
+      ),
+    )
   return row?.id ?? null
 }
 

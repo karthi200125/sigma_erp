@@ -137,7 +137,12 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     const operation = (action: string, fields: object = {}) => ({
       requestId: id(),
       confirm: action,
-      command: { action, ...scope, ...fields },
+      command: {
+        action,
+        ...scope,
+        ...(action === 'issue' ? { reason: 'Test activation' } : {}),
+        ...fields,
+      },
     })
     const manage = async (action: string, fields: object = {}, expected = 200) =>
       (await call(paths.admin, operation(action, fields), '', expected)).data
@@ -146,6 +151,13 @@ it('isolates registration, retries, revocation, competing devices and trial acti
       .update(s.sessions)
       .set({ mfaAt: new Date() })
       .where(eq(s.sessions.id, principal.session.id))
+    await manage('issue', { kind: 'DESKTOP', reason: '' }, 400)
+    await call(
+      paths.admin,
+      { ...operation('issue', { kind: 'SERVER' }), confirm: 'wrong' },
+      '',
+      400,
+    )
     await manage('issue', { companyId: other, kind: 'SERVER' }, 409)
     await manage('issue', { branchId: cloud, kind: 'SERVER' }, 409)
     await manage('issue', { kind: 'MOBILE' }, 409)
@@ -208,6 +220,17 @@ it('isolates registration, retries, revocation, competing devices and trial acti
         expected,
       )
     await issueAs(ownerSession.accessToken)
+    const serverAccess = activationResult.parse(server.data)
+    const blockedServer = {
+      deviceId: serverAccess.workspace.deviceId,
+      reason: 'Server access test',
+    }
+    await manage('block', blockedServer)
+    await workspace(serverAccess.credential, 401)
+    await manage('issue', { kind: 'SERVER' }, 409)
+    expect((await manage('servers')).rows).toMatchObject([{ status: 'BLOCKED' }])
+    await manage('unblock', blockedServer)
+    await workspace(serverAccess.credential)
     await issueAs(ownerSession.accessToken, { branchId: cloud }, 403)
     await issueAs(ownerSession.accessToken, { companyId: other }, 403)
     await call(paths.manage, operation('list'), 'Bearer ' + ownerSession.accessToken, 403)
@@ -266,6 +289,28 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     const replacement = await manage('replace', { deviceId, reason: 'New installation' })
     await workspace(current.credential)
     const replaceInput = input(replacement.code, accepted.kind)
+    const block = { deviceId, reason: 'Lost equipment' }
+    await manage('block', { ...block, companyId: other, branchId: otherBranch }, 409)
+    await manage('block', { ...block, reason: ' ' }, 400)
+    await manage('block', block)
+    await manage('block', block, 409)
+    expect((await manage('usage')).available).toBe(0)
+    await workspace(current.credential, 401)
+    await register(accepted, 401)
+    await register(replaceInput, 401)
+    await manage('replace', block, 409)
+    const filtered = await manage('list', {
+      branchId: undefined,
+      search: 'store',
+      status: 'BLOCKED',
+      kind: accepted.kind,
+    })
+    expect(filtered.rows).toMatchObject([
+      { id: deviceId, status: 'BLOCKED', lastSeenAt: expect.any(String) },
+    ])
+    expect(JSON.stringify(filtered)).not.toContain(accepted.installationId)
+    expect((await manage('list', { size: 1 })).more).toBe(true)
+    await manage('unblock', block)
     await register({ ...replaceInput, kind: 'SERVER' }, 401)
     await workspace(current.credential)
     await register({ ...replaceInput, installationId: original.installationId }, 401)
@@ -277,7 +322,7 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     expect((await manage('usage')).used).toBe(1)
     expect((await manage('list')).rows).toHaveLength(3)
     const logs = JSON.stringify([
-      await manage('history'),
+      await manage('history', { size: 100 }),
       await manage('codes'),
       await manage('list'),
     ])
@@ -338,7 +383,9 @@ it('isolates registration, retries, revocation, competing devices and trial acti
       ends: date(40).toISOString(),
     }
     await deny('subscription.change', down)
+    await manage('block', { deviceId: fresh.workspace.deviceId, reason: 'Disabled' })
     await manage('revoke', { deviceId: fresh.workspace.deviceId, reason: 'Retired' })
+    await manage('unblock', { deviceId: fresh.workspace.deviceId, reason: 'Invalid' }, 409)
     await workspace(fresh.credential, 401)
     await run('subscription.change', down)
     const desktop = activationResult.parse((await register(await provision())).data)
@@ -354,6 +401,12 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     await age(-9)
     expect((await workspace(desktop.credential)).data.readOnly).toBe(true)
     await manage('replace', { deviceId: desktop.workspace.deviceId, reason: 'Expired' }, 409)
+    await run('company.status', { companyId, status: 'BAN' })
+    await workspace(desktop.credential, 401)
+    await run('company.status', { companyId, status: 'UNBAN' })
+    await workspace(desktop.credential, 401)
+    await run('company.status', { companyId, status: 'ACTIVE' })
+    await issueAs(ownerSession.accessToken, {}, 401)
     await run('company.status', { companyId, status: 'SUSPENDED' })
     await workspace(desktop.credential, 401)
     expect(

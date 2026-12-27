@@ -73,3 +73,7 @@ The cloud test command runs sequentially to bound memory for PGlite. Without SAR
 ## Phase 2.4.1
 
 Review migration 0004_device_activation before updating an existing backend. Follow [activation setup and tests](ACTIVATION.md). Device registration is online only. The portal and desktop activation screens remain future work.
+
+## Phase 2.4.2
+
+Review [the management walkthrough](PHASE_2_4_2.md) and migration 0006 before starting the new API. The admin command envelope accepts reason. The shared needsReason rule requires it on critical changes unless the command already carries its own reason. For member.access TRANSFER, supply successorId identifying another enrolled owner membership. BAN and UNBAN are distinct company.status and member.access operations. Device requests use their own [contract](ACTIVATION.md).

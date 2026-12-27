@@ -34,6 +34,11 @@ export function display(r: Row, k: string) {
       'starts',
       'ends',
       'lastLogin',
+      'lastSeenAt',
+      'consumedAt',
+      'revokedAt',
+      'licenseEnds',
+      'licensedAt',
       'lastUsed',
       'expiresAt',
       'paid',
@@ -80,9 +85,9 @@ async function download(filters: Partial<Query>, keys: string[]) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
 const statuses: Partial<Record<List, string[]>> = {
-  companies: ['ACTIVE', 'INACTIVE', 'SUSPENDED', 'ARCHIVED'],
+  companies: ['ACTIVE', 'INACTIVE', 'SUSPENDED', 'BANNED', 'ARCHIVED'],
   branches: ['ACTIVE', 'INACTIVE', 'ARCHIVED'],
-  members: ['ACTIVE', 'INACTIVE'],
+  members: ['ACTIVE', 'INACTIVE', 'BANNED'],
   audit: ['success', 'failure'],
   subscriptions: ['ACTIVE', 'TRIAL', 'PENDING', 'GRACE', 'EXPIRED', 'SUSPENDED', 'CANCELLED'],
   plans: ['DRAFT', 'PUBLISHED', 'ARCHIVED'],
@@ -136,6 +141,8 @@ export function DataTable({ list, fields, scope = {}, actions, view, compact }: 
       cell: ({ row }) => {
         const r = row.original,
           v = display(list === 'plans' && !(k in r) ? (r.terms as Row) : r, k)
+        if (k === 'target' && /^[a-f0-9-]{36}$/i.test(v))
+          return 'Ref ' + v.slice(0, 8).toUpperCase()
         if (k === 'snapshot' && r.snapshot && typeof r.snapshot === 'object') {
           const snapshot = r.snapshot as Row
           return (

@@ -34,3 +34,7 @@ These modules require their own requirements and approval. No banking or import 
 ## Phase 2.3 catalogue refinement
 
 Plans & Features supports unused-plan correction, separate revision drafts, publication history, duplication and archival with restoration. See [manual verification](PHASE_2_3.md#plans-and-features-walkthrough). No new commercial modules or Phase 2.4.2 work are included.
+
+## Phase 2.4.2 ? Super Admin licenses and devices
+
+The [operator portal](PHASE_2_4_2.md) now manages device registrations and code history from both the license directory and company details. It includes reversible account bans, enrolled-owner transfer and device blocking. Staging sign-in with hosted Render and MFA still requires operator confirmation. Phase 2.4.3 desktop activation UI has not started.

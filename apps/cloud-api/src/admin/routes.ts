@@ -329,6 +329,17 @@ export function admin(run: Run = transaction) {
           await event(db, command.action, userId, target, 'failure')
           return fail(c, 'INVALID_CREDENTIALS', 403)
         }
+        if (command.action === 'member.access' && command.operation === 'TRANSFER')
+          await event(
+            db,
+            'member.ownership.received',
+            userId,
+            command.successorId,
+            'success',
+            companyId,
+            undefined,
+            data.data.reason,
+          )
         await event(
           db,
           [
@@ -350,7 +361,7 @@ export function admin(run: Run = transaction) {
           'success',
           companyId ?? (command.action === 'company.create' ? requestId : undefined),
           requestId,
-          'reason' in command ? command.reason : undefined,
+          ('reason' in command ? command.reason : undefined) ?? data.data.reason,
         )
         return c.json({ ok: true, ...output })
       })

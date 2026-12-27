@@ -51,6 +51,8 @@ export const devices = pgTable(
     licenseId: uuid('license_id').notNull(),
     kind: kind(),
     installationId: uuid('installation_id').notNull(),
+    blockedAt: instant('blocked_at'),
+    lastSeenAt: instant('last_seen_at'),
     createdAt: created(),
     revokedAt: instant('revoked_at'),
   },

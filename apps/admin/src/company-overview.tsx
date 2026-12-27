@@ -59,13 +59,17 @@ const groups = [
   ['Company information', Landmark, ['legalName', 'code', 'gstin', 'createdAt']],
   ['Primary contact', Contact, ['phone', 'email', 'owner', 'contact']],
   ['Registered address', MapPin, ['address', 'city', 'district', 'state', 'pin', 'country']],
-  ['Account & plan', ShieldCheck, ['status', 'setup', 'plan', 'subscription', 'planVersion', 'id']],
+  [
+    'Account & plan',
+    ShieldCheck,
+    ['status', 'setup', 'plan', 'subscription', 'planVersion', 'licenseEnds'],
+  ],
 ] as const
 const titles: Record<string, string> = {
   owner: 'Company owner',
   contact: 'Owner contact',
   setup: 'Owner setup',
-  id: 'Company ID',
+  licenseEnds: 'Period ends',
   code: 'Company code',
 }
 export function Overview({ row }: { row: Row }) {

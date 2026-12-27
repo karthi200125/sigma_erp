@@ -5,8 +5,8 @@ import type { List, Query, Row } from '@saree/api-contracts/admin'
 import type { Tx } from './core'
 import { Conflict } from './core'
 const companies = sql`select c.id,c.name,c.code,c.legal_name "legalName",c.phone,c.email,c.address,c.city,c.district,c.state,c.pin,c.country,c.gstin,c.created_at "createdAt",
-case when c.archived then 'ARCHIVED' when c.suspended then 'SUSPENDED' else c.status end status,
-o.owner,o.contact,coalesce(o.setup,'UNASSIGNED') setup,p.name plan,p.id "planId",s.status subscription,
+case when c.banned_at is not null then 'BANNED' when c.archived then 'ARCHIVED' when c.suspended then 'SUSPENDED' else c.status end status,
+o.owner,o.contact,coalesce(o.setup,'UNASSIGNED') setup,p.name plan,p.id "planId",s.status subscription,s.ends "licenseEnds",s.kind "licenseKind",s.terms->'mobile' "mobileEnabled",s.terms->'offline' "offlineEnabled", (select created_at from licenses where company_id=c.id) "licensedAt",
 s.plan_version "planVersion",s.terms->'maxBranches' "maxBranches",s.terms->'maxEmployees' "maxEmployees",s.terms->'maxDevices' "maxDevices",
 (select count(*) from registered_devices where company_id=c.id and revoked_at is null and kind in ('DESKTOP','MOBILE')) devices,
 (select count(*) from branches where company_id=c.id and not archived and status='ACTIVE') "activeBranches",
@@ -57,10 +57,10 @@ function source(list: List, q: Query, actor: string) {
     case 'platform':
       return sql`select u.id,u.full_name "fullName",u.email,u.phone,u.status,u.created_at "createdAt",u.password_hash is null as pending,u.last_login_at "lastLogin",r.role_key role,f.user_id is not null mfa,f.key_id is not null passkey from platform_user_roles r join users u on u.id=r.user_id left join admin_factors f on f.user_id=u.id where role_key='SUPER_ADMIN'`
     case 'branches':
-      return sql`select b.id,b.name,b.code,b.address,b.phone,b.email,b.deployment_mode "deploymentMode",b.is_head_office "isHeadOffice",case when b.archived then 'ARCHIVED' else b.status end status,b.created_at "createdAt",
+      return sql`select b.id,b.name,b.code,b.address,b.phone,b.email,b.deployment_mode "deploymentMode",b.is_head_office "isHeadOffice",exists(select 1 from registered_devices rd where rd.company_id=b.company_id and rd.branch_id=b.id and rd.kind='SERVER' and rd.revoked_at is null) "hasServer",case when b.archived then 'ARCHIVED' else b.status end status,b.created_at "createdAt",
 (select string_agg(u.full_name,', ') from branch_memberships bm join company_memberships m on m.company_id=bm.company_id and m.id=bm.membership_id join users u on u.id=m.user_id where bm.branch_id=b.id and bm.company_id=b.company_id and bm.status='ACTIVE' and m.status='ACTIVE') assigned from branches b where b.company_id=${cid}`
     case 'members':
-      return sql`select m.id,u.full_name "fullName",u.email,u.phone,e.username,m.status,exists(select 1 from setup_invitations i where i.membership_id=m.id and i.company_id=m.company_id and i.created_at>now()-interval '24 hours') as invited,m.created_at "createdAt",
+      return sql`select m.id,u.full_name "fullName",u.email,u.phone,e.username,case when m.banned_at is not null then 'BANNED' else m.status end status,u.password_hash is not null and u.status='ACTIVE' as enrolled,exists(select 1 from setup_invitations i where i.membership_id=m.id and i.company_id=m.company_id and i.created_at>now()-interval '24 hours') as invited,m.created_at "createdAt",
  exists(select 1 from company_memberships other join users ou on ou.id=other.user_id
  join membership_roles g on g.membership_id=other.id and g.company_id=other.company_id
  join roles r on r.company_id=g.company_id and r.id=g.role_id

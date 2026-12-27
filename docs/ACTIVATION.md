@@ -6,29 +6,30 @@ Review migration 0004_device_activation and apply it to the intended database th
 
 Use POST with application/json, HTTPS outside local development and no intermediary caching. The shared client-safe Zod contracts are exported by @saree/api-contracts/devices. The device routes, like the admin routes, are documented separately from the customer authentication OpenAPI document.
 
-| Path | Authentication | Purpose |
-| --- | --- | --- |
-| /api/v1/admin/devices | Admin session, allowed Origin, X-Sigma-Admin header set to 1, fresh MFA | Manage company and branch registrations |
-| /api/v1/devices/manage | Bearer customer session | Issue codes for authorized branches only |
-| /api/v1/devices/activate | One-time code in the body | Enroll an installation or recover an interrupted result |
-| /api/v1/devices/workspace | Authorization header with Device scheme and the device credential | Resolve current workspace and entitlements |
+| Path                      | Authentication                                                          | Purpose                                                 |
+| ------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------- |
+| /api/v1/admin/devices     | Admin session, allowed Origin, X-Sigma-Admin header set to 1, fresh MFA | Manage company and branch registrations                 |
+| /api/v1/devices/manage    | Bearer customer session                                                 | Issue codes for authorized branches only                |
+| /api/v1/devices/activate  | One-time code in the body                                               | Enroll an installation or recover an interrupted result |
+| /api/v1/devices/workspace | Authorization header with Device scheme and the device credential       | Resolve current workspace and entitlements              |
 
 Management accepts a command object with action, companyId and branchId. Writes additionally require a top-level requestId UUID and confirm equal to the action. Generate a fresh identifier for each distinct command. A repeated successful write ID cannot retrieve a code. Revoke an undelivered code and issue another if necessary.
 
-| Action | Additional command fields | Result |
-| --- | --- | --- |
-| issue | kind | code, codeId and expiresAt |
-| replace | deviceId, reason | New code for the same branch and kind |
-| revokeCode | codeId, reason | Invalidate unused code |
-| revoke | deviceId, reason | Retire device and invalidate replacement codes |
-| list | Optional offset and size | Branch registrations including retired devices |
-| servers | Optional offset and size | Active branch server registration |
-| codes | Optional offset and size | Code metadata, consumption and replacement references |
-| history | Optional offset and size | Branch device audit history |
-| usage | None | Company-wide used, maximum and available slots |
-| entitlements | None | Effective status, ends and terms |
+| Action          | Additional command fields               | Result                                                             |
+| --------------- | --------------------------------------- | ------------------------------------------------------------------ |
+| issue           | kind and a reason for platform issuance | code, codeId and expiresAt                                         |
+| replace         | deviceId, reason                        | New code for the same branch and kind                              |
+| revokeCode      | codeId, reason                          | Invalidate unused code                                             |
+| block / unblock | deviceId, reason                        | Restrict or restore cloud eligibility while retaining registration |
+| revoke          | deviceId, reason                        | Retire device and invalidate replacement codes                     |
+| list            | Optional offset and size                | Branch registrations including retired devices                     |
+| servers         | Optional offset and size                | Active branch server registration                                  |
+| codes           | Optional offset and size                | Code metadata, consumption and replacement references              |
+| history         | Optional offset and size                | Branch device audit history                                        |
+| usage           | None                                    | Company-wide used, maximum and available slots                     |
+| entitlements    | None                                    | Effective status, ends and terms                                   |
 
-Lists return rows. Offset defaults to zero, size to 25, maximum 100. Only issue is available through customer management. Neither a device token nor a selected role in a payload grants management access. Every customer issuance requires an active branch assignment. A pending trial cannot authenticate a customer before activation. Use Super Admin issuance during this phase.
+For Phase 2.4.2 apply migration 0006 before deploying. The four admin lists also support a company-wide view with branchId omitted. Optional search, status and device kind filters are applied before pagination. Lists return rows and a more flag. See the [operator guide](PHASE_2_4_2.md). Offset defaults to zero, size to 25, maximum 100. Only issue is available through customer management. Neither a device token nor a selected role in a payload grants management access. Every customer issuance requires an active branch assignment. A pending trial cannot authenticate a customer before activation. Use Super Admin issuance during this phase.
 
 ## Enrollment and interrupted responses
 

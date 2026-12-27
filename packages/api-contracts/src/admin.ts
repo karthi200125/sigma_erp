@@ -97,7 +97,7 @@ export const command = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('company.status'),
     ...scope,
-    status: z.enum(['ACTIVE', 'INACTIVE', 'ARCHIVED', 'SUSPENDED', 'RESTORE']),
+    status: z.enum(['ACTIVE', 'INACTIVE', 'ARCHIVED', 'SUSPENDED', 'RESTORE', 'BAN', 'UNBAN']),
   }),
   z.strictObject({ action: z.literal('branch.save'), ...scope, id: id.optional(), branch }),
   z.strictObject({
@@ -116,7 +116,17 @@ export const command = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('member.access'),
     ...target,
-    operation: z.enum(['ACTIVE', 'INACTIVE', 'REVOKE', 'RESET', 'REMOVE']),
+    operation: z.enum([
+      'ACTIVE',
+      'INACTIVE',
+      'REVOKE',
+      'RESET',
+      'REMOVE',
+      'BAN',
+      'UNBAN',
+      'TRANSFER',
+    ]),
+    successorId: id.optional(),
   }),
   z.strictObject({
     action: z.literal('plan.save'),
@@ -186,7 +196,29 @@ export const command = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('recovery.replace') }),
 ])
 export type Command = z.infer<typeof command>
-export const request = z.strictObject({ requestId: id, command, confirm: name })
+export const needsReason = (action: Command['action']) =>
+  [
+    'company.status',
+    'branch.status',
+    'member.access',
+    'member.edit',
+    'subscription.assign',
+    'subscription.renew',
+    'subscription.change',
+    'platform.access',
+    'branch.save',
+  ].includes(action)
+export const request = z
+  .strictObject({
+    requestId: id,
+    command,
+    confirm: name,
+    reason: z.string().trim().min(1).max(300).optional(),
+  })
+  .refine(
+    ({ command, reason }) =>
+      !needsReason(command.action) || !!reason || ('reason' in command && !!command.reason),
+  )
 export const query = z.strictObject({
   recordId: id.optional(),
   page: z.int().min(1).max(1000000).default(1),

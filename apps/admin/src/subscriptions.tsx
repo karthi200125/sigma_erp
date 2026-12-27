@@ -8,10 +8,14 @@ export function SubscriptionActions({ row, act }: { row: Row; act: ReturnType<ty
   const suspended = status === 'SUSPENDED'
   const trial = kind === 'TRIAL'
   const cancelled = status === 'CANCELLED'
+  const pendingTrial = trial && !row.starts && !row.ends
   const allowChange = !cancelled && !cancelAtEnd && !nextPlanId
   return (
     <>
-      {!cancelled && (
+      {pendingTrial && (
+        <p>Trial starts on the first authorized desktop or branch server activation.</p>
+      )}
+      {!pendingTrial && !cancelled && (
         <button
           onClick={() =>
             act({
@@ -24,7 +28,7 @@ export function SubscriptionActions({ row, act }: { row: Row; act: ReturnType<ty
           {suspended ? 'Resume subscription' : 'Suspend subscription'}
         </button>
       )}
-      {!cancelled && !cancelAtEnd && (
+      {!pendingTrial && !cancelled && !cancelAtEnd && (
         <button
           onClick={() =>
             act({
@@ -37,7 +41,7 @@ export function SubscriptionActions({ row, act }: { row: Row; act: ReturnType<ty
           Cancel at period end
         </button>
       )}
-      {allowChange && trial && (
+      {!pendingTrial && allowChange && trial && (
         <button
           onClick={() => act({ title: title('Extend trial'), action: 'subscription.extend', base })}
         >

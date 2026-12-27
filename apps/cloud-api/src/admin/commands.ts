@@ -60,6 +60,8 @@ export async function execute(
       .from(s.companies)
       .where(eq(s.companies.id, x.companyId))
       .for('update')
+    if (x.action === 'company.status' && !!company?.bannedAt !== (x.status === 'UNBAN'))
+      throw new Conflict()
     if (!company || company.archived !== (x.action === 'company.status' && x.status === 'RESTORE'))
       throw new Conflict()
   }
@@ -80,15 +82,21 @@ export async function execute(
         .set({
           status: x.status === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE',
           archived: x.status === 'ARCHIVED',
-          suspended: x.status === 'SUSPENDED',
+          suspended: ['SUSPENDED', 'BAN', 'UNBAN'].includes(x.status),
+          bannedAt: x.status === 'BAN' ? now : null,
           updatedAt: now,
         })
         .where(eq(s.companies.id, x.companyId))
       if (x.status !== 'ACTIVE')
-        await db
-          .update(s.sessions)
-          .set({ revokedAt: now })
-          .where(eq(s.sessions.companyId, x.companyId))
+        await db.update(s.sessions).set({ revokedAt: now })
+          .where(sql`${s.sessions.revokedAt} is null and (
+            ${s.sessions.companyId}=${x.companyId} or
+            (${s.sessions.companyId} is null and ${s.sessions.mfaAt} is null and exists(
+              select 1 from company_memberships m
+              join membership_roles mr on mr.membership_id=m.id and mr.company_id=m.company_id
+              join roles r on r.id=mr.role_id and r.company_id=m.company_id
+              where m.company_id=${x.companyId} and m.user_id=${s.sessions.userId} and m.status='ACTIVE' and r.key='COMPANY_OWNER'
+            )))`)
       break
     case 'branch.save': {
       if (!x.id) {

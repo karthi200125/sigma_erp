@@ -154,7 +154,13 @@ function Page({ section }: { section: Section }) {
     const title = tabs.find((t) => t.toLowerCase() === tab)
     if (!title) return unavailable()
     if (nested) {
-      if ((!branch && tab !== 'users') || archived || (child && !sub) || sub?.status === 'ARCHIVED')
+      if (
+        (!branch && tab !== 'users') ||
+        archived ||
+        (child && !sub) ||
+        sub?.status === 'ARCHIVED' ||
+        sub?.status === 'BANNED'
+      )
         return unavailable()
       const back = detail + '/' + tab
       crumbs.push([title, back])

@@ -54,7 +54,15 @@ export async function eligibility(
     const [old] = await db
       .select({ id: d.id })
       .from(d)
-      .where(and(scoped(d, scope), eq(d.kind, kind), eq(d.id, replaces), isNull(d.revokedAt)))
+      .where(
+        and(
+          scoped(d, scope),
+          eq(d.kind, kind),
+          eq(d.id, replaces),
+          isNull(d.revokedAt),
+          isNull(d.blockedAt),
+        ),
+      )
     if (!old) return false
   }
   const { available } = await slots(db, scope.companyId, sub.terms.maxDevices)

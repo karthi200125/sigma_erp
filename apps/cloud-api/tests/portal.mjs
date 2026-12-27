@@ -1,4 +1,5 @@
 import { verifyRecords } from './portal-workflows.mjs'
+import { activate } from '../src/devices/activation.ts'
 import { createApp } from '../src/auth/routes.ts'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:http'
@@ -228,7 +229,17 @@ try {
   await page.screenshot({ path: '../../.turbo/companies.png' })
   if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth))
     throw Error('Desktop layout overflow')
-  await verifyRecords(page)
+  await verifyRecords(page, async (code) => {
+    const registered = await db.transaction((tx) =>
+      activate(tx, {
+        code,
+        installationId: crypto.randomUUID(),
+        retrySecret: s.randomSecret(),
+        kind: 'DESKTOP',
+      }),
+    )
+    if (!registered) throw new Error('Disposable desktop registration failed')
+  })
   await sidebar('Plans & Features')
   await details()
   await click('Create revision')

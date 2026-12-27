@@ -60,3 +60,9 @@ Ship the React admin and Hono API together using Cloudflare Workers Static Asset
 Use the existing React Router browser history for large management screens. Reload records by validated UUID through the authenticated list API, including company scope for branch and member lookups. Keep the current section in the URL and use breadcrumbs to reach its parents. A missing record must never fall back to the first list item. The hosting server must return the admin entry point for frontend routes while preserving API and static asset paths.
 
 Use dedicated pages for company, plan, platform user and subscription details, company and plan creation and editing, plan revisions, branch and member forms and platform preferences. Use dialogs for quick actions, small forms, short record inspections, typed confirmation and MFA. Use the same backend commands and audit pipeline for both. Keep unsaved fields, secrets and MFA responses out of navigation state and URLs.
+
+## Phase 2.4.2 approved access controls
+
+Company and membership bans invalidate sessions and prevent normal reactivation. Banning a membership releases its seat. Unban leaves access suspended until a separate activation passes the existing checks. Protect the last active owner. Transfer only to another enrolled, active owner of the same company. Deactivate the outgoing membership and record both parties. No owner approval is required.
+
+A blocked device retains its counted slot or server registration. Deny workspace requests, activation retries and replacement redemption while blocked. An audited unblock or permanent revocation is allowed. Last seen reflects successful online workspace resolution. Disconnected clients cannot observe an immediate restriction.

@@ -422,6 +422,7 @@ tbody tr:hover {
   color: var(--secondary);
   background: var(--background);
 }
+.UNUSED,
 .ACTIVE,
 .success,
 .READY,
@@ -434,6 +435,9 @@ tbody tr:hover {
   color: var(--warning);
   background: var(--warningSoft);
 }
+.BANNED,
+.REVOKED,
+.BLOCKED,
 .SUSPENDED,
 .failure {
   color: var(--danger);

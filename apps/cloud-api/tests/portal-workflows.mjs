@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-export async function verifyRecords(page) {
+export async function verifyRecords(page, registerDesktop) {
   const button = (name) => page.getByRole('button', { name, exact: true })
   const click = async (name) =>
     button(name)
@@ -22,6 +22,8 @@ export async function verifyRecords(page) {
       )
     )
       await click('Review changes')
+    if (await page.locator('[name=auditReason]').count())
+      await field('auditReason', 'Operator verification')
     await field('confirm', action)
     const [response] = await Promise.all([
       page.waitForResponse((r) => r.url().endsWith('/command')),
@@ -76,6 +78,44 @@ export async function verifyRecords(page) {
     await checkPage()
   }
   await page.setViewportSize({ width: 1366, height: 655 })
+  await click('Devices')
+  await button('Generate code').click()
+  await field('reason', 'Isolated installation')
+  await field('confirm', 'issue')
+  await click('Confirm')
+  await page.locator('.activation-value').waitFor()
+  assert.match(await page.locator('.activation-value').innerText(), /^[a-f0-9]{64}$/)
+  await click('Done')
+  await click('Activation codes')
+  await page.reload()
+  await click('Revoke code')
+  await field('reason', 'Invalidated by test')
+  await field('confirm', 'revokeCode')
+  await click('Confirm')
+  await page.getByRole('table').getByText('revoked', { exact: true }).waitFor()
+  await click('Device activity')
+  await page.getByText('Invalidated by test', { exact: true }).waitFor()
+  await click('Registered devices')
+  const deviceAction = async (label, action) => {
+    await click(label)
+    await field('reason', 'Isolated registration check')
+    await field('confirm', action)
+    await click('Confirm')
+    if (action === 'issue' || action === 'replace') {
+      const value = page.locator('.activation-value')
+      await value.waitFor()
+      await registerDesktop(await value.innerText())
+      await click('Done')
+      await page.reload()
+    } else await button('Confirm').waitFor({ state: 'hidden' })
+  }
+  await deviceAction('Generate code', 'issue')
+  await deviceAction('Block', 'block')
+  await deviceAction('Unblock', 'unblock')
+  await deviceAction('Replace', 'replace')
+  await deviceAction('Revoke', 'revoke')
+  await page.getByLabel('Filter by status').selectOption('REVOKED')
+  await page.locator('tbody .REVOKED').nth(1).waitFor()
   await click('Settings')
   await click('Edit company information')
   await page.locator('.editor-page').waitFor()
@@ -210,6 +250,16 @@ export async function verifyRecords(page) {
     if (section === 'System Health') {
       await click('Check again')
       await page.getByText('ok', { exact: true }).waitFor()
+    }
+    if (section === 'Licenses & Devices') {
+      await page
+        .getByRole('button', { name: /Test Textiles/ })
+        .first()
+        .click()
+      await page.getByRole('heading', { name: 'Registered devices' }).waitFor()
+      await page.reload()
+      await page.getByRole('heading', { name: 'Registered devices' }).waitFor()
+      await checkPage()
     }
   }
 }
