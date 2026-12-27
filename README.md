@@ -15,7 +15,7 @@ npm install --global pnpm@11.22.0
 pnpm install --frozen-lockfile
 ```
 
-Use separate terminals for the applications you need. Welcome screens and health checks need no credentials. Cloud authentication requires a migrated development PostgreSQL database and Worker bindings.
+Use separate terminals for the applications you need. See [Windows desktop activation](docs/DESKTOP_ACTIVATION.md) for code issuance and recovery. Health checks need no credentials. Cloud authentication requires a migrated development PostgreSQL database and Worker bindings.
 
 | Application     | Command                               |
 | --------------- | ------------------------------------- |

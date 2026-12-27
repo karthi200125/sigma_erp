@@ -1,0 +1,239 @@
+import { useState } from 'react'
+import {
+  ArrowRight,
+  CheckCircle2,
+  KeyRound,
+  LifeBuoy,
+  MonitorCog,
+  ShieldAlert,
+  RefreshCw,
+  LoaderCircle,
+  type LucideIcon,
+} from 'lucide-react'
+import type { Details, Progress, Screen } from '../../bridge'
+
+const messages = {
+  checking: 'Checking this computer',
+  registering: 'Validating code and registering this computer',
+  saving: 'Saving the registration securely',
+  workspace: 'Checking your subscription and retrieving workspace details',
+}
+const errors = {
+  storage: [
+    'Secure storage unavailable',
+    'Open Sigma ERP with the original Windows profile. Check disk space and ask your administrator to review this computer’s registration before replacing it.',
+  ],
+  configuration: [
+    'Check the service configuration',
+    'Use the original Sigma ERP service address for this installation. Ask your administrator to check the app configuration.',
+  ],
+  restricted: [
+    'Device access restricted',
+    'The service could not authorize this registration. Ask your administrator to check for a blocked or revoked device, invalid credentials, or company, branch and subscription restrictions.',
+  ],
+  network: [
+    'Connection interrupted',
+    'Check your internet connection and try again. Any saved activation will resume automatically.',
+  ],
+  service: [
+    'Service unavailable',
+    'The activation service could not complete this check. Try again later. Your saved registration is preserved.',
+  ],
+  limited: ['Too many attempts', 'Wait a few minutes before trying again.'],
+  busy: ['Activation in progress', 'Wait for the current request to finish, then try again.'],
+}
+function Heading({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: LucideIcon
+  title: string
+  description: string
+}) {
+  return (
+    <>
+      <div className="badge">
+        <Icon size={22} aria-hidden />
+      </div>
+      <h1>{title}</h1>
+      <p>{description}</p>
+    </>
+  )
+}
+export function Checking({ phase }: { phase: Progress }) {
+  return (
+    <div role="status">
+      <Heading
+        icon={LoaderCircle}
+        title={messages[phase]}
+        description="Please keep Sigma ERP open."
+      />
+    </div>
+  )
+}
+export function Unavailable({
+  screen,
+  retry,
+}: {
+  screen: Extract<Screen, { page: 'unavailable' }>
+  retry: () => void
+}) {
+  const [title, description] = errors[screen.error] as [string, string]
+  return (
+    <div role="alert">
+      <Heading icon={ShieldAlert} title={title} description={description} />
+      <button onClick={retry}>
+        <RefreshCw />
+        Try again
+      </button>
+    </div>
+  )
+}
+export function Activate({
+  error,
+  submit,
+}: {
+  error: 'invalid' | 'denied' | undefined
+  submit: (code: string) => void
+}) {
+  const [value, setValue] = useState('')
+  const [invalid, setInvalid] = useState(error === 'invalid')
+  const message = invalid
+    ? 'Enter all 64 characters using only 0–9 and A–F.'
+    : error === 'denied' && !value
+      ? 'Activation denied. Check whether the code is invalid, expired, revoked or already used. Ask your administrator to check available slots, company and subscription access, branch mode and any existing Main Server before issuing a replacement.'
+      : null
+  return (
+    <>
+      <Heading
+        icon={KeyRound}
+        title="Activate Sigma ERP"
+        description="Enter the one-time code issued for this computer."
+      />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!/^[a-f0-9]{64}$/i.test(value.trim())) {
+            setInvalid(true)
+            return
+          }
+          submit(value.trim())
+        }}
+      >
+        <label htmlFor="code">Activation code</label>
+        <input
+          autoFocus
+          id="code"
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          value={value}
+          aria-invalid={!!message}
+          aria-describedby="hint"
+          placeholder="Paste your activation code"
+          onChange={(e) => {
+            setInvalid(false)
+            setValue(e.target.value)
+          }}
+        />
+        <div id="hint">
+          {message ? <p role="alert">{message}</p> : <p>Codes expire one hour after issue.</p>}
+        </div>
+        <button disabled={!value.trim()}>
+          Activate Software
+          <ArrowRight />
+        </button>
+      </form>
+      <aside>
+        <LifeBuoy />
+        <div>
+          <strong>Need a code?</strong>
+          <p>Contact your company administrator for activation support.</p>
+        </div>
+      </aside>
+    </>
+  )
+}
+export function Workspace({
+  details: d,
+  pending,
+  next,
+}: {
+  details: Details
+  pending: boolean
+  next: () => void
+}) {
+  const server = d.kind === 'SERVER'
+  const setup = server
+    ? 'Main Server installation and local database setup are pending.'
+    : d.deploymentMode === 'LOCAL'
+      ? 'Connection to your local branch server is pending.'
+      : 'Cloud workspace setup is pending.'
+  const rows = [
+    ['Company', d.company],
+    ['Company code', d.companyCode],
+    ['Registered branch', d.branch],
+    ['Plan', d.plan],
+    [
+      'Subscription',
+      {
+        TRIAL: 'Trial',
+        ACTIVE: 'Active',
+        GRACE: 'Grace period',
+        EXPIRED: 'Expired',
+        CANCELLED: 'Cancelled',
+      }[d.subscription],
+    ],
+    [
+      d.subscription === 'TRIAL' ? 'Trial ends' : 'Period end',
+      new Date(d.ends).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
+    ],
+    ['Device type', server ? 'Main Server' : 'Desktop'],
+    ['Deployment', d.deploymentMode === 'LOCAL' ? 'Local' : 'Cloud'],
+    ['Computer', d.computer],
+  ]
+  return (
+    <>
+      <Heading
+        icon={pending ? MonitorCog : CheckCircle2}
+        title={pending ? 'Setup pending' : 'Activation successful'}
+        description={
+          pending
+            ? setup + ' This step is unavailable in this version.'
+            : 'Review the registration details for this computer.'
+        }
+      />
+      {d.readOnly ? (
+        <p role="alert">Read-only access. Contact your administrator about your subscription.</p>
+      ) : (
+        d.subscription === 'GRACE' && (
+          <p role="alert">
+            Your subscription is in its grace period. Contact your administrator to renew.
+          </p>
+        )
+      )}
+      <dl>
+        {rows.map(([key, value]) => (
+          <div key={key}>
+            <dt>{key}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <button onClick={next}>
+        {pending || d.readOnly ? (
+          <>
+            <RefreshCw />
+            Check status
+          </>
+        ) : (
+          <>
+            Continue Setup
+            <ArrowRight />
+          </>
+        )}
+      </button>
+    </>
+  )
+}

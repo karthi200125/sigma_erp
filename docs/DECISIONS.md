@@ -28,7 +28,7 @@ Approved monetary input precision is up to two decimal places with rejection of 
 
 - Count every non-archived branch, including head office and inactive locations. Check creation and restoration. Keep at least one active branch in an operational company.
 - Count active memberships once per company, including owners, administrators and pending invitations reserving seats. Branch grants do not multiply seats. Platform administrators are separate. Deactivation releases a seat. Check creation, invitation and reactivation. Protect the last active owner. Never remove staff or branches automatically.
-- One standard trial per company, default 14 days configurable. First successful authorized desktop activation will start it in the device phase. Until then require explicit manual authorization. A Super Admin can extend with an audited reason. No trial grace or automatic paid conversion.
+- One standard trial per company, default 14 days configurable. First successful authorized Desktop or Main Server activation starts a pending trial. A Super Admin can extend with an audited reason. No trial grace or automatic paid conversion.
 - Use server UTC time. The configurable renewal warning and paid grace period each default to seven days. Early and grace renewals extend from the old end. After grace require a newly authorized effective date. Preserve history and company suspension.
 - Block cloud access without a subscription and before start. Permit authorized operations with warnings in paid grace. After expiry outside grace or after cancellation allow only authorized viewing and exports. Company suspension overrides subscription access. Keep account and agreement states independent.
 - Manual subscription suspension immediately blocks normal cloud access, including trial and grace. Check company status and dates on resume. Audit actor, timestamp and reason. Ordinary cancellation takes effect at period end. A cancelled agreement requires a new assignment. Preserve customer data.
@@ -72,3 +72,7 @@ A blocked device retains its counted slot or server registration. Deny workspace
 One desktop registration serves one company. The connection branch selects a local route. Only a Main Server owns a local branch database. Branch switching does not consume another code or slot. Keep the existing same-branch replacement rule tied to registration. Owners have all eligible branches subject to platform and device restrictions. Owners may assign employees all, selected or single branches and optionally restrict a device. Require the intersection of user and device scope, platform rules and module-specific operation permissions on the backend. Preserve branch write authority and show synchronization state for cached data.
 
 This is a target decision. The [architecture review](MULTI_BRANCH_ACCESS.md) records implementation conflicts and unresolved policy questions. Existing enforcement stays in place pending implementation and tests.
+
+## [Desktop activation](DESKTOP_ACTIVATION.md)
+
+A COMPUTER redemption hint delegates type selection to the locked desktop or server code. The desktop workspace profile is opt-in. Company scope, capacity, branch authority and existing device kinds are unchanged. No schema migration is required.

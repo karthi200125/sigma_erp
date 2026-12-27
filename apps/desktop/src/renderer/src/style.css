@@ -1,8 +1,6 @@
 @import 'tailwindcss';
+@source "../../../../../packages/ui-desktop/src";
 @theme inline {
-  --color-primary: var(--primary);
-  --color-primarySoft: var(--primarySoft);
-  --color-secondary: var(--secondary);
   --color-card: var(--surface);
   --color-border: var(--border);
 }
@@ -12,26 +10,175 @@ body {
   color: var(--text);
   font-size: var(--body);
 }
-aside {
-  width: var(--sidebar);
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+header,
+footer,
+button,
+.badge {
+  display: flex;
+  align-items: center;
+  gap: var(--small);
+}
+header {
   background: var(--surface);
-  border-right: 1px solid var(--border);
+  padding: var(--space) var(--page);
+  border-bottom: 1px solid var(--border);
 }
-a,
-input {
-  height: var(--input);
+header span {
+  margin-left: var(--small);
+  padding-left: var(--gap);
+  border-left: 1px solid var(--border);
+  font-size: var(--table);
 }
-a:hover {
-  color: var(--primaryHover);
+main {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: var(--page);
+}
+[data-slot='card'] {
+  width: min(100%, 29rem);
+  padding: clamp(var(--panel), 4vw, 2rem);
+  border-radius: var(--radius);
+}
+[data-slot='card'].wide {
+  width: min(100%, 42rem);
+}
+footer,
+header span,
+p,
+dt,
+aside {
+  color: var(--secondary);
+}
+footer {
+  justify-content: center;
+  padding-bottom: var(--panel);
+  font-size: var(--caption);
+}
+.badge {
+  justify-content: center;
+  background: var(--primarySoft);
+  color: var(--primary);
+  width: var(--row);
+  height: var(--row);
+  border-radius: var(--radius);
+}
+[role='status'] svg {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [role='status'] svg {
+    animation: none;
+  }
 }
 h1 {
   font-size: var(--heading);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  margin: var(--space) 0 var(--unit);
 }
-
-.weave {
-  height: 16px;
-  background:
-    repeating-linear-gradient(45deg, transparent 0 5px, #ffffff40 5px 7px),
-    repeating-linear-gradient(-45deg, var(--primaryHover) 0 5px, var(--primary) 5px 10px);
+form,
+dl,
+button,
+aside {
+  margin-top: var(--page);
 }
-@source "../../../../../packages/ui-desktop/src";
+label,
+dd {
+  font-weight: 500;
+}
+input,
+button {
+  width: 100%;
+  border-radius: var(--radius);
+  padding: 0 var(--space);
+  min-height: calc(var(--input) + var(--unit));
+}
+input {
+  margin: var(--small) 0;
+  border: 1px solid var(--secondary);
+}
+input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+button {
+  justify-content: center;
+  background: var(--primary);
+  color: var(--surface);
+  cursor: pointer;
+  font-weight: 600;
+}
+button:hover:enabled {
+  background: var(--primaryHover);
+}
+button:disabled {
+  cursor: not-allowed;
+  background: var(--border);
+  color: var(--secondary);
+}
+button svg,
+aside svg,
+footer svg {
+  width: var(--icon);
+  height: var(--icon);
+  flex-shrink: 0;
+}
+aside,
+dl {
+  padding-top: var(--panel);
+  border-top: 1px solid var(--border);
+}
+aside {
+  display: flex;
+  gap: var(--space);
+  font-size: var(--table);
+}
+strong {
+  font-weight: 600;
+  color: var(--text);
+}
+#hint,
+dt {
+  font-size: var(--caption);
+}
+p[role='alert'] {
+  color: var(--danger);
+  margin-top: var(--small);
+}
+dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--gap);
+}
+dd {
+  overflow-wrap: anywhere;
+  margin-top: var(--unit);
+}
+@media (max-width: 560px) {
+  header {
+    align-items: start;
+    flex-direction: column;
+  }
+  header span {
+    padding: 0;
+    margin: 0;
+    border: 0;
+  }
+  main {
+    padding: var(--space);
+  }
+}

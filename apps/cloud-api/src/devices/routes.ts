@@ -56,7 +56,8 @@ export function deviceRouter(run: Run = transaction) {
   app.post(devicePaths.workspace, async (c) =>
     run(c.env, async (db) => {
       const token = /^Device ([a-f0-9]{64})$/.exec(c.req.header('Authorization') ?? '')?.[1]
-      const result = token && (await resolve(db, token))
+      const options = await c.req.json().catch(() => null)
+      const result = token && (await resolve(db, token, options?.client === 'desktop'))
       return result ? c.json(result) : c.json({ code: 'UNAUTHENTICATED' }, 401)
     }),
   )

@@ -57,7 +57,8 @@ export const activateRequest = z
   .strictObject({
     code: secret,
     installationId: id,
-    kind: deviceKind,
+    // COMPUTER is a redemption hint. Persist only the authorized kind.
+    kind: deviceKind.or(z.literal('COMPUTER')),
     retrySecret: secret,
   })
   .refine((input) => input.code !== input.retrySecret)
@@ -99,5 +100,11 @@ export const workspaceResult = z.strictObject({
   entitlements: deviceEntitlements,
 })
 export type DeviceWorkspace = z.infer<typeof workspaceResult>
+export const desktopWorkspaceResult = workspaceResult.extend({
+  kind: z.enum(['SERVER', 'DESKTOP']),
+  companyCode: z.string().min(1),
+  plan: z.string().min(1),
+})
+export type DesktopWorkspace = z.infer<typeof desktopWorkspaceResult>
 export const activationResult = z.strictObject({ credential: secret, workspace: workspaceResult })
 export type ActivationResult = z.infer<typeof activationResult>

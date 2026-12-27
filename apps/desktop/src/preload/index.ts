@@ -1,4 +1,16 @@
 import { contextBridge, ipcRenderer } from 'electron'
-contextBridge.exposeInMainWorld('desktop', {
-  version: (): Promise<string> => ipcRenderer.invoke('app:version'),
-})
+import type { DesktopBridge, Progress } from '../bridge'
+const desktop: DesktopBridge = {
+  version: () => ipcRenderer.invoke('app:version'),
+  start: () => ipcRenderer.invoke('device:start'),
+  activate: (code) => ipcRenderer.invoke('device:activate', code),
+  continueSetup: () => ipcRenderer.invoke('device:continue'),
+  onProgress(listener) {
+    const handler = (_: Electron.IpcRendererEvent, phase: Progress) => listener(phase)
+    ipcRenderer.on('device:progress', handler)
+    return () => {
+      ipcRenderer.removeListener('device:progress', handler)
+    }
+  },
+}
+contextBridge.exposeInMainWorld('desktop', Object.freeze(desktop))

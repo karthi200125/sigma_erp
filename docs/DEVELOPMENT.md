@@ -72,7 +72,7 @@ The cloud test command runs sequentially to bound memory for PGlite. Without SAR
 
 ## Phase 2.4.1
 
-Review migration 0004_device_activation before updating an existing backend. Follow [activation setup and tests](ACTIVATION.md). Device registration is online only. The portal and desktop activation screens remain future work.
+Review migration 0004_device_activation before updating an existing backend. Follow [activation setup and tests](ACTIVATION.md). Device registration is online only. Use the operator portal to issue codes and follow the [Windows launch and verification instructions](DESKTOP_ACTIVATION.md).
 
 ## Phase 2.4.2
 

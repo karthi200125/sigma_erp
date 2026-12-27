@@ -76,3 +76,7 @@ For a desktop connected to branch A in a company with branches A, B and C, assum
 ## Verification gates for future work
 
 Test the example matrix against cloud APIs and local services with direct requests, not only through the selector. Include forged company and branch IDs, mismatched user/device sessions, disabled memberships, branch changes during a session, stale grants, cross-tenant cache and export leakage, and unauthorized approval. Verify one registration and one counted slot through branch switches, different logins, retries and renewals. Repeat existing concurrent server, replacement and last-slot tests. Simulate network loss, interrupted multi-branch commits, duplicate sync delivery and reconnect after revocation. Verify existing installations keep their credentials and subscriptions throughout any rollout.
+
+## [Desktop activation](DESKTOP_ACTIVATION.md)
+
+The current Electron client consumes one branch-designated code and displays the connection branch. This step does not grant user access. Main Server ownership remains scoped to one branch. The branch selector and effective-access checks remain future work.

@@ -39,7 +39,7 @@ Company registration -> Owner invitation -> Trial or subscription -> Device acti
 
 Registration will issue a one-use, expiring invitation tied to the intended company and owner email. Redeeming it must establish the initial owner securely. The portal now creates companies and issues setup invitations. Each computer will redeem a separate single-use activation code under subscription device limits. The device identifies its company and designated local connection. Main Server authority stays branch-specific. A desktop connection does not define the signed-in user's branch permissions. The current branch-bound session adapter still needs the changes in the [multi-branch review](MULTI_BRANCH_ACCESS.md). A computer never receives user roles.
 
-In server mode an independent Windows Service will own local storage and authentication. LAN clients will use the enrolled service over authenticated TLS. Cloud clients will connect directly to the Worker. Logout must leave device registration and the service running. Offline license validation, revocation windows, offline subscription enforcement, desktop activation UI, onboarding and the Windows installer remain planned.
+In server mode an independent Windows Service will own local storage and authentication. LAN clients will use the enrolled service over authenticated TLS. Cloud clients will connect directly to the Worker. Logout must leave device registration and the service running. Offline license validation, revocation windows, offline subscription enforcement, onboarding and the Windows installer remain planned. [Electron activation](DESKTOP_ACTIVATION.md) uses main-process device authorization and a typed preload bridge. The renderer receives display fields only.
 
 ## Online administration
 

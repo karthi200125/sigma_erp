@@ -15,3 +15,7 @@ Use routed pages for management views and multi-section forms. Keep the sidebar 
 Center short tasks in the shared native dialog. Keep the heading and close control visible while the content scrolls. For a page form, Review changes validates the fields before opening the typed confirmation and any required fresh MFA. Cancelling confirmation returns to the unsaved form. Setup links and recovery codes stay in transient dialogs.
 
 Show capacity beside the action it controls. When a limit prevents adding a branch or user, keep the button visible and disabled, provide a hover explanation and show the reason in text for keyboard and touch users. Read limits from the effective subscription snapshot. The server rechecks usage under the company lock before committing a change.
+
+## [Desktop activation](DESKTOP_ACTIVATION.md)
+
+Use a compact centered panel with the shared wordmark, Inter, tokenized controls and keyboard focus. Show real network progress, support guidance and a labelled summary before setup.

@@ -4,10 +4,11 @@
     "dev": {
       "cache": false,
       "persistent": true,
-      "passThroughEnv": ["PORT", "DATA_DIR"]
+      "passThroughEnv": ["PORT", "DATA_DIR", "DESKTOP_API_ORIGIN"]
     },
     "build": {
       "dependsOn": ["^build"],
+      "env": ["DESKTOP_API_ORIGIN"],
       "outputs": ["dist/**", "out/**"]
     },
     "lint": {

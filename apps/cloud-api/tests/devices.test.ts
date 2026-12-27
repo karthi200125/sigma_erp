@@ -183,13 +183,29 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     await manage('revokeCode', { codeId: cancelled.codeId, reason: 'Cancelled' })
     await register(input(cancelled.code, 'SERVER'), 401)
     expect((await sub()).status).toBe('PENDING')
-    const first = await provision('SERVER'),
-      second = await provision('SERVER')
+    const first = { ...(await provision('SERVER')), kind: 'COMPUTER' },
+      second = { ...(await provision('SERVER')), kind: 'COMPUTER' }
     const race = await Promise.all([register(first, 0), register(second, 0)])
     expect(race.map((x) => x.status).sort()).toEqual([200, 401])
     const server = race.find((x) => x.status === 200)!
     const original = race[0]!.status === 200 ? first : second
     const retry = await register(original)
+    const profile = await call(
+      paths.workspace,
+      { client: 'desktop' },
+      'Device ' + server.data.credential,
+    )
+    expect(profile.data).toMatchObject({
+      companyCode: companyId.slice(0, 8),
+      plan: planId,
+      kind: 'SERVER',
+      branch: 'Store',
+      subscription: 'TRIAL',
+    })
+    expect((await workspace(server.data.credential)).data).not.toHaveProperty('plan')
+    expect(
+      (await register({ ...original, kind: 'SERVER' })).data.credential === server.data.credential,
+    ).toBe(true)
     expect(retry.data.credential === server.data.credential).toBe(true)
     await register({ ...original, retrySecret: s.randomSecret() }, 401)
     await register({ ...original, installationId: id() }, 401)
@@ -266,9 +282,10 @@ it('isolates registration, retries, revocation, competing devices and trial acti
       409,
     )
     await workspace(otherDevice.credential)
-    const one = await provision(),
+    const one = { ...(await provision()), kind: 'COMPUTER' },
       two = await provision('MOBILE')
     expect((await manage('usage')).available).toBe(1)
+    await register({ ...two, kind: 'COMPUTER' }, 401)
     const contests = await Promise.all([register(one, 0), register(two, 0)])
     expect(contests.map((x) => x.status).sort()).toEqual([200, 401])
     const accepted = contests[0]!.status === 200 ? one : two
@@ -288,7 +305,7 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     await manage('revoke', { branchId: cloud, deviceId, reason: 'Wrong branch' }, 409)
     const replacement = await manage('replace', { deviceId, reason: 'New installation' })
     await workspace(current.credential)
-    const replaceInput = input(replacement.code, accepted.kind)
+    const replaceInput = input(replacement.code, current.workspace.kind)
     const block = { deviceId, reason: 'Lost equipment' }
     await manage('block', { ...block, companyId: other, branchId: otherBranch }, 409)
     await manage('block', { ...block, reason: ' ' }, 400)
@@ -303,7 +320,7 @@ it('isolates registration, retries, revocation, competing devices and trial acti
       branchId: undefined,
       search: 'store',
       status: 'BLOCKED',
-      kind: accepted.kind,
+      kind: current.workspace.kind,
     })
     expect(filtered.rows).toMatchObject([
       { id: deviceId, status: 'BLOCKED', lastSeenAt: expect.any(String) },

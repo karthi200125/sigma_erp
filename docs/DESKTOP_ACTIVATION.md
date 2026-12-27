@@ -1,0 +1,35 @@
+# Desktop activation · Phase 2.4.3
+
+## Windows development
+
+Use the repository Node and pnpm versions and an interactive Windows desktop. From the repository root in PowerShell run
+
+```powershell
+pnpm install --frozen-lockfile
+$env:DESKTOP_API_ORIGIN = 'https://sigma-erp-staging.skarthikeyan25052001.workers.dev'
+pnpm --filter @saree/desktop dev
+```
+
+The unpackaged developer app defaults to that staging Worker. Set the public origin in the process environment before launch or build. Use an HTTPS origin without paths, trailing slash or embedded credentials. Only unpackaged local testing permits loopback HTTP. Packaged builds require an explicit HTTPS origin at build time and ignore runtime overrides. Changing origin on a registered profile fails closed. Use a separate Windows test profile per environment. Cloud database, MFA and password-service secrets never go into Electron.
+
+## Manual verification
+
+1. Confirm the Worker includes the desktop contract changes. Use a disposable company, branch and permitted subscription. Check available slots. A first activation can start the pending trial. A replacement can retire the original computer.
+2. In Super Admin open Licenses & Devices, select the test company, then issue a one-hour code for a Desktop or an eligible local Main Server. Use fresh MFA when prompted. Keep the code private.
+3. Launch the app. Confirm the empty form disables Activate Software. Enter a short value and press Enter to check local validation. Paste the issued code and activate once.
+4. Compare company name and code, designated branch, plan, status, period end, type and deployment with Super Admin. The OS supplies the computer name. Dates display in the computer's time zone. Check that exactly one registration exists.
+5. Select Continue Setup. Confirm setup is pending for the appropriate deployment. Close and reopen under the same Windows account. Expect a fresh workspace check and the same pending screen without a code. Disconnect and retry to confirm online verification is required. Reconnect and retry.
+6. Use only isolated test registrations for block/unblock or replacement checks. A blocked device stays registered. A revoked device needs administrator assistance. Never delete the encrypted state to bypass a restriction. Use the automated interruption test for dropped responses.
+
+## Runtime boundaries
+
+- Electron main owns the API client, random installation UUID, 32-byte retry secret, device credential and state file. The preload exposes version, startup, activation, continue and progress only. Main validates the requesting frame and URL. Renderer routes derive from the verified response. No secret is placed in a route or browser storage.
+- Before redemption, main atomically saves encrypted retry inputs to `activation-v1.bin` under Electron userData. [Electron safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage) uses Windows DPAPI for the current profile. It cannot isolate malicious processes running as that user. This phase does not provide machine-wide sharing across Windows accounts. Use the original profile. Unavailable encryption and corrupt files stop setup.
+- `POST /api/v1/devices/activate` accepts the additional `COMPUTER` hint. The locked code determines DESKTOP or SERVER. MOBILE is excluded. Existing explicit kinds and activation responses remain compatible. The backend derives the retry credential using the authorized kind. Repeat attempts require the same code, installation and retry secret within the original validity window.
+- A successful result replaces the encrypted retry inputs with registration identifiers, credential and onboarding state. Main calls `POST /api/v1/devices/workspace` with Device authorization and `{"client":"desktop"}` on registration, startup, retry and continue. This opt-in profile adds company code and current plan name. Existing clients retain the original workspace shape. Plan labels are descriptive. Subscription snapshots still govern access and capacity. Main checks company and device identity before returning display fields.
+- Network, service and rate-limit failures retain the last durable state. A definitive activation denial returns to code entry. If recovery expires after an uncertain commit, ask an administrator to inspect registration history and arrange replacement if needed before issuing another code. Denials intentionally group invalid, expired, revoked and consumed codes with eligibility and capacity failures. Workspace denial groups blocked or revoked devices, invalid credentials and access restrictions. Neither response confirms a specific cause. There is no offline fallback, automatic deregistration or local reset.
+- One company registration identifies the designated connection. Main Server authority stays branch-specific. See [multi-branch access](MULTI_BRANCH_ACCESS.md) for future user/device scope intersection, branch switching, consolidated views, backend enforcement and synchronization. This step grants no employee permissions. Setup pending installs no service and opens no ERP session.
+
+## Isolated checks
+
+Run `pnpm --filter @saree/api-client test`, `pnpm --filter @saree/cloud-api test`, `pnpm --filter @saree/desktop test` and `pnpm --filter @saree/desktop e2e`. Leave external database test URLs unset. Cloud integration tests exercise disposable database transactions. Windows Playwright uses a temporary profile and isolated HTTP responses including an interrupted redemption. No live code is required.

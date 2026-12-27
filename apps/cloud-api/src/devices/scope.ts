@@ -32,6 +32,7 @@ export async function agreement(db: Tx, companyId: string) {
   const [row] = await db
     .select({
       id: sql<string>`id`,
+      planId: sql<string>`plan_id`,
       status: sql<string>`status`,
       kind: sql<string>`kind`,
       ends: sql<string | null>`to_char(ends at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,

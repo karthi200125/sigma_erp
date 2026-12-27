@@ -1,12 +1,14 @@
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import {
   activationResult,
+  desktopWorkspaceResult,
   workspaceResult,
   type ActivateRequest,
 } from '@saree/api-contracts/devices'
 import {
   activationCodes as codes,
   devices,
+  plans,
   deviceCredentials as credentials,
   digest,
 } from '@saree/db-postgres'
@@ -31,9 +33,9 @@ async function lookup(db: Tx, token: string) {
   return row?.device
 }
 
-export async function resolve(db: Tx, token: string) {
+export async function resolve(db: Tx, token: string, desktop = false) {
   const device = await lookup(db, token)
-  if (!device) return
+  if (!device || (desktop && device.kind === 'MOBILE')) return
   const scope = { companyId: device.companyId, branchId: device.branchId }
   const site = await lock(db, scope)
   if (!active(site) || !(await lookup(db, token))) return
@@ -44,7 +46,7 @@ export async function resolve(db: Tx, token: string) {
     .update(devices)
     .set({ lastSeenAt: sql`clock_timestamp()` })
     .where(and(scoped(devices, scope), eq(devices.id, device.id)))
-  return workspaceResult.parse({
+  const workspace = workspaceResult.parse({
     ...scope,
     company: site.company.name,
     branch: site.branch.name,
@@ -57,6 +59,13 @@ export async function resolve(db: Tx, token: string) {
     readOnly: ['EXPIRED', 'CANCELLED'].includes(sub.status),
     ends: sub.ends,
     entitlements: sub.terms,
+  })
+  if (!desktop) return workspace
+  const [plan] = await db.select({ name: plans.name }).from(plans).where(eq(plans.id, sub.planId))
+  return desktopWorkspaceResult.parse({
+    ...workspace,
+    companyCode: site.company.code,
+    plan: requireRow(plan).name,
   })
 }
 
@@ -89,14 +98,16 @@ export async function activate(db: Tx, input: ActivateRequest) {
   const valid = and(
     scoped(codes, candidate),
     eq(codes.hash, hash),
-    eq(codes.kind, input.kind),
+    input.kind === 'COMPUTER'
+      ? inArray(codes.kind, ['DESKTOP', 'SERVER'])
+      : eq(codes.kind, input.kind),
     isNull(codes.revokedAt),
     sql`${codes.expiresAt}>clock_timestamp()`,
   )
   const [code] = await db.select().from(codes).where(valid).for('update')
   if (!code) return reject(candidate)
   const deviceId = code.deviceId ?? crypto.randomUUID()
-  const token = await credential(input, deviceId)
+  const token = await credential({ ...input, kind: code.kind }, deviceId)
   if (code.consumedAt) {
     const workspace = await resolve(db, token)
     if (!workspace || workspace.deviceId !== deviceId) return reject(candidate, code.id)

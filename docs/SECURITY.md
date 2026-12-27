@@ -53,3 +53,7 @@ Only authenticated Super Admins with fresh MFA can browse device administration 
 ## Future multi-branch authorization
 
 The explicit assignment and branch-bound session rules above describe current enforcement. Before enabling branch switching, replace those assumptions end to end with the [effective authorization requirements](MULTI_BRANCH_ACCESS.md#effective-authorization). Verify both device and person on ERP requests. A designated connection grants no branch access. Never loosen the existing checks in isolation or give a platform session customer business privileges.
+
+## [Desktop activation](DESKTOP_ACTIVATION.md)
+
+The main process binds encrypted enrollment to the service origin and OS profile. Renderer input is untrusted. Deny access on failed online verification. Never log codes, retry material, authorization headers or the contents of the local state file.
