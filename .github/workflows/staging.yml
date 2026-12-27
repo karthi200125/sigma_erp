@@ -8,7 +8,35 @@ concurrency:
   group: sigma-erp-staging
   cancel-in-progress: false
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        install: [workspace, staging]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+      - run: node --version && pnpm --version
+      - if: matrix.install == 'workspace'
+        run: pnpm install --frozen-lockfile
+      - if: matrix.install == 'staging'
+        run: |
+          pnpm --filter @saree/admin... --filter @saree/cloud-api... install --frozen-lockfile
+          pnpm staging:build
+          pnpm staging:smoke
+          test ! -d apps/desktop/node_modules
+          test ! -d apps/mobile/node_modules
+          test ! -d apps/local-server/node_modules
+      - run: git diff --exit-code -- pnpm-lock.yaml
   publish:
+    needs: verify
     # Opt in only after provisioning the staging database and Worker secrets.
     if: vars.SIGMA_STAGING_AUTODEPLOY == 'true' && !contains(github.event.head_commit.message, '[skip staging]')
     environment: staging
@@ -22,7 +50,8 @@ jobs:
         with:
           node-version: '24'
       - uses: pnpm/action-setup@v4
-      - run: pnpm install --frozen-lockfile
+      # Root dev tools provide TypeScript and Vitest for the checks below.
+      - run: pnpm --filter saree-erp --filter @saree/admin... --filter @saree/cloud-api... install --frozen-lockfile
       - run: pnpm --filter @saree/admin --filter @saree/cloud-api typecheck
       - run: pnpm --filter @saree/cloud-api test
       - run: pnpm staging:build

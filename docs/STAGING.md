@@ -2,6 +2,20 @@
 
 The repository is prepared for one HTTPS origin. No remote resource is created by the build, tests or dry run. Provisioning and deployment below are later operator steps. Check free-tier availability before creating resources. Never authorize a paid upgrade as part of setup.
 
+## Clean staging install
+
+In a fresh CI checkout, run the filtered install directly from the repository root before running any package scripts. pnpm 11 can automatically install the entire workspace when a script runs first. The trailing dots include each application's shared workspace dependencies. With the current lockfile this selects 11 of 19 projects. Transitive and peer dependencies still follow the shared lockfile.
+
+```sh
+pnpm --filter @saree/admin... --filter @saree/cloud-api... install --frozen-lockfile
+pnpm staging:build
+pnpm staging:smoke
+```
+
+The staging workflow checks both full and filtered frozen installs on separate clean Ubuntu runners. Only the filtered job builds and smoke-tests the combined Worker. The optional publish job additionally installs root tooling for TypeScript and Vitest. Normal desktop development continues to use the full workspace install below.
+
+The version-specific approval in `pnpm-workspace.yaml` lets `electron-winstaller@5.4.0` copy its bundled host-specific 7-Zip executable and DLL for Windows packaging. Review that script again when changing its version. Keep pnpm's dependency script restrictions enabled.
+
 ## Verify locally
 
 Use Node 24 and the pinned pnpm from the repository root.
@@ -18,19 +32,21 @@ The build runs Vite and Wrangler in dry-run mode. The smoke test runs the combin
 
 Choose a single deployment trigger. The recommended native option is Cloudflare Workers Builds with GitHub. Connecting a repository can start a deployment. Wait for release authorization before connecting, publishing or enabling triggers. When authorized, provision the staging Worker and its runtime secrets first. Use **Workers & Pages → sigma-erp-staging → Settings → Build** for the Git connection. Keep GitHub Actions deployment disabled in this mode.
 
-| Setting                                   | Value                                                       |
-| ----------------------------------------- | ----------------------------------------------------------- |
-| Repository                                | `karthi200125/sigma_erp`                                    |
-| Worker name                               | `sigma-erp-staging`                                         |
-| Production branch for this staging Worker | `main`                                                      |
-| Root directory                            | `/` (repository root)                                       |
-| Build command                             | `pnpm staging:build && pnpm staging:smoke`                  |
-| Deploy command                            | `pnpm staging:deploy`                                       |
-| Non-production builds and previews        | Disabled                                                    |
-| Build variables                           | `NODE_VERSION=24`, `PNPM_VERSION=11.22.0`                   |
-| Wrangler config                           | Root `wrangler.jsonc`                                       |
-| Static assets                             | `apps/admin/dist` configured in Wrangler                    |
-| Host                                      | `https://sigma-erp-staging.<account-subdomain>.workers.dev` |
+| Setting                                   | Value                                                                                                                              |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Repository                                | `karthi200125/sigma_erp`                                                                                                           |
+| Worker name                               | `sigma-erp-staging`                                                                                                                |
+| Production branch for this staging Worker | `main`                                                                                                                             |
+| Root directory                            | `/` (repository root)                                                                                                              |
+| Build command                             | `pnpm --filter @saree/admin... --filter @saree/cloud-api... install --frozen-lockfile && pnpm staging:build && pnpm staging:smoke` |
+| Deploy command                            | `pnpm staging:deploy`                                                                                                              |
+| Non-production builds and previews        | Disabled                                                                                                                           |
+| Build variables                           | `NODE_VERSION=24`, `PNPM_VERSION=11.22.0`, `SKIP_DEPENDENCY_INSTALL=1`                                                             |
+| Wrangler config                           | Root `wrangler.jsonc`                                                                                                              |
+| Static assets                             | `apps/admin/dist` configured in Wrangler                                                                                           |
+| Host                                      | `https://sigma-erp-staging.<account-subdomain>.workers.dev`                                                                        |
+
+For the filtered install, change the build command and add `SKIP_DEPENDENCY_INSTALL=1` together under **Settings → Build**. This [Workers Builds variable](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/#skip-dependency-install) skips the platform's automatic install. The custom command performs the frozen install. If custom installation is unavailable, keep automatic installation enabled and use `pnpm staging:build && pnpm staging:smoke` for a full workspace build.
 
 Use the actual host shown under Domains & Routes. No extra frontend project, cross-origin API URL, output-directory setting, R2 bucket or custom domain is required. Workers Builds manages its deploy token. Do not put runtime secrets in Build Variables, Vite variables, the Git repository or public files.
 

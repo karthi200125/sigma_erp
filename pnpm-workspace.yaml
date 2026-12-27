@@ -4,6 +4,8 @@ packages:
 allowBuilds:
   better-sqlite3: true
   electron: true
+  # Copies the bundled host-specific 7-Zip binaries for Electron packaging.
+  electron-winstaller@5.4.0: true
   esbuild: true
   sharp: true
   workerd: true
