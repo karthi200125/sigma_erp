@@ -16,6 +16,7 @@ async function provision(
   actor: string,
   id: string,
   x: Extract<Command, { action: 'company.create' }>,
+  derive?: s.PasswordDerivation,
 ) {
   await db.insert(s.companies).values({ id, ...x.company, ...stamp() })
   await assign(db, id, x, actor)
@@ -31,15 +32,26 @@ async function provision(
           template.permissions.map((permissionKey) => ({ permissionKey, roleId, companyId: id })),
         )
   }
-  return manageMember(db, {
-    action: 'member.create',
-    companyId: id,
-    role: 'COMPANY_OWNER',
-    ...x.owner,
-    branches: [branchId],
-  })
+  return manageMember(
+    db,
+    {
+      action: 'member.create',
+      companyId: id,
+      role: 'COMPANY_OWNER',
+      ...x.owner,
+      branches: [branchId],
+    },
+    undefined,
+    derive,
+  )
 }
-export async function execute(db: Tx, p: Principal, x: Command, requestId: string) {
+export async function execute(
+  db: Tx,
+  p: Principal,
+  x: Command,
+  requestId: string,
+  derive?: s.PasswordDerivation,
+) {
   const actor = p.account.user.id,
     now = new Date()
   if ('companyId' in x) {
@@ -54,7 +66,7 @@ export async function execute(db: Tx, p: Principal, x: Command, requestId: strin
   if ('companyId' in x) await settle(db, x.companyId, actor)
   switch (x.action) {
     case 'company.create':
-      return provision(db, actor, requestId, x)
+      return provision(db, actor, requestId, x, derive)
     case 'company.edit':
       await db
         .update(s.companies)
@@ -140,7 +152,7 @@ export async function execute(db: Tx, p: Principal, x: Command, requestId: strin
     case 'member.create':
     case 'member.edit':
     case 'member.access':
-      return manageMember(db, x, requestId)
+      return manageMember(db, x, requestId, derive)
     case 'plan.save':
     case 'plan.revise':
     case 'plan.duplicate':
@@ -245,10 +257,10 @@ export async function execute(db: Tx, p: Principal, x: Command, requestId: strin
     case 'password.change':
       if (
         x.currentPassword === x.newPassword ||
-        !(await s.verifyPassword(x.currentPassword, p.account.hash))
+        !(await s.verifyPassword(x.currentPassword, p.account.hash, derive))
       )
         return { invalidPassword: true }
-      if (!(await changePassword(db, p, x.newPassword))) throw new Conflict()
+      if (!(await changePassword(db, p, x.newPassword, derive))) throw new Conflict()
       break
     case 'recovery.replace': {
       const recovery = await codes()

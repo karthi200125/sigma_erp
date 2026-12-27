@@ -5,6 +5,7 @@ import {
   employees,
   randomSecret,
   digest,
+  type PasswordDerivation,
   hashPassword,
 } from '@saree/db-postgres'
 import { tokensSchema } from '@saree/validation'
@@ -56,8 +57,13 @@ export async function issue(db: DB, account: Account, previous?: { hash: string;
     ).toISOString(),
   })
 }
-export async function changePassword(db: DB, { account, session }: Principal, password: string) {
-  const hash = await hashPassword(password)
+export async function changePassword(
+  db: DB,
+  { account, session }: Principal,
+  password: string,
+  derive?: PasswordDerivation,
+) {
+  const hash = await hashPassword(password, undefined, derive)
   const membership = account.workspace?.membershipId
   const stillActive = sql`exists(select 1 from ${s} where ${s.id}=${session.id} and ${active(session.accessHash!)})`
   const changed = membership

@@ -31,6 +31,7 @@ jobs:
           pnpm --filter @saree/admin... --filter @saree/cloud-api... install --frozen-lockfile
           pnpm staging:build
           pnpm staging:smoke
+          (cd apps/cloud-api && node tests/password-service.mjs)
           test ! -d apps/desktop/node_modules
           test ! -d apps/mobile/node_modules
           test ! -d apps/local-server/node_modules

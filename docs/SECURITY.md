@@ -1,5 +1,7 @@
 # Security posture
 
+On Workers Free, [the staging password service](PASSWORD_SERVICE.md) is a trusted password processor. The Worker sends only the supplied password, salt and timestamp over HTTPS with authenticated encryption. Node holds plaintext in memory during derivation. Use a dedicated random service key. Neither side logs bodies, passwords or results. Disable third-party request capture and protect both dashboards. Use a separate staging database before allowing external testers. Restrict staging to trusted operators while it shares development records.
+
 Phase 2.2 is for local development. Health and OpenAPI are public and contain no tenant data. Cloud authentication is available for development. Never expose this build as a production service.
 
 Electron enables context isolation and sandboxing, disables renderer Node, denies navigation, new windows and permissions, and validates the sender of its sole version request. Keep IPC channel-specific and validate future payloads and responses. Review CSP for release and require signed installers and updates before distribution.

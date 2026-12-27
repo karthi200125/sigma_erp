@@ -3,6 +3,8 @@ import { drizzle } from 'drizzle-orm/neon-http'
 import * as schema from '@saree/db-postgres'
 import { z } from 'zod'
 export interface Bindings {
+  PASSWORD_SERVICE_ORIGIN?: string
+  PASSWORD_SERVICE_KEY?: string
   DATABASE_URL?: string
   ADMIN_ORIGIN?: string
   ADMIN_MFA_KEY?: string

@@ -103,6 +103,10 @@ Under **Settings → Variables and Secrets**, add all four as **Secret** binding
 
 Do not set `AUTH_MODE`, `DEV_COMPANY_ID`, `DEV_BRANCH_ID` or `SAREE_TEST_DATABASE_URL` on staging. The development R2 binding is unused by the current API. The frontend makes same-origin requests with HttpOnly cookies, strict origin and custom-header checks. Use one stable hostname for passkeys.
 
+## Workers Free password setup
+
+Follow [the free staging password service guide](PASSWORD_SERVICE.md) before signing in on Workers Free. The two additional runtime secrets select the Node adapter. They are optional for local development. Never reuse the MFA key for this service.
+
 ## Diagnose staging sign-in
 
 Root `wrangler.jsonc` enables [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) on each deployment with persistent runtime and invocation logs, full sampling and traces disabled. Check Workers & Pages → sigma-erp-staging → Observability → Logs after the new version goes live. Log retention and ingestion limits still apply.

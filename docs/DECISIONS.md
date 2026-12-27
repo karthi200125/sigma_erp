@@ -16,7 +16,7 @@ Keep platform and company grants in distinct tables so FK paths cannot mix scope
 
 ## Phase 2.2
 
-Keep email identity separate from membership-scoped credentials so an employee password cannot reset global access. Use opaque database-backed tokens for immediate revocation. Web Crypto PBKDF2 keeps Node native password modules out of Workers. Only the operator CLI verifies legacy scrypt records. Keep branch grants separate from company roles. Development workspace settings are server-controlled and local-only pending device activation. Session lifetimes, throttle thresholds and role scope defaults are development choices pending production approval. Use the same Cloudflare type peer for the PostgreSQL package and Worker so Drizzle column types agree.
+Keep email identity separate from membership-scoped credentials so an employee password cannot reset global access. Use opaque database-backed tokens for immediate revocation. Use Web Crypto PBKDF2 locally. Workers Free staging delegates only the derivation to a [trusted Node service](PASSWORD_SERVICE.md) because the hosted native call rejects the required iteration count and the Free CPU budget cannot accommodate a software fallback. Only the operator CLI verifies legacy scrypt records. Keep branch grants separate from company roles. Development workspace settings are server-controlled and local-only pending device activation. Session lifetimes, throttle thresholds and role scope defaults are development choices pending production approval. Use the same Cloudflare type peer for the PostgreSQL package and Worker so Drizzle column types agree.
 
 ## Phase 2.3
 

@@ -1,3 +1,4 @@
+import { passwordDerivation } from '../password-service'
 import { deviceRouter } from '../devices/routes'
 import { unavailable } from '../diagnostics'
 import { admin, adminPath } from '../admin/routes'
@@ -58,7 +59,7 @@ export function createApp(connect: (env: Bindings) => DB = database) {
           ? await identity(db, { ...scope, username: input.username })
           : undefined
     if (
-      !(await verifyPassword(input.password, account?.hash ?? null)) ||
+      !(await verifyPassword(input.password, account?.hash ?? null, passwordDerivation(c.env))) ||
       !account ||
       account.platform
     ) {
@@ -101,11 +102,20 @@ export function createApp(connect: (env: Bindings) => DB = database) {
     const { account } = c.var.principal
     if (!(await throttle(c.var.db, await digest('change:' + account.user.id), 10)))
       return fail(c, 'RATE_LIMITED', 429)
-    if (!(await verifyPassword(parsed.data.currentPassword, account.hash))) {
+    if (
+      !(await verifyPassword(parsed.data.currentPassword, account.hash, passwordDerivation(c.env)))
+    ) {
       await audit(c.var.db, 'invalid_change', account)
       return fail(c, 'INVALID_CREDENTIALS', 401)
     }
-    if (!(await changePassword(c.var.db, c.var.principal, parsed.data.newPassword)))
+    if (
+      !(await changePassword(
+        c.var.db,
+        c.var.principal,
+        parsed.data.newPassword,
+        passwordDerivation(c.env),
+      ))
+    )
       return fail(c, 'UNAUTHENTICATED', 401)
     return c.json({ ok: true })
   })

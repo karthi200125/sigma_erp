@@ -3,3 +3,7 @@
 # ADMIN_ORIGIN=http://localhost:5173
 # ADMIN_MFA_KEY=
 # ADMIN_ENROLLMENT_KEY=
+
+# Optional pair for a trusted staging Node service. Omit both for native local Web Crypto.
+# PASSWORD_SERVICE_ORIGIN=
+# PASSWORD_SERVICE_KEY=

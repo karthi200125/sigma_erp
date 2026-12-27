@@ -1,3 +1,4 @@
+import { passwordDerivation } from '../password-service'
 import { managementResponse } from '../devices/routes'
 import { Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
@@ -83,6 +84,7 @@ export function admin(run: Run = transaction) {
       body = await c.req.json().catch(() => null)
     const invalid = () => fail(c, 'INVALID_REQUEST', 400),
       denied = () => fail(c, 'UNAUTHENTICATED', 401)
+    const derive = passwordDerivation(c.env)
     const rpID = url.hostname
     let stage: Stage = 'admin.transaction'
     try {
@@ -102,7 +104,7 @@ export function admin(run: Run = transaction) {
           stage = 'admin.setup'
           const data = setup.safeParse(body)
           if (!data.success) return invalid()
-          return (await redeem(db, data.data)) ? c.json({ ok: true }) : denied()
+          return (await redeem(db, data.data, derive)) ? c.json({ ok: true }) : denied()
         }
         if (op === 'login') {
           const input = login.safeParse(body)
@@ -112,7 +114,7 @@ export function admin(run: Run = transaction) {
           stage = 'login.identity'
           const a = await identity(db, { email })
           stage = 'login.password'
-          const valid = await verifyPassword(password, a?.hash ?? null)
+          const valid = await verifyPassword(password, a?.hash ?? null, derive)
           stage = 'login.authorization'
           if (!valid || !a || a.mustChangePassword || !(await isAdmin(db, a.user.id))) {
             stage = 'login.audit'
@@ -322,7 +324,7 @@ export function admin(run: Run = transaction) {
         if (confirm !== command.action) return invalid()
         if ((await db.select().from(authEvents).where(eq(authEvents.id, requestId))).length)
           throw new Conflict()
-        const output = await execute(db, p, command, requestId)
+        const output = await execute(db, p, command, requestId, derive)
         if ('invalidPassword' in output) {
           await event(db, command.action, userId, target, 'failure')
           return fail(c, 'INVALID_CREDENTIALS', 403)

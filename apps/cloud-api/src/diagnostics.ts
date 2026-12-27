@@ -1,5 +1,6 @@
 import type { Context } from 'hono'
 import { InvalidDatabaseBinding } from './resources'
+import { PasswordServiceError } from './password-service'
 import type { Env } from './auth/middleware'
 
 export type Stage =
@@ -28,6 +29,7 @@ export type Stage =
 
 // Only emit fixed categories. Driver errors can contain SQL, parameters and URLs.
 function category(error: unknown) {
+  if (error instanceof PasswordServiceError) return error.reason
   for (let depth = 0; depth < 5 && error && typeof error === 'object'; depth++) {
     const { code, cause, message, name } = error as Record<string, unknown>
     if (typeof code === 'string') {

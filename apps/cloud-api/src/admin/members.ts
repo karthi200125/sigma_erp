@@ -19,7 +19,11 @@ export async function invite(
   await db.insert(i).values({ userId, companyId, membershipId, kind, hash: await s.digest(token) })
   return { token }
 }
-export async function redeem(db: Tx, x: { token: string; password: string }) {
+export async function redeem(
+  db: Tx,
+  x: { token: string; password: string },
+  derive?: s.PasswordDerivation,
+) {
   const [row] = await db
     .delete(i)
     .where(
@@ -48,7 +52,7 @@ export async function redeem(db: Tx, x: { token: string; password: string }) {
       )[0],
     )
   }
-  const passwordHash = await s.hashPassword(x.password)
+  const passwordHash = await s.hashPassword(x.password, undefined, derive)
   if (kind === 'staff') {
     requireRow(
       (
@@ -96,7 +100,12 @@ export async function redeem(db: Tx, x: { token: string; password: string }) {
   return true
 }
 type Input = Extract<Command, { action: 'member.create' | 'member.edit' | 'member.access' }>
-export async function manageMember(db: Tx, x: Input, newId: string = crypto.randomUUID()) {
+export async function manageMember(
+  db: Tx,
+  x: Input,
+  newId: string = crypto.randomUUID(),
+  derive?: s.PasswordDerivation,
+) {
   const { companyId } = x,
     now = new Date()
   const membershipId = 'id' in x ? x.id : newId
@@ -124,7 +133,7 @@ export async function manageMember(db: Tx, x: Input, newId: string = crypto.rand
         membershipId,
         companyId,
         username: x.username!,
-        passwordHash: await s.hashPassword(s.randomSecret()),
+        passwordHash: await s.hashPassword(s.randomSecret(), undefined, derive),
       })
   } else {
     const member = requireRow((await db.select().from(m).where(scoped).for('update'))[0])
@@ -197,7 +206,7 @@ export async function manageMember(db: Tx, x: Input, newId: string = crypto.rand
           await db
             .update(s.employees)
             .set({
-              passwordHash: await s.hashPassword(s.randomSecret()),
+              passwordHash: await s.hashPassword(s.randomSecret(), undefined, derive),
               mustChange: true,
               version: sql`version+1`,
             })
