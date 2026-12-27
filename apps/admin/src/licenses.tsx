@@ -106,6 +106,7 @@ export function Devices({ company, section }: { company: Row; section?: View }) 
           Blocked devices retain their slots. Offline installations receive restrictions when they
           reconnect.
         </p>
+        <Link to="/settings/edit">Edit offline validity</Link>
         <Link to={'/companies/' + companyId + '/subscription'}>Manage subscription</Link>
       </div>
       <div className="tabs" role="navigation" aria-label="Device sections">
@@ -324,7 +325,13 @@ function Registry({ company, view }: { company: Row; view: View }) {
                       <th>Branch</th>
                       <th>Status</th>
                       <th>{history ? 'When' : codes ? 'Issued' : 'Registered'}</th>
-                      <th>{history ? 'Reason' : codes ? 'Expiry / redemption' : 'Last seen'}</th>
+                      <th>
+                        {history
+                          ? 'Reason'
+                          : codes
+                            ? 'Expiry / redemption'
+                            : 'Last reported (not live)'}
+                      </th>
                       {!history && <th>Actions</th>}
                     </tr>
                   </thead>
@@ -367,7 +374,15 @@ function Registry({ company, view }: { company: Row; view: View }) {
                               ) : null}
                             </>
                           ) : (
-                            display(r, 'lastSeenAt')
+                            <>
+                              Verified {display(r, 'lastSeenAt')}
+                              <small>
+                                Offline {r.offlinePermitted ? 'eligible' : 'restricted'} ·{' '}
+                                {String(r.offlineDays ?? 7)} day policy
+                              </small>
+                              <small>Last issued {display(r, 'offlineIssuedAt')}</small>
+                              <small>Expires {display(r, 'offlineExpiresAt')}</small>
+                            </>
                           )}
                         </td>
                         {!history && (

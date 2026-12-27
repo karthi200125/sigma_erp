@@ -76,3 +76,7 @@ This is a target decision. The [architecture review](MULTI_BRANCH_ACCESS.md) rec
 ## [Desktop activation](DESKTOP_ACTIVATION.md)
 
 A COMPUTER redemption hint delegates type selection to the locked desktop or server code. The desktop workspace profile is opt-in. Company scope, capacity, branch authority and existing device kinds are unchanged. No schema migration is required.
+
+## [Phase 2.4.4 · Signed offline licensing](OFFLINE_LICENSING.md)
+
+Approved platform policy is 1–7 whole days, default 7. Only LOCAL Desktop and Main Server registrations with offline-enabled subscription snapshots qualify. Warn 48 hours before expiration. Require online verification after expiry. Existing online viewing, export, subscription grace and cancellation rules remain unchanged.

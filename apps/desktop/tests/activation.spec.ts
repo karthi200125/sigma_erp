@@ -3,7 +3,7 @@ import { createServer } from 'node:http'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { randomUUID, randomBytes } from 'node:crypto'
+import { randomUUID, randomBytes, generateKeyPairSync, sign } from 'node:crypto'
 
 test('activation survives interruption and relaunch in an isolated Windows profile', async () => {
   test.skip(process.platform !== 'win32', 'Requires Windows DPAPI')
@@ -29,11 +29,16 @@ test('activation survives interruption and relaunch in an isolated Windows profi
       maxEmployees: 2,
       maxDevices: 1,
       storageMB: 1,
-      offline: false,
+      offline: true,
       mobile: false,
       modules: '',
     },
   }
+  const pair = generateKeyPairSync('ed25519')
+  const keys = {
+    test: Buffer.from(pair.publicKey.export({ format: 'jwk' }).x!, 'base64url').toString('base64'),
+  }
+  let disconnected = false
   const replacement = randomBytes(32).toString('hex'),
     renewed = randomBytes(32).toString('hex'),
     newId = randomUUID()
@@ -48,6 +53,10 @@ test('activation survives interruption and relaunch in an isolated Windows profi
     for await (const chunk of req) body += chunk
     res.setHeader('Content-Type', 'application/json')
     const data = JSON.parse(body)
+    if (disconnected) {
+      res.destroy()
+      return
+    }
     if (
       revoked &&
       req.url === '/api/v1/devices/workspace' &&
@@ -110,7 +119,47 @@ test('activation survives interruption and relaunch in an isolated Windows profi
       JSON.parse(body).client === 'desktop' &&
       !blocked
     ) {
-      res.end(JSON.stringify({ ...workspace, companyCode: 'MILL', plan: 'Starter' }))
+      const { licenseId, companyId, deviceId, branchId, kind, deploymentMode } = workspace
+      const serverTime = Date.now(),
+        periodEnd = Date.parse(workspace.ends)
+      const payload = Buffer.from(
+        JSON.stringify({
+          licenseId,
+          companyId,
+          deviceId,
+          branchId,
+          kind,
+          deploymentMode,
+          installationId: data.installationId,
+          version: 1,
+          kid: 'test',
+          subscriptionId: randomUUID(),
+          planId: randomUUID(),
+          planVersion: 1,
+          status: 'TRIAL',
+          offline: true,
+          modules: '',
+          issuedAt: serverTime,
+          expiresAt: periodEnd,
+          authorizedUntil: periodEnd,
+          periodEnd,
+        }),
+      ).toString('base64')
+      const offlineLicense = {
+        payload,
+        signature: sign(null, Buffer.from('sigma.offline.v1.' + payload), pair.privateKey).toString(
+          'base64',
+        ),
+      }
+      res.end(
+        JSON.stringify({
+          ...workspace,
+          companyCode: 'MILL',
+          plan: 'Starter',
+          serverTime,
+          offlineLicense,
+        }),
+      )
       return
     }
     res.writeHead(401).end(JSON.stringify({ code: 'UNAUTHENTICATED' }))
@@ -125,6 +174,7 @@ test('activation survives interruption and relaunch in an isolated Windows profi
       args: ['--user-data-dir=' + profile, '.'],
       env: {
         ...process.env,
+        DESKTOP_OFFLINE_PUBLIC_KEYS: JSON.stringify(keys),
         DESKTOP_API_ORIGIN: 'http://127.0.0.1:' + (typeof address === 'object' && address?.port),
       },
     })
@@ -144,6 +194,7 @@ test('activation survives interruption and relaunch in an isolated Windows profi
       'activate',
       'continueSetup',
       'onProgress',
+      'onStatus',
       'start',
       'version',
     ])
@@ -172,13 +223,27 @@ test('activation survives interruption and relaunch in an isolated Windows profi
     await expect(page.getByRole('heading')).toHaveText('Setup pending')
     page = await launch()
     await expect(page.getByRole('heading')).toHaveText('Setup pending')
+    await expect(page.getByText(/Online · verified/)).toBeVisible()
+    await expect(page.getByText(/Renew soon/)).toBeVisible()
+    const protectedGrant = await readFile(join(profile, 'offline-grant.bin'))
+    expect(protectedGrant.includes('payload')).toBe(false)
+    disconnected = true
+    page = await launch()
+    await expect(page.getByText(/Offline · verified/)).toBeVisible()
+    disconnected = false
+    await page.getByText('Retry Connection').click()
+    await expect(page.getByText(/Online · verified/)).toBeVisible()
     blocked = true
     await page.reload()
     await expect(page.getByRole('heading')).toHaveText('Device access restricted')
     const recover = page.getByText('Enter New Activation Code')
     await expect(recover).toHaveCount(0)
+    disconnected = true
+    await page.reload()
+    await expect(page.getByRole('heading')).toHaveText('Connection interrupted')
+    disconnected = false
     blocked = false
-    await page.getByText('Try again').click()
+    await page.getByRole('button', { name: 'Try again' }).click()
     await expect(page.getByRole('heading')).toHaveText('Setup pending')
     revoked = true
     await page.reload()

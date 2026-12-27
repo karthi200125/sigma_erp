@@ -80,3 +80,7 @@ Test the example matrix against cloud APIs and local services with direct reques
 ## [Desktop activation](DESKTOP_ACTIVATION.md)
 
 The current Electron client consumes one branch-designated code and displays the connection branch. This step does not grant user access. Main Server ownership remains scoped to one branch. The branch selector and effective-access checks remain future work.
+
+## [Phase 2.4.4 · Signed offline licensing](OFFLINE_LICENSING.md)
+
+A local device license is specific to its registration. It grants no employee roles, cross-branch authority or remote mutation rights. A branch service must verify its own license and local permissions.

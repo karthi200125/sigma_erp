@@ -1,3 +1,4 @@
+import { graceDays } from '@saree/db-postgres'
 import { and, eq, sql, isNull } from 'drizzle-orm'
 import * as s from '@saree/db-postgres'
 import { terms } from '@saree/api-contracts/admin'
@@ -33,6 +34,17 @@ export async function agreement(db: Tx, companyId: string) {
     .select({
       id: sql<string>`id`,
       planId: sql<string>`plan_id`,
+      planVersion: sql<number>`plan_version`,
+      serverTime:
+        sql<number>`floor(extract(epoch from statement_timestamp())*1000)::bigint`.mapWith(Number),
+      authorizedUntil:
+        sql<number>`floor(extract(epoch from (ends+case when kind='ACTIVE' and not cancel_at_end and (next_plan_id is null or status='GRACE') then ${graceDays} * interval '24 hours' else interval '0 hours' end))*1000)::bigint`.mapWith(
+          Number,
+        ),
+      offlineDays:
+        sql<number>`coalesce((select (value->>'offlineDays')::int from platform_settings where key='general'),7)`.mapWith(
+          Number,
+        ),
       status: sql<string>`status`,
       kind: sql<string>`kind`,
       ends: sql<string | null>`to_char(ends at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,

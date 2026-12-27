@@ -38,7 +38,7 @@ const fields: Partial<Record<Action, string>> = {
   'subscription.assign': assign,
   'payment.record': 'amount paid method reference',
   'settings.save':
-    'value.name value.email value.phone value.trialDays value.currency value.timezone value.renewalDays value.graceDays',
+    'value.name value.email value.phone value.trialDays value.currency value.timezone value.renewalDays value.graceDays value.offlineDays',
   'password.change': 'currentPassword newPassword',
 }
 export function label(key: string) {
@@ -277,7 +277,7 @@ export function Editor({
   })
   function field(path: string) {
     const key = path.split('.').pop()!,
-      numeric = /^(trialDays|graceDays|renewalDays)/.test(key),
+      numeric = /^(trialDays|offlineDays|graceDays|renewalDays)/.test(key),
       date = ['starts', 'ends', 'paid'].includes(key),
       check = ['mobile', 'offline', 'isHeadOffice', 'manualTrial'].includes(key)
     const options: Record<string, string[]> = {
@@ -351,13 +351,15 @@ export function Editor({
       )
     return (
       <label key={path} className={check ? 'inline' : ''}>
-        {key === 'manualTrial'
-          ? 'Start trial now (leave unchecked to start on first desktop or server activation)'
-          : key === 'paymentId'
-            ? 'Confirmed payment'
-            : key === 'reason' && base.direction === 'UPGRADE'
-              ? 'Override reason'
-              : label(key)}
+        {key === 'offlineDays'
+          ? 'Offline validity (1–7 days, platform-wide)'
+          : key === 'manualTrial'
+            ? 'Start trial now (leave unchecked to start on first desktop or server activation)'
+            : key === 'paymentId'
+              ? 'Confirmed payment'
+              : key === 'reason' && base.direction === 'UPGRADE'
+                ? 'Override reason'
+                : label(key)}
         {key === 'paymentId' ? (
           <select {...props}>
             <option value="">Use an override reason</option>
@@ -385,7 +387,8 @@ export function Editor({
         ) : (
           <input
             {...props}
-            min={numeric ? 0 : undefined}
+            min={key === 'offlineDays' ? 1 : numeric ? 0 : undefined}
+            max={key === 'offlineDays' ? 7 : undefined}
             type={
               check
                 ? 'checkbox'

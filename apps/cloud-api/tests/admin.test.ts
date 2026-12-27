@@ -277,6 +277,12 @@ it('migrates a disposable database and enforces platform boundaries across the f
     }
     await command('settings.save', { value: settings })
     expect((await call('settings')).rows[0].value).toEqual(settings)
+    for (const offlineDays of [0, 8, 1.5])
+      await command('settings.save', { value: { ...settings, offlineDays } }, 400)
+    await command('settings.save', { value: { ...settings, offlineDays: 2 } })
+    // Older clients omit the field and cannot reset a tighter policy.
+    await command('settings.save', { value: settings })
+    expect((await call('settings')).rows[0].value).toEqual({ ...settings, offlineDays: 2 })
     const other = id()
     const invitation = await command(
       'platform.invite',

@@ -17,6 +17,7 @@ import { Conflict, requireRow, type Tx } from '../admin/core'
 import { activateTrial, settle } from '../admin/subscriptions'
 import { active, eligibility, waiting } from './policy'
 import { agreement, lock, record, server, scoped, type Scope } from './scope'
+import { issueOffline } from './offline'
 import { retire } from './management'
 
 // Installation identifiers only qualify a recovery prompt. A fresh code authorizes enrollment.
@@ -57,9 +58,22 @@ async function lookup(db: Tx, token: string) {
   return row?.device
 }
 
-export async function resolve(db: Tx, token: string, desktop = false) {
+export async function resolve(
+  db: Tx,
+  token: string,
+  desktop = false,
+  check?: DesktopCheck,
+  signingKey?: string,
+) {
   const device = await lookup(db, token)
   if (!device || (desktop && device.kind === 'MOBILE')) return
+  if (
+    check &&
+    (check.deviceId !== device.id ||
+      check.installationId !== device.installationId ||
+      check.companyId !== device.companyId)
+  )
+    return
   const scope = { companyId: device.companyId, branchId: device.branchId }
   const site = await lock(db, scope)
   if (!active(site) || !(await lookup(db, token))) return
@@ -90,6 +104,12 @@ export async function resolve(db: Tx, token: string, desktop = false) {
     ...workspace,
     companyCode: site.company.code,
     plan: requireRow(plan).name,
+    ...(check?.offlineVersion === 1
+      ? {
+          serverTime: sub.serverTime,
+          offlineLicense: await issueOffline(db, signingKey, workspace, device.installationId, sub),
+        }
+      : {}),
   })
 }
 

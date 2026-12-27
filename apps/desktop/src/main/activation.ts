@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { hostname } from 'node:os'
-import { deviceClient, DeviceError } from '@saree/api-client'
+import { LicenseError, type Cache } from './offline'
+import { deviceClient, DeviceError, type DesktopWorkspace } from '@saree/api-client'
 import type { Progress, Screen } from '../bridge'
 import type { vault, Registration } from './vault'
 
@@ -10,6 +11,7 @@ export function activation(
   store: ReturnType<typeof vault>,
   progress: (phase: Progress) => void,
   packaged: boolean,
+  cache?: Cache,
 ) {
   let busy = false
   return async (action: Action): Promise<Screen> => {
@@ -34,7 +36,21 @@ export function activation(
       let state: Registration = saved ?? { ...identity, phase: 'new' }
       async function workspace(reg: Extract<Registration, { phase: 'registered' }>) {
         const { installationId, companyId, deviceId } = reg
-        return api.workspace(reg.credential, { installationId, companyId, deviceId })
+        try {
+          return await api.workspace(reg.credential, {
+            installationId,
+            companyId,
+            deviceId,
+            ...(cache?.configured ? { offlineVersion: 1 as const } : {}),
+          })
+        } catch (error) {
+          if (!(
+            error instanceof DeviceError &&
+            ['temporary', 'network', 'limited'].includes(error.message)
+          ))
+            await cache?.invalidate()
+          throw error
+        }
       }
       let previous: Extract<Registration, { phase: 'redeeming' }>['previous']
       if (state.phase === 'registered' && action.op === 'activate') {
@@ -100,6 +116,7 @@ export function activation(
             state.previous.deviceId === result.workspace.deviceId)
         )
           return { page: 'unavailable', error: 'restricted' }
+        await cache?.invalidate()
         progress('saving')
         state = {
           ...identity,
@@ -112,9 +129,28 @@ export function activation(
         await store.save(state)
       }
       progress('workspace')
-      const data = await workspace(state)
-      if (data.companyId !== state.companyId || data.deviceId !== state.deviceId)
-        return { page: 'unavailable', error: 'restricted' }
+      let data: DesktopWorkspace
+      let offline = false,
+        expires: number | undefined,
+        checkedAt = Date.now()
+      try {
+        data = await workspace(state)
+        if (data.companyId !== state.companyId || data.deviceId !== state.deviceId) {
+          await cache?.invalidate()
+          return { page: 'unavailable', error: 'restricted' }
+        }
+        expires = await cache?.accept(data, state)
+        checkedAt = data.serverTime ?? Date.now()
+      } catch (error) {
+        if (!(error instanceof DeviceError && ['network', 'temporary'].includes(error.message)))
+          throw error
+        const cached = await cache?.load(state)
+        if (!cached) throw error
+        data = cached.workspace
+        expires = cached.expires
+        checkedAt = cached.now
+        offline = true
+      }
       if (action.op === 'continue' && !state.continued) {
         state = { ...state, continued: true }
         await store.save(state)
@@ -144,9 +180,13 @@ export function activation(
           deploymentMode,
           readOnly,
           computer: hostname(),
+          offline,
+          expires,
+          checkedAt,
         },
       }
     } catch (error) {
+      if (error instanceof LicenseError) return { page: 'unavailable', error: error.reason }
       if (error instanceof DeviceError) {
         const reason = error.message
         return {

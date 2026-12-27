@@ -4,7 +4,13 @@ import { admin } from '../src/admin/routes'
 import type { Run } from '../src/admin/core'
 import type { Env } from '../src/auth/middleware'
 import { deviceRouter } from '../src/devices/routes'
-import { activationResult, devicePaths as paths } from '@saree/api-contracts/devices'
+import {
+  encode64,
+  verifyLicense,
+  dayMs,
+  activationResult,
+  devicePaths as paths,
+} from '@saree/api-contracts/devices'
 import { it, expect } from 'vitest'
 import { env } from 'node:process'
 import { drizzle as postgres } from 'drizzle-orm/node-postgres'
@@ -108,7 +114,23 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     const tx: Run = (_, work) => db.transaction(work)
     const app = new Hono<Env>().route('/api/v1/admin', admin(tx)).route('/', deviceRouter(tx))
     const origin = 'http://localhost'
+    const pair = (await crypto.subtle.generateKey({ name: 'Ed25519' }, true, [
+      'sign',
+      'verify',
+    ])) as CryptoKeyPair
+    async function encodedKey(format: 'pkcs8' | 'raw', key: CryptoKey) {
+      const bytes = await crypto.subtle.exportKey(format, key)
+      if (!(bytes instanceof ArrayBuffer)) throw new Error('Expected binary key')
+      return encode64(new Uint8Array(bytes))
+    }
+    const keys = {
+      test: await encodedKey('raw', pair.publicKey),
+    }
     const envVars = {
+      OFFLINE_SIGNING_KEY: JSON.stringify({
+        kid: 'test',
+        pkcs8: await encodedKey('pkcs8', pair.privateKey),
+      }),
       AUTH_MODE: 'local-development' as const,
       DEV_COMPANY_ID: companyId,
       DEV_BRANCH_ID: branchId,
@@ -237,6 +259,51 @@ it('isolates registration, retries, revocation, competing devices and trial acti
       )
     await issueAs(ownerSession.accessToken)
     const serverAccess = activationResult.parse(server.data)
+    const binding = {
+      companyId,
+      branchId,
+      kind: 'SERVER' as const,
+      deploymentMode: 'LOCAL' as const,
+      licenseId: serverAccess.workspace.licenseId,
+      deviceId: serverAccess.workspace.deviceId,
+      installationId: original.installationId,
+    }
+    const offline = async (expected = 200, overrides = {}) =>
+      (
+        await call(
+          paths.workspace,
+          {
+            client: 'desktop',
+            offlineVersion: 1,
+            companyId,
+            deviceId: binding.deviceId,
+            installationId: binding.installationId,
+            ...overrides,
+          },
+          'Device ' + serverAccess.credential,
+          expected,
+        )
+      ).data
+    const granted = await offline()
+    const signed = await verifyLicense(
+      granted.offlineLicense,
+      keys,
+      binding,
+      Number(granted.serverTime),
+    )
+    expect(signed?.status).toBe('TRIAL')
+    expect(signed?.authorizedUntil).toBe(Date.parse(String(granted.ends)))
+    expect(signed!.expiresAt - signed!.issuedAt).toBe(7 * dayMs)
+    await offline(401, { installationId: id() })
+    await offline(401, { companyId: other })
+    await db.update(s.branches).set({ status: 'INACTIVE' }).where(eq(s.branches.id, branchId))
+    await offline(401)
+    await db.update(s.branches).set({ status: 'ACTIVE' }).where(eq(s.branches.id, branchId))
+    const renewed = await offline()
+    expect(Number(renewed.serverTime)).toBeGreaterThan(signed!.issuedAt)
+    expect((await manage('servers')).rows).toMatchObject([
+      { offlineDays: 7, offlinePermitted: true, offlineIssuedAt: expect.any(String) },
+    ])
     const blockedServer = {
       deviceId: serverAccess.workspace.deviceId,
       reason: 'Server access test',
@@ -253,6 +320,7 @@ it('isolates registration, retries, revocation, competing devices and trial acti
       ).data.code
     const spare = await provision()
     await manage('block', blockedServer)
+    await offline(401)
     expect(await checkRecovery()).toBe('UNAUTHENTICATED')
     await register({ ...spare, installationId: original.installationId }, 401)
     await register(
@@ -423,6 +491,7 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     await workspace(fresh.credential, 401)
     await run('subscription.change', down)
     await manage('revoke', blockedServer)
+    await offline(401)
     expect(await checkRecovery()).toBe('RECOVERY_AVAILABLE')
     const recover = {
       ...(await provision('SERVER')),
@@ -444,20 +513,51 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     await register(recover, 409)
     await manage('unblock', restoredRef)
     await workspace(restored.credential)
-    const desktop = activationResult.parse((await register(await provision())).data)
+    const entry = await provision()
+    const desktop = activationResult.parse((await register(entry)).data)
+    const refresh = async (expected = 200) =>
+      (
+        await call(
+          paths.workspace,
+          {
+            client: 'desktop',
+            offlineVersion: 1,
+            companyId,
+            deviceId: desktop.workspace.deviceId,
+            installationId: entry.installationId,
+          },
+          'Device ' + desktop.credential,
+          expected,
+        )
+      ).data
     const age = async (days: number) =>
       db
         .update(s.subscriptions)
         .set({ ends: date(days) })
         .where(eq(s.subscriptions.companyId, companyId))
     await age(-1)
+    const grace = await refresh()
+    const graceGrant = await verifyLicense(
+      grace.offlineLicense,
+      keys,
+      {
+        ...binding,
+        kind: 'DESKTOP',
+        installationId: entry.installationId,
+        deviceId: desktop.workspace.deviceId,
+      },
+      Number(grace.serverTime),
+    )
+    expect(graceGrant?.expiresAt).toBe(Date.parse(String(grace.ends)) + 7 * dayMs)
     expect((await sub()).downgradeBlocked).toBe(true)
     expect((await workspace(desktop.credential)).data.subscription).toBe('GRACE')
     await manage('issue', { kind: 'SERVER', branchId: cloud }, 409)
     await age(-9)
+    expect((await refresh()).offlineLicense).toBeNull()
     expect((await workspace(desktop.credential)).data.readOnly).toBe(true)
     await manage('replace', { deviceId: desktop.workspace.deviceId, reason: 'Expired' }, 409)
     await run('company.status', { companyId, status: 'BAN' })
+    await refresh(401)
     await workspace(desktop.credential, 401)
     await run('company.status', { companyId, status: 'UNBAN' })
     await workspace(desktop.credential, 401)

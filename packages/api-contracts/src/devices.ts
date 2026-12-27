@@ -1,3 +1,5 @@
+import { signedLicense } from './offline'
+export * from './offline'
 import { z } from 'zod'
 import { terms, limit } from './admin'
 
@@ -54,7 +56,11 @@ export const deviceRequest = z.strictObject({
 export type DeviceRequest = z.infer<typeof deviceRequest>
 const secret = z.string().regex(/^[0-9a-f]{64}$/)
 export const recoveryRef = z.strictObject({ deviceId: id, companyId: id })
-export const desktopCheck = recoveryRef.extend({ client: z.literal('desktop'), installationId: id })
+export const desktopCheck = recoveryRef.extend({
+  client: z.literal('desktop'),
+  installationId: id,
+  offlineVersion: z.literal(1).optional(),
+})
 export type DesktopCheck = z.infer<typeof desktopCheck>
 export const activateRequest = z
   .strictObject({
@@ -108,6 +114,8 @@ export type DeviceWorkspace = z.infer<typeof workspaceResult>
 export const desktopWorkspaceResult = workspaceResult.extend({
   kind: z.enum(['SERVER', 'DESKTOP']),
   companyCode: z.string().min(1),
+  offlineLicense: signedLicense.nullable().optional(),
+  serverTime: z.int().positive().optional(),
   plan: z.string().min(1),
 })
 export type DesktopWorkspace = z.infer<typeof desktopWorkspaceResult>

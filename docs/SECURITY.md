@@ -32,11 +32,11 @@ Serve the SPA and Worker behind one HTTPS origin, ideally behind Cloudflare Acce
 
 Initial login uses the existing bootstrap verifier plus an operator-held enrollment key. After successful password verification a five-minute HttpOnly challenge binds identity and credential version. Enter the TOTP secret manually. Successful verification stores AES-GCM encrypted TOTP material, the last accepted counter and ten hashed single-use codes. Preserve the encryption key separately from backups. Additional platform invitations require a separate enrollment key handoff. Rotate the enrollment key after use. The current flow requires TOTP enrollment before registering a passkey. Registration replaces the current passkey and requires recent MFA. WebAuthn uses the configured origin and RP hostname with user verification required. Reauthentication accepts a fresh TOTP or unused recovery code. Lost TOTP replacement and full account recovery need an operator procedure before release.
 
-Fresh MFA within five minutes and typed action confirmation protect commands. Deliver invitation links privately. Tokens are stored as digests, valid for 24 hours, consumed once and carried in a URL fragment that the setup page clears. No temporary password is distributed. Never log links or codes. Audit events are append-only through the API. Design retention, challenge cleanup, alerting and database-level audit protections before production. Disconnected devices cannot receive immediate revocations. No offline license or replication is enabled.
+Fresh MFA within five minutes and typed action confirmation protect commands. Deliver invitation links privately. Tokens are stored as digests, valid for 24 hours, consumed once and carried in a URL fragment that the setup page clears. No temporary password is distributed. Never log links or codes. Audit events are append-only through the API. Design retention, challenge cleanup, alerting and database-level audit protections before production. Disconnected devices cannot receive immediate revocations. Disconnected licenses have bounded validity. Replication is not enabled.
 
 ## Cloud subscription authorization
 
-Check company status and effective subscription on each tenant request. Read-only access still requires the relevant membership, branch grant and permission. Mark authorized export routes explicitly. Keep mutation routes behind the write guard. No business export endpoint or offline enforcement is supplied in this phase. See [subscription decisions](DECISIONS.md#approved-subscription-and-capacity-rules).
+Check company status and effective subscription on each tenant request. Read-only access still requires the relevant membership, branch grant and permission. Mark authorized export routes explicitly. Keep mutation routes behind the write guard. No business export endpoint is supplied in this phase. See [subscription decisions](DECISIONS.md#approved-subscription-and-capacity-rules).
 
 ## Device credentials
 
@@ -44,7 +44,7 @@ Route all activation requests over trusted TLS. Use the trusted edge IP header f
 
 Activation codes are 256 random bits. The database stores domain-separated SHA-256 digests. The client needs both the original code and a separate securely generated retry secret, together with the same installation ID and device type, to recover an interrupted response before expiry. The credential also incorporates a random server-generated device ID. No plaintext code or credential is persisted. Treat the complete activation request as sensitive until discarded. The installation UUID identifies an installation and is not proof of hardware identity.
 
-Registration and replacement validate current access under a company lock. Revocation removes the stored credential in the same transaction. Online workspace resolution rechecks revocation and effective access. Device credentials cannot authorize company administration, employee actions or data exports. The future client must keep device secrets in OS-backed storage outside renderer storage. This release has no hardware attestation, offline signing or disconnected revocation.
+Registration and replacement validate current access under a company lock. Revocation removes the stored credential in the same transaction. Online workspace resolution rechecks revocation and effective access. Device credentials cannot authorize company administration, employee actions or data exports. The future client must keep device secrets in OS-backed storage outside renderer storage. Hardware attestation and immediate disconnected revocation remain unavailable.
 
 ## Device and account administration
 
@@ -61,3 +61,7 @@ The main process binds encrypted enrollment to the service origin and OS profile
 ### Registration recovery
 
 Only a fresh scoped activation code can authorize [reactivation](ACTIVATION.md). Identifiers used for the prompt carry no authority. A blocked registration occupies its installation and slot. Even a direct IPC request must recheck eligibility, and backend registration checks also apply without a recovery reference. Never treat a missing credential as permission to clear an existing installation binding. This protection covers the retained installation. A completely erased profile or another machine identity cannot be identified as the same physical computer by the current software UUID. Issue codes only to verified installations.
+
+## [Phase 2.4.4 · Signed offline licensing](OFFLINE_LICENSING.md)
+
+Only public verification pins ship with the desktop. Explicit access denial invalidates cached licensing. OS profile encryption and a monotonic checkpoint reduce rollback exposure. Disconnected authorization ends at its signed deadline. Verify all local user permissions independently.

@@ -7,7 +7,10 @@ delete process.env.ELECTRON_RUN_AS_NODE
 
 export default defineConfig({
   main: {
-    define: { __SIGMA_ORIGIN__: JSON.stringify(process.env.DESKTOP_API_ORIGIN ?? '') },
+    define: {
+      __SIGMA_PUBLIC_KEYS__: JSON.stringify(process.env.DESKTOP_OFFLINE_PUBLIC_KEYS ?? ''),
+      __SIGMA_ORIGIN__: JSON.stringify(process.env.DESKTOP_API_ORIGIN ?? ''),
+    },
     build: { externalizeDeps: false },
   },
   preload: { build: { rollupOptions: { output: { format: 'cjs', entryFileNames: 'index.cjs' } } } },

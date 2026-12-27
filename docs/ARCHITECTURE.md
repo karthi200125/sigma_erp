@@ -39,7 +39,7 @@ Company registration -> Owner invitation -> Trial or subscription -> Device acti
 
 Registration will issue a one-use, expiring invitation tied to the intended company and owner email. Redeeming it must establish the initial owner securely. The portal now creates companies and issues setup invitations. Each computer will redeem a separate single-use activation code under subscription device limits. The device identifies its company and designated local connection. Main Server authority stays branch-specific. A desktop connection does not define the signed-in user's branch permissions. The current branch-bound session adapter still needs the changes in the [multi-branch review](MULTI_BRANCH_ACCESS.md). A computer never receives user roles.
 
-In server mode an independent Windows Service will own local storage and authentication. LAN clients will use the enrolled service over authenticated TLS. Cloud clients will connect directly to the Worker. Logout must leave device registration and the service running. Offline license validation, revocation windows, offline subscription enforcement, onboarding and the Windows installer remain planned. [Electron activation](DESKTOP_ACTIVATION.md) uses main-process device authorization and a typed preload bridge. The renderer receives display fields only.
+In server mode an independent Windows Service will own local storage and authentication. LAN clients will use the enrolled service over authenticated TLS. Cloud clients will connect directly to the Worker. Logout must leave device registration and the service running. Onboarding and the Windows installer remain planned. [Electron activation](DESKTOP_ACTIVATION.md) uses main-process device authorization and a typed preload bridge. The renderer receives display fields only.
 
 ## Online administration
 
@@ -52,3 +52,7 @@ The Worker owns one activation service for all entry points. The Super Admin rou
 The future public website will support self-service company registration, verified email/mobile onboarding, automatic pending trials, published plans, account management, software downloads and private activation-code delivery. Super Admin-assisted registration and manual assignment remain available. Neither a delivery channel nor the website is implemented in this phase.
 
 An activation transaction acquires the same company lock as subscription changes, verifies the branch, resolves cutover and validates capacity. It atomically records the registration, retires any predecessor, consumes the code, starts an eligible trial and audits the result. Online workspace retrieval checks the independent device credential. A local server registration identifies authority only. It conveys no LAN address, user role or offline license. See [API and retry protocol](ACTIVATION.md).
+
+## [Phase 2.4.4 · Signed offline licensing](OFFLINE_LICENSING.md)
+
+The existing Worker signs short-lived device grants using Ed25519. Electron main owns trust pins, encrypted storage and revalidation. The local branch authority verifies its own grant before checking independent local user permissions. A signed grant never selects another authoritative branch.

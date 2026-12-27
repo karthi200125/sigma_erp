@@ -4,10 +4,24 @@ import {
   devicePaths,
   desktopWorkspaceResult,
 } from '@saree/api-contracts/devices'
+export {
+  verifyLicense,
+  offlineBinding,
+  verificationKeys,
+  warningMs,
+  desktopWorkspaceResult,
+  signedLicense,
+  type OfflineBinding,
+  type SignedLicense,
+  type Grant,
+} from '@saree/api-contracts/devices'
 export type { DesktopWorkspace } from '@saree/api-contracts/devices'
 
 export class DeviceError extends Error {
-  constructor(reason: 'denied' | 'recoverable' | 'restricted' | 'limited' | 'network' | 'service') {
+  constructor(
+    reason:
+      'denied' | 'recoverable' | 'restricted' | 'temporary' | 'limited' | 'network' | 'service',
+  ) {
     super(reason)
   }
 }
@@ -51,6 +65,8 @@ export function deviceClient(origin: string, request = fetch) {
     if (res.status === 429) throw new DeviceError('limited')
     if (res.status === 401 && data?.code === (credential ? 'UNAUTHENTICATED' : 'ACTIVATION_DENIED'))
       throw new DeviceError(credential ? 'restricted' : 'denied')
+    if ([500, 502, 503, 504].includes(res.status)) throw new DeviceError('temporary')
+    if (res.status === 401 || res.status === 403) throw new DeviceError('restricted')
     if (!res.ok) throw new DeviceError('service')
     try {
       return schema.parse(data)
@@ -73,7 +89,12 @@ export function deviceClient(origin: string, request = fetch) {
     },
     workspace(
       credential: string,
-      identity?: { installationId: string; companyId: string; deviceId: string },
+      identity?: {
+        installationId: string
+        companyId: string
+        deviceId: string
+        offlineVersion?: 1
+      },
     ) {
       return post(
         devicePaths.workspace,

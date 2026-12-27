@@ -53,7 +53,7 @@ export const features = [
     id: 'offline',
     name: 'Offline access',
     status: 'Entitlement only',
-    note: 'Records the agreement. Offline license enforcement is planned.',
+    note: 'Enables signed licenses for eligible local installations. Offline business modules are unavailable.',
     selectable: true,
   },
   {

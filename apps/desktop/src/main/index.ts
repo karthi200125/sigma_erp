@@ -1,9 +1,12 @@
-import { app, BrowserWindow, ipcMain, safeStorage, session } from 'electron'
+import { app, BrowserWindow, net, powerMonitor, ipcMain, safeStorage, session } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { offlineCache } from './offline'
+import type { Screen } from '../bridge'
 import { activation } from './activation'
 import { vault } from './vault'
 
+declare const __SIGMA_PUBLIC_KEYS__: string
 declare const __SIGMA_ORIGIN__: string
 const origin = app.isPackaged
   ? __SIGMA_ORIGIN__
@@ -68,7 +71,7 @@ else {
   void app.whenReady().then(() => {
     session.defaultSession.setPermissionRequestHandler((_wc, _p, answer) => answer(false))
     session.defaultSession.setPermissionCheckHandler(() => false)
-    const run = activation(
+    const perform = activation(
       origin,
       vault(app.getPath('userData'), safeStorage),
       (phase) => {
@@ -76,7 +79,64 @@ else {
           win.webContents.send('device:progress', phase)
       },
       app.isPackaged,
+      offlineCache(
+        app.getPath('userData'),
+        safeStorage,
+        app.isPackaged
+          ? __SIGMA_PUBLIC_KEYS__
+          : (process.env.DESKTOP_OFFLINE_PUBLIC_KEYS ?? __SIGMA_PUBLIC_KEYS__),
+      ),
     )
+    let last: Screen | undefined
+    let next = Infinity,
+      failures = 0,
+      inFlight = false
+    let connected = net.isOnline()
+    async function run(action: Parameters<typeof perform>[0]): Promise<Screen> {
+      if (inFlight) return { page: 'unavailable', error: 'busy' }
+      inFlight = true
+      try {
+        const screen = await perform(action)
+        last = screen
+        const retry =
+          'details' in screen
+            ? screen.details.offline
+            : screen.page === 'unavailable' &&
+              ['network', 'service', 'limited'].includes(screen.error)
+        failures = retry ? Math.min(5, failures + 1) : 0
+        const delay = retry ? Math.min(300000, 15000 * 2 ** failures) : 15 * 60000
+        next = performance.now() + delay
+        return screen
+      } finally {
+        inFlight = false
+      }
+    }
+    function refresh(resumed = false) {
+      const online = net.isOnline(),
+        changed = connected !== online
+      connected = online
+      if (
+        inFlight ||
+        !win ||
+        !last ||
+        last.page === 'activate' ||
+        (last.page === 'unavailable' &&
+          !['network', 'service', 'limited', 'expired', 'clock', 'invalidLicense'].includes(
+            last.error,
+          ))
+      )
+        return
+      const expired =
+        'details' in last && last.details.expires && Date.now() >= last.details.expires
+      if (!resumed && !changed && !expired && performance.now() < next) return
+      void run({ op: 'start' }).then((screen) => {
+        if (win?.webContents.getURL().split('#')[0] === target.href)
+          win.webContents.send('device:status', screen)
+      })
+    }
+    const poll = setInterval(() => refresh(), 15000)
+    powerMonitor.on('resume', () => refresh(true))
+    app.once('before-quit', () => clearInterval(poll))
     ipcMain.handle('app:version', (event) => {
       trusted(event)
       return app.getVersion()

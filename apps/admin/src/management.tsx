@@ -111,7 +111,14 @@ function Page({ section }: { section: Section }) {
           title: 'Platform preferences',
           action: 'settings.save',
           values: {
-            value: { name: 'Sigma ERP', graceDays: 7, renewalDays: 7, trialDays: 14, ...prefs },
+            value: {
+              name: 'Sigma ERP',
+              offlineDays: 7,
+              graceDays: 7,
+              renewalDays: 7,
+              trialDays: 14,
+              ...prefs,
+            },
           },
         },
         base,

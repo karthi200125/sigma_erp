@@ -66,6 +66,7 @@ export const preferences = z.strictObject({
     }
   }),
   renewalDays: count.max(36500).default(7),
+  offlineDays: z.int().min(1).max(7).optional(),
   graceDays: count.max(36500).default(7),
 })
 const dates = {

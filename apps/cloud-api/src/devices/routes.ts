@@ -57,9 +57,19 @@ export function deviceRouter(run: Run = transaction) {
     run(c.env, async (db) => {
       const token = /^Device ([a-f0-9]{64})$/.exec(c.req.header('Authorization') ?? '')?.[1]
       const options = await c.req.json().catch(() => null)
-      const result = token && (await resolve(db, token, options?.client === 'desktop'))
-      if (result) return c.json(result)
       const check = desktopCheck.safeParse(options)
+      if (options?.offlineVersion !== undefined && !check.success)
+        return c.json({ code: 'INVALID_REQUEST' }, 400)
+      const result =
+        token &&
+        (await resolve(
+          db,
+          token,
+          options?.client === 'desktop',
+          check.data,
+          c.env.OFFLINE_SIGNING_KEY,
+        ))
+      if (result) return c.json(result)
       if (token && check.success && (await canRecover(db, check.data)))
         return c.json({ code: 'RECOVERY_AVAILABLE' }, 401)
       return c.json({ code: 'UNAUTHENTICATED' }, 401)

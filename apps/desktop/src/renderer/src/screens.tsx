@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   ArrowRight,
   CheckCircle2,
@@ -19,6 +19,18 @@ const messages = {
   workspace: 'Checking your subscription and retrieving workspace details',
 }
 const errors = {
+  expired: [
+    'Offline license expired',
+    'Reconnect to verify your subscription and renew authorization. Your setup and data are preserved.',
+  ],
+  clock: [
+    'Check the system clock',
+    'Enable automatic time in Windows and reconnect for verification.',
+  ],
+  invalidLicense: [
+    'Offline license invalid',
+    'Connect to refresh authorization. If this continues, ask your administrator to check the application version and verification keys.',
+  ],
   recoverable: [
     'Device access restricted',
     'You can register this computer again. Ask your administrator for a new code for the original company, branch and device type. Your setup will be preserved.',
@@ -227,6 +239,7 @@ export function Workspace({
             : 'Review the registration details for this computer.'
         }
       />
+      <Connection details={d} />
       {d.readOnly ? (
         <p role="alert">Read-only access. Contact your administrator about your subscription.</p>
       ) : (
@@ -245,10 +258,10 @@ export function Workspace({
         ))}
       </dl>
       <button onClick={next}>
-        {pending || d.readOnly ? (
+        {pending || d.readOnly || d.offline ? (
           <>
             <RefreshCw />
-            Check status
+            {d.offline ? 'Retry Connection' : 'Check status'}
           </>
         ) : (
           <>
@@ -258,5 +271,44 @@ export function Workspace({
         )}
       </button>
     </>
+  )
+}
+
+function Connection({ details: d }: { details: Details }) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15000)
+    return () => clearInterval(timer)
+  }, [])
+  const remaining = d.expires ? d.expires - Math.max(now, d.checkedAt) : 0
+  return (
+    <aside role="status">
+      <ShieldAlert />
+      <div>
+        <strong>
+          {d.offline
+            ? 'Offline · verified license'
+            : d.readOnly
+              ? 'Online · read only'
+              : 'Online · verified'}
+        </strong>
+        {d.expires ? (
+          <p className={remaining <= 48 * 3600000 ? 'warning' : ''}>
+            {remaining <= 0
+              ? 'Offline validity ended. Reconnect to renew.'
+              : (remaining <= 48 * 3600000 ? 'Renew soon. ' : '') +
+                'Offline until ' +
+                new Date(d.expires).toLocaleString() +
+                ' · ' +
+                (remaining < 3600000
+                  ? Math.ceil(remaining / 60000) + ' min'
+                  : Math.ceil(remaining / 3600000) + ' hours') +
+                ' remaining'}
+          </p>
+        ) : (
+          <p>Online verification required for this registration.</p>
+        )}
+      </div>
+    </aside>
   )
 }

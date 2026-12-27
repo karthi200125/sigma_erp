@@ -77,3 +77,7 @@ Review migration 0004_device_activation before updating an existing backend. Fol
 ## Phase 2.4.2
 
 Review [the management walkthrough](PHASE_2_4_2.md) and migration 0006 before starting the new API. The admin command envelope accepts reason. The shared needsReason rule requires it on critical changes unless the command already carries its own reason. For member.access TRANSFER, supply successorId identifying another enrolled owner membership. BAN and UNBAN are distinct company.status and member.access operations. Device requests use their own [contract](ACTIVATION.md).
+
+## [Phase 2.4.4 · Signed offline licensing](OFFLINE_LICENSING.md)
+
+Use the backend provisioning and Windows launch instructions linked above. The test suite creates isolated ephemeral key pairs. No staging keys are needed to run it.

@@ -132,3 +132,12 @@ export const activationCodes = pgTable(
     index('replacement_history').on(t.replaces),
   ],
 )
+
+// Only report issuance metadata. Never persist signed grants on the Worker.
+export const offlineReports = pgTable('offline_license_reports', {
+  deviceId: uuid('device_id')
+    .primaryKey()
+    .references(() => devices.id),
+  issuedAt: instant('issued_at').notNull(),
+  expiresAt: instant('expires_at').notNull(),
+})

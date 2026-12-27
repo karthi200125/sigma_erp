@@ -22,7 +22,7 @@ Before release test a real Neon development branch, production-like Access contr
 
 The backend supports one-time codes, device credentials, company-wide device limits, local server authority, trial start, replacement, revocation and history. See [activation](ACTIVATION.md). The admin portal, public website customer portal and company desktop settings will all call the same activation service. Super Admins can assist with registration and manual subscription assignment. Verified company owners will issue codes through the website. Authorized owners and company administrators will issue them from desktop settings.
 
-Plan self-service company registration with verified email and mobile onboarding, automatic pending trial assignment, a published plan catalogue, customer account management, software downloads and private code delivery. Desktop and management screens, the Windows installer, LAN discovery, delivery channels, payment gateway, synchronization and signed offline enforcement are separate future work.
+Plan self-service company registration with verified email and mobile onboarding, automatic pending trial assignment, a published plan catalogue, customer account management, software downloads and private code delivery. Desktop and management screens, the Windows installer, LAN discovery, delivery channels, payment gateway and synchronization are separate future work.
 
 ## Future business modules
 
@@ -41,7 +41,7 @@ The [operator portal](PHASE_2_4_2.md) now manages device registrations and code 
 
 ## Phase 2.4.3 ? Desktop activation
 
-[Windows activation](DESKTOP_ACTIVATION.md) includes protected registration, retry, online verification and setup-pending routes. Live redemption needs an authorized test company. Signed offline licensing remains future Phase 2.4.4 work.
+[Windows activation](DESKTOP_ACTIVATION.md) includes protected registration, retry, online verification and setup-pending routes. Live redemption needs an authorized test company. Signed offline licensing follows in Phase 2.4.4.
 
 Future self-service will connect public registration and subscription purchases to verified payment, automatic company provisioning and first-device activation. Owners will issue additional codes, manage devices and authorize replacements under existing Super Admin controls.
 
@@ -52,3 +52,7 @@ Review [company activation and multi-branch access](MULTI_BRANCH_ACCESS.md) befo
 ### Phase 2.4.3 follow-up
 
 [Registration recovery](DESKTOP_ACTIVATION.md) supports fresh codes after eligible permanent revocation, preserves setup and retains block enforcement. Signed offline licensing remains outside this phase.
+
+## [Phase 2.4.4 · Signed offline licensing](OFFLINE_LICENSING.md)
+
+Cloud issuance, local validation, periodic verification, restricted fallback and Super Admin reporting are implemented. Enable signing only after deployment configuration and client key pinning. Business modules, sync, employee authentication and service installation remain out of scope.

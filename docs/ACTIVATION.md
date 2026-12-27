@@ -60,3 +60,7 @@ Ready for the next backend integration step after review. Existing Phase 2.3 rel
 The desktop workspace check can include installationId, companyId and deviceId with client desktop. A denied check may return 401 RECOVERY_AVAILABLE for a matching retired installation eligible for enrollment. This signal grants no access. Historical revocation deletes the credential hash, so the service uses registration history solely to decide whether to offer the prompt.
 
 For COMPUTER redemption include recovery with the prior deviceId and companyId and reuse the original installationId. Inside the company transaction the server checks current registration history, branch, company, kind, fresh non-replacement code and normal activation eligibility. The prior row remains revoked. Successful recovery records device.recovered against the retired registration and device.activated for the new registration. A matching interrupted recovery temporarily denied after commit returns 409 ACTIVATION_PENDING so the app keeps the retry inputs. The original expiry still applies. No migration or new secret is required.
+
+## [Phase 2.4.4 · Signed offline licensing](OFFLINE_LICENSING.md)
+
+An optional desktop version request enables signed authorization on the existing workspace check. Activation and recovery still require online validation. A missing signing key leaves online registration available.

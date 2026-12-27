@@ -35,6 +35,8 @@ export function display(r: Row, k: string) {
       'ends',
       'lastLogin',
       'lastSeenAt',
+      'offlineIssuedAt',
+      'offlineExpiresAt',
       'consumedAt',
       'revokedAt',
       'licenseEnds',

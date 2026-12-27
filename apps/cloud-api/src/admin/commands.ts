@@ -198,7 +198,10 @@ export async function execute(
       await db
         .insert(s.settings)
         .values({ key: 'general', value: x.value })
-        .onConflictDoUpdate({ target: s.settings.key, set: { value: x.value } })
+        .onConflictDoUpdate({
+          target: s.settings.key,
+          set: { value: sql`${s.settings.value} || excluded.value` },
+        })
       break
     case 'platform.invite': {
       const id = requestId

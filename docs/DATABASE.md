@@ -74,3 +74,7 @@ Assignment reads the published row under a shared lock. Mutations lock the same 
 ## Migration 0006_admin_controls
 
 Four nullable timestamps with time zone record companies.banned_at, company_memberships.banned_at, registered_devices.blocked_at and registered_devices.last_seen_at. A ban also sets the existing account status to inactive. Existing usage queries continue to count blocked registrations until revocation. No account or payment backfill is required.
+
+## [Phase 2.4.4 · Signed offline licensing](OFFLINE_LICENSING.md)
+
+Migration 0007 adds offline_license_reports with one device foreign key and two UTC timestamps. Issuance updates the latest report transactionally. No registration or subscription backfill is needed. Platform preferences store offlineDays with a seven-day default.

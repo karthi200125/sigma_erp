@@ -1,5 +1,7 @@
 {
   "extends": "@saree/config/base.json",
   "include": ["src", "*.ts", "tests"],
-  "compilerOptions": {}
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM"]
+  }
 }

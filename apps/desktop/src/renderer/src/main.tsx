@@ -37,9 +37,15 @@ function App() {
   }
   useEffect(() => {
     const unsubscribe = api.onProgress(setPhase)
+    const stop = api.onStatus((next) => {
+      if (!busy.current) setScreen(next)
+    })
     void api.version().then(setVersion)
     void run(api.start)
-    return unsubscribe
+    return () => {
+      unsubscribe()
+      stop()
+    }
   }, [])
   const path = '/' + (screen?.page ?? 'checking')
   return (
@@ -75,7 +81,9 @@ function App() {
                       pending={screen.page === 'pending'}
                       next={() =>
                         void run(
-                          screen.page === 'pending' || screen.details.readOnly
+                          screen.page === 'pending' ||
+                            screen.details.readOnly ||
+                            screen.details.offline
                             ? api.start
                             : api.continueSetup,
                         )

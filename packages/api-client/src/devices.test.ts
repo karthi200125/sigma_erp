@@ -6,9 +6,9 @@ it('requires a dedicated origin', () => {
 })
 it.each([
   [429, 'limited'],
-  [503, 'service'],
+  [503, 'temporary'],
   [200, 'service'],
-  [401, 'service'],
+  [401, 'restricted'],
 ] as const)('sanitizes HTTP %i and prohibits redirects', async (status, message) => {
   const request = vi.fn(async () => Response.json({ detail: 'private' }, { status }))
   const client = deviceClient('https://example.com', request)
