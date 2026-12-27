@@ -1,4 +1,5 @@
 import { deviceRouter } from '../devices/routes'
+import { unavailable } from '../diagnostics'
 import { admin, adminPath } from '../admin/routes'
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { bodyLimit } from 'hono/body-limit'
@@ -22,7 +23,7 @@ export function createApp(connect: (env: Bindings) => DB = database) {
   app.route(adminPath, admin())
   app.route('/', deviceRouter())
   app.openapi(healthRoute, (c) => c.json({ status: 'ok' as const, service: 'cloud' as const }, 200))
-  app.onError((_e, c) => fail(c, 'UNAVAILABLE', 503))
+  app.onError((error, c) => unavailable(c, 'api', error))
   app.use(
     '/api/v1/auth/*',
     async (c, next) => {

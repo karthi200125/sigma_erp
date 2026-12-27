@@ -8,6 +8,7 @@ import { type Env, workspace } from '../auth/middleware'
 import { activate, resolve } from './activation'
 import { manage } from './management'
 import { record } from './scope'
+import { unavailable } from '../diagnostics'
 
 export async function managementResponse(
   c: Context<Env>,
@@ -41,7 +42,7 @@ export function deviceRouter(run: Run = transaction) {
       return c.req.path === devicePaths.activate
         ? c.json({ code: 'ACTIVATION_DENIED' }, 401)
         : c.json({ code: 'CONFLICT' }, 409)
-    return c.json({ code: 'UNAVAILABLE' }, 503)
+    return unavailable(c, 'devices', error)
   })
   app.post(devicePaths.manage, async (c) =>
     run(c.env, async (db) => {

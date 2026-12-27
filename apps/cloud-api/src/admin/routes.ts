@@ -35,6 +35,16 @@ import { Conflict, event, isAdmin, transaction, type Run } from './core'
 import { newSecret, protect, checkFactor } from './mfa'
 import { execute, redeem } from './commands'
 import { read } from './read'
+import { unavailable, type Stage } from '../diagnostics'
+
+function validKey(key: string) {
+  try {
+    return atob(key).length === 32
+  } catch {
+    return false
+  }
+}
+
 export function admin(run: Run = transaction) {
   const app = new Hono<Env>()
   app.use('*', bodyLimit({ maxSize: 32768, onError: (c) => fail(c, 'INVALID_REQUEST', 400) }))
@@ -42,9 +52,15 @@ export function admin(run: Run = transaction) {
     c.header('Cache-Control', 'no-store')
     const origin = c.env?.ADMIN_ORIGIN,
       key = c.env?.ADMIN_MFA_KEY
-    if (!origin || !key || atob(key).length !== 32) return fail(c, 'UNAVAILABLE', 503)
-    const url = new URL(origin),
-      local = url.protocol === 'http:' && url.hostname === 'localhost'
+    if (!origin) return unavailable(c, 'admin.origin')
+    let url: URL
+    try {
+      url = new URL(origin)
+    } catch {
+      return unavailable(c, 'admin.origin')
+    }
+    if (!key || !validKey(key)) return unavailable(c, 'admin.mfa_key')
+    const local = url.protocol === 'http:' && url.hostname === 'localhost'
     if (
       (!local && url.protocol !== 'https:') ||
       url.origin !== origin ||
@@ -68,8 +84,10 @@ export function admin(run: Run = transaction) {
     const invalid = () => fail(c, 'INVALID_REQUEST', 400),
       denied = () => fail(c, 'UNAUTHENTICATED', 401)
     const rpID = url.hostname
+    let stage: Stage = 'admin.transaction'
     try {
       return await run(c.env, async (db) => {
+        stage = 'admin.throttle'
         const rate = async (k: string, max = 10) => throttle(db, await digest('admin:' + k), max)
         const limited = async () => {
           await event(db, 'admin.rate_limited', undefined, undefined, 'failure')
@@ -81,6 +99,7 @@ export function admin(run: Run = transaction) {
         )
           return limited()
         if (op === 'setup') {
+          stage = 'admin.setup'
           const data = setup.safeParse(body)
           if (!data.success) return invalid()
           return (await redeem(db, data.data)) ? c.json({ ok: true }) : denied()
@@ -90,17 +109,18 @@ export function admin(run: Run = transaction) {
           if (!input.success) return invalid()
           const { email, password, enrollmentKey } = input.data
           if (!(await rate(email))) return limited()
+          stage = 'login.identity'
           const a = await identity(db, { email })
-          if (
-            !(await verifyPassword(password, a?.hash ?? null)) ||
-            !a ||
-            a.mustChangePassword ||
-            !(await isAdmin(db, a.user.id))
-          ) {
+          stage = 'login.password'
+          const valid = await verifyPassword(password, a?.hash ?? null)
+          stage = 'login.authorization'
+          if (!valid || !a || a.mustChangePassword || !(await isAdmin(db, a.user.id))) {
+            stage = 'login.audit'
             await event(db, 'admin.login', undefined, undefined, 'failure')
             return fail(c, 'INVALID_CREDENTIALS', 401)
           }
           const userId = a.user.id
+          stage = 'login.factor'
           const [f] = await db.select().from(factors).where(eq(factors.userId, userId))
           if (
             !f &&
@@ -111,11 +131,13 @@ export function admin(run: Run = transaction) {
             await event(db, 'admin.enrollment_denied', userId, undefined, 'failure')
             return c.json({ code: 'ENROLLMENT_KEY_REQUIRED' }, 403)
           }
+          stage = 'login.passkey'
           const options = await generateAuthenticationOptions({
             rpID,
             userVerification: 'required',
             allowCredentials: f?.keyId ? [{ id: f.keyId }] : [],
           })
+          stage = 'login.challenge'
           const secret = f ? null : newSecret(),
             ticket = randomSecret()
           await db.insert(challenges).values({
@@ -126,9 +148,11 @@ export function admin(run: Run = transaction) {
             secret: secret ? await protect(key, secret) : null,
           })
           put('challenge', ticket, 300)
+          stage = 'login.commit'
           return c.json({ secret, options: f?.keyId ? options : null })
         }
         if (op === 'verify') {
+          stage = 'verify.challenge'
           const input = proof.safeParse(body)
           if (!input.success) return invalid()
           const [t] = await db
@@ -143,6 +167,7 @@ export function admin(run: Run = transaction) {
           if (!t) return denied()
           const a = await identity(db, { userId: t.userId })
           if (!a || a.version !== t.version || !(await isAdmin(db, t.userId))) return denied()
+          stage = 'verify.factor'
           const result = await checkFactor(
             db,
             t.userId,
@@ -156,6 +181,7 @@ export function admin(run: Run = transaction) {
             await event(db, 'admin.mfa', t.userId, undefined, 'failure')
             return denied()
           }
+          stage = 'verify.session'
           const pair = (await issue(db, a))!
           await db
             .update(sessions)
@@ -167,6 +193,7 @@ export function admin(run: Run = transaction) {
           put('refresh', pair.refreshToken, 604800)
           return c.json({ codes: result.codes ?? [] })
         }
+        stage = 'admin.session'
         const refresh = op === 'refresh' || op === 'logout'
         const token = await hash(refresh ? 'refresh' : 'access')
         const p = await authenticate(db, token, undefined, refresh)
@@ -202,6 +229,7 @@ export function admin(run: Run = transaction) {
             sid,
           })
         if (op === 'reauth') {
+          stage = 'admin.reauth'
           if (!(await rate('reauth:' + userId))) return limited()
           const data = proof.safeParse(body)
           if (!data.success || !(await checkFactor(db, userId, key, origin, data.data))) {
@@ -212,6 +240,7 @@ export function admin(run: Run = transaction) {
           await event(db, 'admin.reauth', userId, sid)
           return c.json({ ok: true })
         }
+        stage = 'admin.request'
         const list = listName.safeParse(op)
         if (list.success) {
           const filter = query.safeParse(body)
@@ -324,9 +353,9 @@ export function admin(run: Run = transaction) {
         return c.json({ ok: true, ...output })
       })
     } catch (e) {
-      const cause = (e as { cause?: { code?: string } }).cause
+      const cause = (e as { cause?: { code?: string } } | null)?.cause
       if (e instanceof Conflict || cause?.code === '23505') return c.json({ code: 'CONFLICT' }, 409)
-      throw e
+      return unavailable(c, stage, e)
     }
   })
   return app

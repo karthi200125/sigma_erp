@@ -12,8 +12,12 @@ export interface Bindings {
   DEV_BRANCH_ID?: string
   FILES?: R2Bucket
 }
-export function database(env: Bindings) {
+export class InvalidDatabaseBinding extends Error {}
+export function databaseUrl(env: Bindings) {
   const url = z.url({ protocol: /^postgres(ql)?$/ }).safeParse(env.DATABASE_URL)
-  if (!url.success) throw new Error('Missing or invalid database configuration')
-  return drizzle(neon(url.data), { schema })
+  if (!url.success) throw new InvalidDatabaseBinding('Missing or invalid database configuration')
+  return url.data
+}
+export function database(env: Bindings) {
+  return drizzle(neon(databaseUrl(env)), { schema })
 }

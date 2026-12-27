@@ -103,6 +103,20 @@ Under **Settings → Variables and Secrets**, add all four as **Secret** binding
 
 Do not set `AUTH_MODE`, `DEV_COMPANY_ID`, `DEV_BRANCH_ID` or `SAREE_TEST_DATABASE_URL` on staging. The development R2 binding is unused by the current API. The frontend makes same-origin requests with HttpOnly cookies, strict origin and custom-header checks. Use one stable hostname for passkeys.
 
+## Diagnose staging sign-in
+
+Root `wrangler.jsonc` enables [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) on each deployment with persistent runtime and invocation logs, full sampling and traces disabled. Check Workers & Pages → sigma-erp-staging → Observability → Logs after the new version goes live. Log retention and ingestion limits still apply.
+
+The admin client posts JSON to the current origin under `/api/v1/admin/`. Only local development uses the Vite proxy. A signed-out `me` request from the app should return 401 after opening a database transaction. This checks connectivity and key format. It cannot verify the actual encryption key, password computation or database writes.
+
+For a 503, find `sigma.api.unavailable` at the time of the failure. Match the response header `X-Sigma-Incident` from the browser Network panel to `incident`. Share only the incident ID, stage and reason. Never share request bodies, cookies, connection strings, MFA material or network exports.
+
+- For `invalid_binding`, check the indicated Worker runtime secret. Verify the exact HTTPS origin without a trailing slash, the original base64-encoded 32-byte MFA key and the Neon PostgreSQL connection string. Build variables alone do not supply runtime secrets.
+- For `database_schema`, compare the bound Neon branch and its migration journal with the repository before considering a migration. For connection, authentication, permission or read-only errors check the endpoint and role. Never run bootstrap as a login repair.
+- For `login.password` or `verify.factor`, inspect the crypto category and Worker outcome. If no application event exists, check invocation status, CPU time and platform errors using the UTC time and Cloudflare Ray ID. Keep authentication parameters unchanged.
+
+While staging temporarily shares the development database, retain its existing MFA key and account. Skip provisioning and enrollment for existing users. A real login can update rate limits, challenges and audit records. Use isolated storage for automated sign-in tests.
+
 ## After an authorized deployment
 
 1. Verify `/api/v1/health` returns JSON, an unknown API path returns 404 and a browser refresh of `/plans/new` loads the SPA. Health alone does not exercise Neon.

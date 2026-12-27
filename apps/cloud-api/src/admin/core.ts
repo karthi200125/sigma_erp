@@ -3,15 +3,14 @@ import { Pool } from '@neondatabase/serverless'
 import { drizzle } from 'drizzle-orm/neon-serverless'
 import { authEvents, platformUserRoles, companyMemberships } from '@saree/db-postgres'
 import { eq, and } from 'drizzle-orm'
-import type { Bindings } from '../resources'
+import { databaseUrl, type Bindings } from '../resources'
 export type Tx = Pick<
   PgDatabase<PgQueryResultHKT>,
   'select' | 'insert' | 'update' | 'delete' | 'execute'
 >
 export type Run = (env: Bindings, work: (db: Tx) => Promise<Response>) => Promise<Response>
 export const transaction: Run = async (env, work) => {
-  if (!env.DATABASE_URL) throw new Error('Database unavailable')
-  const pool = new Pool({ connectionString: env.DATABASE_URL })
+  const pool = new Pool({ connectionString: databaseUrl(env) })
   try {
     return await drizzle(pool).transaction(work)
   } finally {
