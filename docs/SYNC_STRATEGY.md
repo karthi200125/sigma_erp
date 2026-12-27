@@ -17,3 +17,7 @@ Local-only storage currently includes migration history and branch files. A futu
 ## Planned offline authentication and licensing
 
 The Node service has a local session verifier interface and a fail-closed branch grant check. There is no installed credential verifier or offline login endpoint. During authenticated enrollment provision only assigned users, signed branch grants and separately derived device-bound offline verifiers over a protected channel. Seal local material to the service account and device. Never copy cloud sessions, bearer tokens or the entire password database. Issue independent local sessions only after checking the enrolled workspace and signed license validity. Apply versioned role changes and revocations on reconnect, expire stale grants and invalidate affected sessions. Define offline grace periods, trusted time, rollback detection and license expiry behavior before enabling offline use.
+
+## Multi-branch operations
+
+The [ownership and offline requirements](MULTI_BRANCH_ACCESS.md#ownership-and-offline-behavior) apply even when the desktop is connected to a different branch. Keep one writer per branch. Replicate only permitted slices, display per-branch freshness and incomplete totals, and validate both device restrictions and user grants before serving cached data. Remote queueing and partial transaction recovery remain open decisions.

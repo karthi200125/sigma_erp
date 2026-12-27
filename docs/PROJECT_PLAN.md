@@ -38,3 +38,7 @@ Plans & Features supports unused-plan correction, separate revision drafts, publ
 ## Phase 2.4.2 ? Super Admin licenses and devices
 
 The [operator portal](PHASE_2_4_2.md) now manages device registrations and code history from both the license directory and company details. It includes reversible account bans, enrolled-owner transfer and device blocking. Staging sign-in with hosted Render and MFA still requires operator confirmation. Phase 2.4.3 desktop activation UI has not started.
+
+## Before desktop activation and branch selection
+
+Review [company activation and multi-branch access](MULTI_BRANCH_ACCESS.md) before committing to desktop contracts. Separate the connection branch from authorization in cloud and local APIs, add owner-managed scopes and module operations, then expose the authorized branch selector and All Branches in the future ERP shell. Validate cross-branch ownership and offline visibility before enabling those operations. This review does not start Phase 2.4.3.

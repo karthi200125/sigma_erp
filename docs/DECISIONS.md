@@ -66,3 +66,9 @@ Use dedicated pages for company, plan, platform user and subscription details, c
 Company and membership bans invalidate sessions and prevent normal reactivation. Banning a membership releases its seat. Unban leaves access suspended until a separate activation passes the existing checks. Protect the last active owner. Transfer only to another enrolled, active owner of the same company. Deactivate the outgoing membership and record both parties. No owner approval is required.
 
 A blocked device retains its counted slot or server registration. Deny workspace requests, activation retries and replacement redemption while blocked. An audited unblock or permanent revocation is allowed. Last seen reflects successful online workspace resolution. Disconnected clients cannot observe an immediate restriction.
+
+## Company-wide activation and multi-branch access requirements
+
+One desktop registration serves one company. The connection branch selects a local route. Only a Main Server owns a local branch database. Branch switching does not consume another code or slot. Keep the existing same-branch replacement rule tied to registration. Owners have all eligible branches subject to platform and device restrictions. Owners may assign employees all, selected or single branches and optionally restrict a device. Require the intersection of user and device scope, platform rules and module-specific operation permissions on the backend. Preserve branch write authority and show synchronization state for cached data.
+
+This is a target decision. The [architecture review](MULTI_BRANCH_ACCESS.md) records implementation conflicts and unresolved policy questions. Existing enforcement stays in place pending implementation and tests.

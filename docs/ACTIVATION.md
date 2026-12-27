@@ -2,6 +2,8 @@
 
 Review migration 0004_device_activation and apply it to the intended database through the existing migration runner before starting this API version. The previous schema lacks columns and tables required by subscription checks. Keep the updated API and migration together. No new environment variable, service, bootstrap or MFA enrollment is required.
 
+The current branch fields describe provisioning and workspace resolution. For the future distinction between company activation, desktop connection and Main Server authority, see the [multi-branch review](MULTI_BRANCH_ACCESS.md). Switching the selected branch must never require another activation.
+
 ## HTTP contracts
 
 Use POST with application/json, HTTPS outside local development and no intermediary caching. The shared client-safe Zod contracts are exported by @saree/api-contracts/devices. The device routes, like the admin routes, are documented separately from the customer authentication OpenAPI document.

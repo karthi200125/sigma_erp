@@ -49,3 +49,7 @@ Registration and replacement validate current access under a company lock. Revoc
 ## Device and account administration
 
 Only authenticated Super Admins with fresh MFA can browse device administration or perform device changes. Customer sessions retain scoped issuance only. Require matching confirmation, request ID and a reason for platform device writes. Keep the single returned code only in the transient dialog. Lists exclude credentials, digests and installation identifiers. Ban and transfer checks use the company transaction lock. See [approved behavior](DECISIONS.md) and the [operator guide](PHASE_2_4_2.md).
+
+## Future multi-branch authorization
+
+The explicit assignment and branch-bound session rules above describe current enforcement. Before enabling branch switching, replace those assumptions end to end with the [effective authorization requirements](MULTI_BRANCH_ACCESS.md#effective-authorization). Verify both device and person on ERP requests. A designated connection grants no branch access. Never loosen the existing checks in isolation or give a platform session customer business privileges.
