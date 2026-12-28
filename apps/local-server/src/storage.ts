@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, lstatSync, statfsSync, realpathSync } from 'node:fs'
-import { basename, join, resolve, parse, relative } from 'node:path'
+import { basename, join, resolve, parse, sep } from 'node:path'
 import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
@@ -58,10 +58,20 @@ export function prepareRoot(input: string) {
       checkedDrives.add(drive)
     }
   }
-  mkdirSync(root, { recursive: true, mode: 0o700 })
-  if (relative(root, realpathSync.native(root)) || lstatSync(root).isSymbolicLink())
-    throw new Error('UNSAFE_PATH')
-  return root
+  // Windows temp paths may use 8.3 aliases. Check each component before
+  // creating descendants instead of comparing short names to expanded paths.
+  const volume = parse(root).root
+  let current = volume
+  for (const component of root.slice(volume.length).split(sep)) {
+    if (!component) continue
+    current = join(current, component)
+    if (!lstatSync(current, { throwIfNoEntry: false })) mkdirSync(current, { mode: 0o700 })
+    const info = lstatSync(current)
+    if (info.isSymbolicLink() || !info.isDirectory()) throw new Error('UNSAFE_PATH')
+  }
+  const canonical = realpathSync.native(root)
+  if (parse(canonical).root.toLowerCase() !== volume.toLowerCase()) throw new Error('UNSAFE_PATH')
+  return canonical
 }
 function paths(input: string) {
   const root = prepareRoot(input)
