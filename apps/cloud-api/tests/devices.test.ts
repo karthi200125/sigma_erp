@@ -127,6 +127,7 @@ it('isolates registration, retries, revocation, competing devices and trial acti
       test: await encodedKey('raw', pair.publicKey),
     }
     const envVars = {
+      REQUIRE_MAIN_SERVER_READY: 'false',
       OFFLINE_SIGNING_KEY: JSON.stringify({
         kid: 'test',
         pkcs8: await encodedKey('pkcs8', pair.privateKey),
@@ -195,7 +196,15 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     const workspace = (credential: unknown, status = 200) =>
       call(paths.workspace, {}, 'Device ' + credential, status)
     await register(input(s.randomSecret()), 401)
-    const expired = await manage('issue', { kind: 'SERVER' })
+    const stale = await provision()
+    envVars.REQUIRE_MAIN_SERVER_READY = 'true'
+    await manage('issue', { kind: 'DESKTOP' }, 409)
+    await register(stale, 401)
+    const stage = async () =>
+      (await list('branches', { companyId, recordId: branchId })).rows[0]!.serverStage
+    expect(await stage()).toBe('UNREGISTERED')
+    const expired = await manage('issue')
+    expect(await stage()).toBe('ACTIVATION_PENDING')
     await db
       .update(s.activationCodes)
       .set({ createdAt: new Date(Date.now() - 7200000), expiresAt: new Date(Date.now() - 10000) })
@@ -211,6 +220,33 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     expect(race.map((x) => x.status).sort()).toEqual([200, 401])
     const server = race.find((x) => x.status === 200)!
     const original = race[0]!.status === 200 ? first : second
+    const serverId = activationResult.parse(server.data).workspace.deviceId
+    expect(await stage()).toBe('REGISTERED')
+    await register(stale, 401)
+    const setup = async (name: string) =>
+      db.insert(s.authEvents).values({
+        id: id(),
+        event: 'device.setup.' + name,
+        target: serverId,
+        createdAt: new Date(),
+        companyId,
+        branchId,
+      })
+    await setup('started')
+    expect(await stage()).toBe('SETUP_INCOMPLETE')
+    await manage('issue', { kind: 'DESKTOP' }, 409)
+    const cloudCode = await manage('issue', { branchId: cloud })
+    const cloudClient = activationResult.parse((await register(input(cloudCode.code))).data)
+    expect(cloudClient.workspace.deploymentMode).toBe('CLOUD')
+    await manage('revoke', {
+      branchId: cloud,
+      deviceId: cloudClient.workspace.deviceId,
+      reason: 'End cloud check',
+    })
+    await setup('ready')
+    expect(await stage()).toBe('READY')
+    await manage('issue', { kind: 'DESKTOP' })
+    envVars.REQUIRE_MAIN_SERVER_READY = 'false'
     const retry = await register(original)
     const profile = await call(
       paths.workspace,
@@ -320,6 +356,7 @@ it('isolates registration, retries, revocation, competing devices and trial acti
       ).data.code
     const spare = await provision()
     await manage('block', blockedServer)
+    expect(await stage()).toBe('BLOCKED')
     await offline(401)
     expect(await checkRecovery()).toBe('UNAUTHENTICATED')
     await register({ ...spare, installationId: original.installationId }, 401)
@@ -331,6 +368,7 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     await manage('issue', { kind: 'SERVER' }, 409)
     expect((await manage('servers')).rows).toMatchObject([{ status: 'BLOCKED' }])
     await manage('unblock', blockedServer)
+    expect(await stage()).toBe('READY')
     await workspace(serverAccess.credential)
     await issueAs(ownerSession.accessToken, { branchId: cloud }, 403)
     await issueAs(ownerSession.accessToken, { companyId: other }, 403)
@@ -491,6 +529,8 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     await workspace(fresh.credential, 401)
     await run('subscription.change', down)
     await manage('revoke', blockedServer)
+    expect(await stage()).toBe('REVOKED')
+    await register(original === first ? second : first, 401)
     await offline(401)
     expect(await checkRecovery()).toBe('RECOVERY_AVAILABLE')
     const recover = {

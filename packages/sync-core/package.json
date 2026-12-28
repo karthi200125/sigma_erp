@@ -8,7 +8,9 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint ."
   },
-  "dependencies": {},
+  "dependencies": {
+    "zod": "^4"
+  },
   "devDependencies": {
     "@saree/config": "workspace:*"
   }

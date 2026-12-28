@@ -15,6 +15,13 @@
       "when": 1798044981513,
       "tag": "0001_authentication",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798471968613,
+      "tag": "0002_local_foundation",
+      "breakpoints": true
     }
   ]
 }

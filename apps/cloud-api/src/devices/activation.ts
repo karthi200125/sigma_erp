@@ -30,7 +30,7 @@ async function latest(db: Tx, installationId: string) {
     .limit(1)
   return row
 }
-export async function canRecover(db: Tx, check: DesktopCheck) {
+export async function canRecover(db: Tx, check: DesktopCheck, requireReady = false) {
   const prior = await latest(db, check.installationId)
   if (
     !prior?.revokedAt ||
@@ -41,7 +41,7 @@ export async function canRecover(db: Tx, check: DesktopCheck) {
     return false
   const site = await lock(db, prior)
   if (!active(site)) return false
-  return eligibility(db, site, await agreement(db, prior.companyId), prior.kind, null)
+  return eligibility(db, site, await agreement(db, prior.companyId), prior.kind, null, requireReady)
 }
 async function lookup(db: Tx, token: string) {
   const [row] = await db
@@ -127,7 +127,7 @@ async function credential(input: ActivateRequest, deviceId: string) {
   )
 }
 
-export async function activate(db: Tx, input: ActivateRequest) {
+export async function activate(db: Tx, input: ActivateRequest, requireReady = false) {
   const hash = await digest('activation:' + input.code)
   const [candidate] = await db
     .select({ companyId: codes.companyId, branchId: codes.branchId })
@@ -187,7 +187,7 @@ export async function activate(db: Tx, input: ActivateRequest) {
   const { companyId } = candidate
   await settle(db, companyId, code.issuedBy)
   const sub = await agreement(db, companyId)
-  if (!(await eligibility(db, site, sub, code.kind, code.replaces)))
+  if (!(await eligibility(db, site, sub, code.kind, code.replaces, requireReady)))
     return reject(candidate, code.id)
   if (code.replaces) await retire(db, candidate, code.replaces, code.id)
   await db.insert(devices).values({
@@ -204,6 +204,22 @@ export async function activate(db: Tx, input: ActivateRequest) {
     .where(and(valid, isNull(codes.consumedAt)))
     .returning({ id: codes.id })
   if (!consumed) throw new Conflict()
+  if (code.kind === 'SERVER') {
+    const invalidated = await db
+      .update(codes)
+      .set({ revokedAt: sql`clock_timestamp()` })
+      .where(
+        and(
+          scoped(codes, candidate),
+          eq(codes.kind, 'SERVER'),
+          isNull(codes.consumedAt),
+          isNull(codes.revokedAt),
+          sql`${codes.expiresAt}>clock_timestamp()`,
+        ),
+      )
+      .returning({ id: codes.id })
+    for (const row of invalidated) await record(db, candidate, 'code.superseded', row.id)
+  }
   if (waiting(sub)) await activateTrial(db, companyId, deviceId)
   if (code.replaces) await record(db, candidate, 'replaced', code.replaces, code.issuedBy)
   if (input.recovery)

@@ -19,7 +19,11 @@ const statuses = {
   codes: ['UNUSED', 'REDEEMED', 'REVOKED', 'EXPIRED'],
   history: ['success', 'failure'],
 }
-const rows = z.object({ rows: z.array(z.record(z.string(), z.unknown())), more: z.boolean() })
+const rows = z.object({
+  requireReady: z.boolean().optional(),
+  rows: z.array(z.record(z.string(), z.unknown())),
+  more: z.boolean(),
+})
 const size = 15
 type View = keyof typeof sections
 export default function Licenses() {
@@ -197,6 +201,7 @@ function Registry({ company, view }: { company: Row; view: View }) {
         <DeviceAction
           task={task}
           branches={sites}
+          requireReady={data?.requireReady === true}
           company={company}
           initial={
             sites.find((b) => b.id === branchId)?.status === 'ACTIVE'
@@ -356,6 +361,11 @@ function Registry({ company, view }: { company: Row; view: View }) {
                         </td>
                         <td>
                           <Status value={get(r, 'status')} />
+                          {!history && !codes && r.serverStage != null && (
+                            <small>
+                              {String(r.serverStage).toLowerCase().replaceAll('_', ' ')}
+                            </small>
+                          )}
                         </td>
                         <td>{display({ ...r, outcome: true }, 'createdAt')}</td>
                         <td>

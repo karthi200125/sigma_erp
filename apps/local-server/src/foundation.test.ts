@@ -1,0 +1,225 @@
+import { randomUUID, generateKeyPairSync, sign, createHash, randomBytes } from 'node:crypto'
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import Database from 'better-sqlite3'
+import { afterEach, expect, it } from 'vitest'
+import { outbox } from '@saree/db-sqlite'
+import { localPaths } from '@saree/api-contracts'
+import { exactDecimal } from '@saree/sync-core'
+import { commitEvent } from './outbox'
+import { createAuthority } from './authority'
+import { openStorage, checkSpace, type Storage } from './storage'
+import { createLocalApp } from './app'
+import { developmentStorage, config } from './config'
+
+const roots: string[] = [],
+  stores: Storage[] = []
+function temp() {
+  const dir = mkdtempSync(join(tmpdir(), 'sigma-local-'))
+  roots.push(dir)
+  return dir
+}
+afterEach(() => {
+  for (const s of stores.splice(0)) s.close()
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true, maxRetries: 4 })
+})
+const id = randomUUID
+function fixture() {
+  const dir = temp(),
+    now = Date.now()
+  const binding = {
+    companyId: id(),
+    branchId: id(),
+    deviceId: id(),
+    licenseId: id(),
+    installationId: id(),
+    kind: 'SERVER',
+    deploymentMode: 'LOCAL',
+  } as const
+  const scope = {
+    companyId: binding.companyId,
+    branchId: binding.branchId,
+    serverId: binding.deviceId,
+  }
+  const pair = generateKeyPairSync('ed25519')
+  const keys = {
+    test: Buffer.from(pair.publicKey.export({ format: 'jwk' }).x!, 'base64url').toString('base64'),
+  }
+  function issue(changes: object = {}) {
+    const payload = Buffer.from(
+      JSON.stringify({
+        ...binding,
+        version: 1,
+        kid: 'test',
+        subscriptionId: id(),
+        planId: id(),
+        planVersion: 1,
+        status: 'TRIAL',
+        offline: true,
+        modules: '',
+        issuedAt: now,
+        expiresAt: now + 600000,
+        authorizedUntil: now + 600000,
+        periodEnd: now + 600000,
+        ...changes,
+      }),
+    ).toString('base64')
+    return {
+      payload,
+      signature: sign(null, Buffer.from('sigma.offline.v1.' + payload), pair.privateKey).toString(
+        'base64',
+      ),
+    }
+  }
+  let utc = now
+  function start() {
+    const storage = openStorage(dir, binding)
+    stores.push(storage)
+    return createAuthority(
+      storage,
+      keys,
+      () => utc,
+      () => 0,
+    )
+  }
+  const event = () => ({
+    ...scope,
+    idempotencyKey: id(),
+    eventType: 'test.saved',
+    version: 1 as const,
+    expectedRevision: 0,
+    payload: { amount: exactDecimal.parse('9007199254740993.12') },
+  })
+  return { start, binding, event, scope, dir, issue, now, set: (v: number) => (utc = v) }
+}
+it('commits exact values and ordered events atomically across retries, snapshots and restarts', async () => {
+  const f = fixture(),
+    service = f.start(),
+    ticket = f.issue()
+  const { db, close, snapshot } = service.storage
+  const sql = db.$client
+  sql.exec('CREATE TABLE test_rows (id TEXT PRIMARY KEY,amount TEXT NOT NULL)')
+  const input = f.event()
+  const save = () =>
+    commitEvent(service, input, (_, transactionId) => {
+      sql.prepare('insert into test_rows values(?,?)').run(transactionId, input.payload.amount)
+    })
+  await expect(save()).rejects.toThrow()
+  await service.acceptOnline(ticket, f.now)
+  const [first, second] = await Promise.all([save(), save()])
+  expect(second).toEqual(first)
+  expect(sql.prepare('select amount from test_rows').get()).toEqual(input.payload)
+  await expect(
+    commitEvent(service, { ...input, payload: { amount: '2' } }, () => {}),
+  ).rejects.toThrow('IDEMPOTENCY')
+  await expect(
+    commitEvent(service, f.event(), () => {
+      sql.exec("insert into test_rows values('rollback','1')")
+      throw new Error('rollback')
+    }),
+  ).rejects.toThrow('rollback')
+  expect(sql.prepare('select count(*) as n from test_rows').get()).toEqual({ n: 1 })
+  expect(db.select().from(outbox).all()).toHaveLength(1)
+  for (const key of ['companyId', 'branchId', 'serverId'])
+    await expect(commitEvent(service, { ...f.event(), [key]: id() }, () => {})).rejects.toThrow(
+      'DENIED',
+    )
+  expect(() => sql.exec('delete from local_outbox')).toThrow()
+  expect(() => sql.exec("update local_outbox set payload='{}'")).toThrow()
+  expect(() =>
+    sql.exec(
+      "insert into local_outbox select 99,'other',branch_id,server_id,'event','tx','idem',1,event_type,payload,expected_revision,created_at,0,null,null from local_outbox",
+    ),
+  ).toThrow(/foreign key/i)
+  const copy = snapshot()
+  expect(copy.checkpoint).toMatchObject({ sequence: 1 })
+  const events = await Promise.all(
+    Array.from({ length: 5 }, () => commitEvent(service, f.event(), () => {})),
+  )
+  expect(events.map((x) => x.sequence).sort()).toEqual([2, 3, 4, 5, 6])
+  const restored = new Database(copy.file, { readonly: true })
+  try {
+    expect(restored.prepare('select count(*) as n from local_outbox').get()).toEqual({ n: 1 })
+  } finally {
+    restored.close()
+  }
+  close()
+  expect(() => openStorage(f.dir, { ...f.binding, deviceId: id() })).toThrow('BINDING')
+  const again = f.start()
+  again.resumeOffline(ticket)
+  expect(
+    await commitEvent(again, input, () => {
+      throw new Error('duplicate')
+    }),
+  ).toEqual(first)
+  expect(again.storage.db.select().from(outbox).all()).toHaveLength(6)
+  f.set(f.now + 600000)
+  await expect(commitEvent(again, f.event(), () => {})).rejects.toThrow('DENIED')
+  expect(again.storage.db.select().from(outbox).all()).toHaveLength(6)
+}, 90000)
+
+it('checks local callers, scope and independently signed server authorization, retaining denial after restart', async () => {
+  const f = fixture(),
+    service = f.start(),
+    ticket = f.issue()
+  const token = randomBytes(32).toString('hex')
+  const app = createLocalApp({
+    authority: service,
+    storage: service.storage,
+    tokenHash: createHash('sha256').update(token).digest('hex'),
+  })
+  const probe = (scope = f.scope, auth = token, origin = '') =>
+    app.request(localPaths.authority, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + auth, ...(origin ? { Origin: origin } : {}) },
+      body: JSON.stringify(scope),
+    })
+  expect((await probe(f.scope, 'wrong')).status).toBe(401)
+  expect((await probe(f.scope, token, 'https://untrusted.example')).status).toBe(403)
+  expect((await probe()).status).toBe(403)
+  for (const grant of [
+    f.issue({ companyId: id() }),
+    f.issue({ deviceId: id() }),
+    f.issue({ offline: false }),
+    f.issue({ kind: 'DESKTOP' }),
+    f.issue({ expiresAt: f.now }),
+    { ...ticket, signature: f.issue().signature },
+  ])
+    await expect(service.acceptOnline(grant, f.now)).rejects.toThrow()
+  await service.acceptOnline(ticket, f.now)
+  expect((await probe()).status).toBe(200)
+  expect((await probe({ ...f.scope, branchId: id() })).status).toBe(403)
+  service.deny()
+  expect((await probe()).status).toBe(403)
+  service.storage.close()
+  const reopened = f.start()
+  expect(() => reopened.resumeOffline(ticket)).toThrow('REJECTED')
+  await expect(reopened.acceptOnline(ticket, f.now)).rejects.toThrow()
+  expect(await reopened.current()).toBeNull()
+}, 60000)
+
+it('leaves foreign, corrupt and mismatched files untouched and refuses storage for cloud or client roles', () => {
+  const f = fixture()
+  for (const role of [
+    { LOCAL_DEVICE_KIND: 'DESKTOP', LOCAL_DEPLOYMENT_MODE: 'LOCAL' },
+    { LOCAL_DEVICE_KIND: 'SERVER', LOCAL_DEPLOYMENT_MODE: 'CLOUD' },
+  ]) {
+    expect(
+      developmentStorage(config.parse({ ...role, LOCAL_MODE: 'development', DATA_DIR: f.dir })),
+    ).toBeUndefined()
+  }
+  expect(() => openStorage(f.dir, { ...f.binding, kind: 'DESKTOP' })).toThrow()
+  const file = join(f.dir, 'branch.sqlite')
+  expect(existsSync(file)).toBe(false)
+  expect(() => checkSpace(f.dir, Number.MAX_SAFE_INTEGER)).toThrow('LOW_DISK')
+  const db = new Database(file)
+  db.exec('create table unrelated (id text)')
+  db.close()
+  for (const data of [readFileSync(file), Buffer.from('corrupt'), Buffer.alloc(0)]) {
+    writeFileSync(file, data)
+    expect(() => openStorage(f.dir)).toThrow()
+    expect(readFileSync(file)).toEqual(data)
+  }
+  expect(() => exactDecimal.parse(0.1)).toThrow()
+}, 60000)

@@ -4,7 +4,7 @@ Start with the root README. pnpm dev starts all five long-running processes. On 
 
 ## Configuration
 
-- Branch defaults to localhost port 3100 and apps/local-server/.data. Optionally copy apps/local-server/.env.example to .env in that folder. The directory must be writable. Check the files subdirectory and SQLite file after startup.
+- Branch defaults to loopback port 3100 in diagnostic mode. See [development storage](LOCAL_SERVER.md).
 - Cloud runs with wrangler dev --local. The R2 name is for emulation. Only copy apps/cloud-api/.dev.vars.example to .dev.vars when testing the optional adapter with an authorized development database. Never deploy this configuration as-is.
 - Mobile uses Metro. Open the QR code with an SDK-compatible Expo Go client or a development build on the same trusted network. For native Android work install Android Studio and JDK 17. iOS builds require a Mac or a separate build service.
 - Electron needs an interactive desktop. SQLite and Sharp load only under Node. If a native download fails check Node architecture, proxy access to release assets and availability of Windows C++ build tools and Python before rebuilding.
@@ -23,7 +23,7 @@ On machines with limited memory, Turbo runs builds, tests, lint and type checks 
 
 ## Identity database commands
 
-Run from the root after installing dependencies. Review generated SQL before applying it. Use fresh development databases. Set DATA_DIR to an absolute scratch path for local experiments. The SQLite seed command also opens and migrates storage.
+Run from the root after installing dependencies. Review generated SQL before applying it. Use fresh development databases. Set the development role, mode and scratch directory per [local setup](LOCAL_SERVER.md). The SQLite seed command also opens and migrates storage.
 
 ```powershell
 pnpm --filter @saree/db-sqlite generate
@@ -81,3 +81,7 @@ Review [the management walkthrough](PHASE_2_4_2.md) and migration 0006 before st
 ## [Phase 2.4.4 · Signed offline licensing](OFFLINE_LICENSING.md)
 
 Use the backend provisioning and Windows launch instructions linked above. The test suite creates isolated ephemeral key pairs. No staging keys are needed to run it.
+
+## Phase 2.5.1
+
+Use the [exact disposable Windows commands](LOCAL_SERVER.md) for local database work. Leave REQUIRE_MAIN_SERVER_READY disabled on cloud-api until trusted setup exists.

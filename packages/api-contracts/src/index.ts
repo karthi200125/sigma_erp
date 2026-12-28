@@ -13,3 +13,5 @@ export const healthRoute = createRoute({
 })
 export const specification = { openapi: '3.1.0', info: { title: 'Sigma ERP', version: '1.0.0' } }
 export * from './auth'
+
+export * from './local'

@@ -56,3 +56,7 @@ Review [company activation and multi-branch access](MULTI_BRANCH_ACCESS.md) befo
 ## [Phase 2.4.4 · Signed offline licensing](OFFLINE_LICENSING.md)
 
 Cloud issuance, local validation, periodic verification, restricted fallback and Super Admin reporting are implemented. Enable signing only after deployment configuration and client key pinning. Business modules, sync, employee authentication and service installation remain out of scope.
+
+## Phase 2.5.1
+
+Implemented the development [loopback storage and authorization foundation](LOCAL_SERVER.md), transactional outbox and staged Main Server readiness. Phase 2.5.2 must supply trusted resumable enrollment before readiness enforcement. Customer storage, service installation, LAN pairing, sync, [mandatory backup, security monitoring and disaster recovery](DATA_PROTECTION.md) remain future work.

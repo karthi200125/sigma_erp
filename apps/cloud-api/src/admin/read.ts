@@ -1,3 +1,4 @@
+import { branchStage } from '../devices/setup'
 import { catalogue, previousVersions } from './plans'
 import { sql, type SQL } from 'drizzle-orm'
 import { effectiveSubscriptions, warningDays, graceDays } from '@saree/db-postgres'
@@ -57,7 +58,7 @@ function source(list: List, q: Query, actor: string) {
     case 'platform':
       return sql`select u.id,u.full_name "fullName",u.email,u.phone,u.status,u.created_at "createdAt",u.password_hash is null as pending,u.last_login_at "lastLogin",r.role_key role,f.user_id is not null mfa,f.key_id is not null passkey from platform_user_roles r join users u on u.id=r.user_id left join admin_factors f on f.user_id=u.id where role_key='SUPER_ADMIN'`
     case 'branches':
-      return sql`select b.id,b.name,b.code,b.address,b.phone,b.email,b.deployment_mode "deploymentMode",b.is_head_office "isHeadOffice",exists(select 1 from registered_devices rd where rd.company_id=b.company_id and rd.branch_id=b.id and rd.kind='SERVER' and rd.revoked_at is null) "hasServer",case when b.archived then 'ARCHIVED' else b.status end status,b.created_at "createdAt",
+      return sql`select b.id,b.name,b.code,b.address,b.phone,b.email,b.deployment_mode "deploymentMode",${branchStage} "serverStage",b.is_head_office "isHeadOffice",exists(select 1 from registered_devices rd where rd.company_id=b.company_id and rd.branch_id=b.id and rd.kind='SERVER' and rd.revoked_at is null) "hasServer",case when b.archived then 'ARCHIVED' else b.status end status,b.created_at "createdAt",
 (select string_agg(u.full_name,', ') from branch_memberships bm join company_memberships m on m.company_id=bm.company_id and m.id=bm.membership_id join users u on u.id=m.user_id where bm.branch_id=b.id and bm.company_id=b.company_id and bm.status='ACTIVE' and m.status='ACTIVE') assigned from branches b where b.company_id=${cid}`
     case 'members':
       return sql`select m.id,u.full_name "fullName",u.email,u.phone,e.username,case when m.banned_at is not null then 'BANNED' else m.status end status,u.password_hash is not null and u.status='ACTIVE' as enrolled,exists(select 1 from setup_invitations i where i.membership_id=m.id and i.company_id=m.company_id and i.created_at>now()-interval '24 hours') as invited,m.created_at "createdAt",

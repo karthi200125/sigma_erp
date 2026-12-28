@@ -9,3 +9,6 @@
 # Optional pair for a trusted staging Node service. Omit both for native local Web Crypto.
 # PASSWORD_SERVICE_ORIGIN=
 # PASSWORD_SERVICE_KEY=
+
+# Phase 2.5.2 rollout only. Keep disabled until trusted completion is available.
+REQUIRE_MAIN_SERVER_READY=false

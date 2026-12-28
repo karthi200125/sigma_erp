@@ -235,7 +235,7 @@ try {
         code,
         installationId: crypto.randomUUID(),
         retrySecret: s.randomSecret(),
-        kind: 'DESKTOP',
+        kind: 'COMPUTER',
       }),
     )
     if (!registered) throw new Error('Disposable desktop registration failed')

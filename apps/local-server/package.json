@@ -9,11 +9,12 @@
     "dev": "tsx watch src/main.ts",
     "build": "tsup src/main.ts --format esm",
     "start": "node dist/main.js",
-    "test": "vitest run",
+    "test": "vitest run --maxWorkers=1 --testTimeout=60000",
     "db": "tsx src/manage.ts"
   },
   "dependencies": {
     "@saree/api-contracts": "workspace:*",
+    "@saree/sync-core": "workspace:*",
     "hono": "^4",
     "@hono/zod-openapi": "^1",
     "zod": "^4",

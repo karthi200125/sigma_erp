@@ -12,12 +12,16 @@ No sync engine or network protocol exists yet. Each branch needs one active writ
 
 Cloud owns global accounts, verification, login identifiers, credentials, sessions and platform grants. Never replicate password verifiers, token digests, session rows or platform privileges. SQLite users contain only ID, display name, image reference, status and audit times. Replicate only authorized company and branch slices, required users, memberships, roles, grants and the tenant permission catalog. Preserve cloud IDs. Never seed independent replicas of a live company.
 
-Local-only storage currently includes migration history and branch files. A future enrolled service could verify a signed, scoped and expiring offline authorization snapshot bound to cloud identity and device, with protected local keys and explicit revocation and reconnect rules. No offline credentials, sync transport or expiry policy exist yet.
+Local storage includes migration history, branch files, service authority state and pending events. See [offline licensing](OFFLINE_LICENSING.md).
 
 ## Planned offline authentication and licensing
 
-The Node service has a local session verifier interface and a fail-closed branch grant check. There is no installed credential verifier or offline login endpoint. During authenticated enrollment provision only assigned users, signed branch grants and separately derived device-bound offline verifiers over a protected channel. Seal local material to the service account and device. Never copy cloud sessions, bearer tokens or the entire password database. Issue independent local sessions only after checking the enrolled workspace and signed license validity. Apply versioned role changes and revocations on reconnect, expire stale grants and invalidate affected sessions. Define offline grace periods, trusted time, rollback detection and license expiry behavior before enabling offline use.
+The Node service has a local session verifier interface and a fail-closed branch grant check. There is no installed credential verifier or offline login endpoint. During authenticated enrollment provision only assigned users, signed branch grants and separately derived device-bound offline verifiers over a protected channel. Seal local material to the service account and device. Never copy cloud sessions, bearer tokens or the entire password database. Issue independent local sessions only after checking the enrolled workspace and signed license validity. Apply versioned role changes and revocations on reconnect, expire stale grants and invalidate affected sessions. Apply the approved signed validity window and require online verification after expiry.
 
 ## Multi-branch operations
 
 The [ownership and offline requirements](MULTI_BRANCH_ACCESS.md#ownership-and-offline-behavior) apply even when the desktop is connected to a different branch. Keep one writer per branch. Replicate only permitted slices, display per-branch freshness and incomplete totals, and validate both device restrictions and user grants before serving cached data. Remote queueing and partial transaction recovery remain open decisions.
+
+## Phase 2.5.1
+
+The scoped v1 outbox now commits with synchronous local changes under one immediate SQLite transaction. Durable sequence, transaction/event IDs, idempotency keys, expected revision and retry/ack metadata support future delivery. Reject conflicting retries. Keep pending rows through restarts and denials. Snapshots derive their checkpoint from the copy. Follow [mandatory replication and recovery requirements](DATA_PROTECTION.md) before implementing transport.

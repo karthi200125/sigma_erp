@@ -4,7 +4,16 @@
     "dev": {
       "cache": false,
       "persistent": true,
-      "passThroughEnv": ["PORT", "DATA_DIR", "DESKTOP_API_ORIGIN", "DESKTOP_OFFLINE_PUBLIC_KEYS"]
+      "passThroughEnv": [
+        "PORT",
+        "LOCAL_MODE",
+        "LOCAL_DEVICE_KIND",
+        "LOCAL_DEPLOYMENT_MODE",
+        "LOCAL_API_TOKEN_SHA256",
+        "DATA_DIR",
+        "DESKTOP_API_ORIGIN",
+        "DESKTOP_OFFLINE_PUBLIC_KEYS"
+      ]
     },
     "build": {
       "dependsOn": ["^build"],

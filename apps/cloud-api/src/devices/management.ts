@@ -1,11 +1,16 @@
 import { browse } from './browse'
 import { and, ne, eq, isNull, isNotNull, sql } from 'drizzle-orm'
-import { deviceRequest, issueResult, entitlementResult } from '@saree/api-contracts/devices'
+import {
+  activationChoice,
+  deviceRequest,
+  issueResult,
+  entitlementResult,
+} from '@saree/api-contracts/devices'
 import * as s from '@saree/db-postgres'
 import { Conflict, requireRow, type Tx, isAdmin } from '../admin/core'
 import { settle } from '../admin/subscriptions'
 import type { Principal } from '../auth/store'
-import { agreement, customerManager, lock, record, scoped, type Scope } from './scope'
+import { server, agreement, customerManager, lock, record, scoped, type Scope } from './scope'
 import { eligibility, slots } from './policy'
 
 const codes = s.activationCodes,
@@ -33,7 +38,13 @@ export async function retire(db: Tx, scope: Scope, id: string, except?: string) 
 }
 
 // Called by the authenticated admin router and customer session router only.
-export async function manage(db: Tx, p: Principal, body: unknown, platform: boolean) {
+export async function manage(
+  db: Tx,
+  p: Principal,
+  body: unknown,
+  platform: boolean,
+  requireReady = false,
+) {
   const request = deviceRequest.safeParse(body)
   if (!request.success) return { status: 400, code: 'INVALID_REQUEST' } as const
   const { command: x, confirm, requestId } = request.data
@@ -42,7 +53,7 @@ export async function manage(db: Tx, p: Principal, body: unknown, platform: bool
   if ('offset' in x) {
     if (!platform || !(await isAdmin(db, actor))) return { status: 403, code: 'FORBIDDEN' } as const
     if (x.branchId) await lock(db, { companyId: x.companyId, branchId: x.branchId })
-    return browse(db, x)
+    return { ...(await browse(db, x)), requireReady }
   }
   const { companyId, branchId } = x
   const scope = { companyId, branchId }
@@ -118,7 +129,7 @@ export async function manage(db: Tx, p: Principal, body: unknown, platform: bool
   const replaces = x.action === 'replace' ? x.deviceId : null
   const kind =
     x.action === 'issue'
-      ? x.kind
+      ? (x.kind ?? activationChoice(site.branch.deploymentMode, !!(await server(db, scope))))
       : requireRow(
           (
             await db
@@ -127,7 +138,8 @@ export async function manage(db: Tx, p: Principal, body: unknown, platform: bool
               .where(and(scoped(d, x), eq(d.id, x.deviceId), isNull(d.revokedAt)))
           )[0],
         ).kind
-  if (!(await eligibility(db, site, sub, kind, replaces))) throw new Conflict()
+  if (!platform && kind === 'MOBILE') throw new Conflict()
+  if (!(await eligibility(db, site, sub, kind, replaces, requireReady))) throw new Conflict()
   const [license] = await db
     .insert(s.licenses)
     .values({ companyId, subscriptionId: sub.id })

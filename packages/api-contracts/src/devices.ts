@@ -28,7 +28,7 @@ export const deviceCommand = z.discriminatedUnion('action', [
   z.strictObject({
     ...scope,
     action: z.literal('issue'),
-    kind: deviceKind,
+    kind: deviceKind.optional(),
     reason: reason.optional(),
   }),
   z.strictObject({ ...scope, action: z.literal('replace'), deviceId: id, reason }),
@@ -121,3 +121,18 @@ export const desktopWorkspaceResult = workspaceResult.extend({
 export type DesktopWorkspace = z.infer<typeof desktopWorkspaceResult>
 export const activationResult = z.strictObject({ credential: secret, workspace: workspaceResult })
 export type ActivationResult = z.infer<typeof activationResult>
+
+export const serverStage = z.enum([
+  'CLOUD',
+  'UNREGISTERED',
+  'ACTIVATION_PENDING',
+  'REGISTERED',
+  'SETUP_INCOMPLETE',
+  'READY',
+  'BLOCKED',
+  'REVOKED',
+  'REPLACED',
+])
+export function activationChoice(mode: unknown, hasServer: boolean): 'SERVER' | 'DESKTOP' {
+  return mode === 'LOCAL' && !hasServer ? 'SERVER' : 'DESKTOP'
+}

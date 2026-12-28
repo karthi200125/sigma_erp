@@ -45,7 +45,7 @@ The platform catalog maps SUPER_ADMIN to companies.create, companies.read and co
 
 ## Schema changes
 
-Node owns branch.sqlite and the adjacent files directory under DATA_DIR. Keep them on a local disk with restricted ACLs. Each open enables WAL and foreign keys and runs pending SQLite migrations. The build copies migrations beside the server. PostgreSQL migrations are explicit operator actions. See [commands](DEVELOPMENT.md). Review SQL and commit metadata with each dialect. Test upgrades and restore before release. Backup automation is pending. Avoid SQLite REAL for money.
+In development Node owns branch.sqlite and files under DATA_DIR/sigma-test-server. Keep them on a local disk with restricted ACLs. Each open enables WAL and foreign keys and runs pending SQLite migrations. The build copies migrations beside the server. PostgreSQL migrations are explicit operator actions. See [commands](DEVELOPMENT.md). Review SQL and commit metadata with each dialect. Test upgrades and restore before release. Backup automation is pending. Avoid SQLite REAL for money.
 
 ## 0002_admin
 
@@ -78,3 +78,7 @@ Four nullable timestamps with time zone record companies.banned_at, company_memb
 ## [Phase 2.4.4 · Signed offline licensing](OFFLINE_LICENSING.md)
 
 Migration 0007 adds offline_license_reports with one device foreign key and two UTC timestamps. Issuance updates the latest report transactionally. No registration or subscription backfill is needed. Platform preferences store offlineDays with a seven-day default.
+
+## Phase 2.5.1
+
+SQLite migration 0002_local_foundation adds the singleton local_authority binding and local_outbox with scoped keys, immutable identifiers and deletion guards. Use canonical decimal strings for exact amounts in versioned payloads. No textile tables or Neon migration. See [startup and recovery](LOCAL_SERVER.md).

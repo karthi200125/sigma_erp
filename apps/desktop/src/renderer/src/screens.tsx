@@ -201,7 +201,7 @@ export function Workspace({
 }) {
   const server = d.kind === 'SERVER'
   const setup = server
-    ? 'Main Server installation and local database setup are pending.'
+    ? 'Main Server registered. Local database setup is incomplete on this computer.'
     : d.deploymentMode === 'LOCAL'
       ? 'Connection to your local branch server is pending.'
       : 'Cloud workspace setup is pending.'

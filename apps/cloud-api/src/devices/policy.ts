@@ -1,3 +1,4 @@
+import { ready } from './setup'
 import { and, count, eq, inArray, isNull } from 'drizzle-orm'
 import { devices as d } from '@saree/db-postgres'
 import { deviceUsage, type DeviceKind } from '@saree/api-contracts/devices'
@@ -37,6 +38,7 @@ export async function eligibility(
   sub: Subscription,
   kind: DeviceKind,
   replaces: string | null,
+  requireReady = false,
 ) {
   if (
     !active(site) ||
@@ -48,6 +50,13 @@ export async function eligibility(
   if (
     kind === 'SERVER' &&
     (site.branch.deploymentMode !== 'LOCAL' || (await server(db, scope)) !== replaces)
+  )
+    return false
+  if (
+    requireReady &&
+    kind === 'DESKTOP' &&
+    site.branch.deploymentMode === 'LOCAL' &&
+    !(await ready(db, scope))
   )
     return false
   if (replaces) {

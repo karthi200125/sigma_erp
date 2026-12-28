@@ -4,7 +4,7 @@
 
 Electron owns native window lifecycle. Its sandboxed React renderer reads the application version through preload. Expo Router owns a separate mobile view. Neither UI needs a reachable API to launch.
 
-Both Hono apps expose GET /api/v1/health and /api/v1/openapi.json. Health reports process liveness only. Node initializes SQLite and a files directory before serving. Wrangler uses local R2 emulation. The optional Neon factory is deferred until data access is needed.
+Both Hono apps expose GET /api/v1/health and /api/v1/openapi.json. Health reports process liveness only. Node opens SQLite only in explicit local Main Server development mode. Wrangler uses local R2 emulation. The optional Neon factory is deferred until data access is needed.
 
 ## Deployment targets
 
@@ -56,3 +56,7 @@ An activation transaction acquires the same company lock as subscription changes
 ## [Phase 2.4.4 · Signed offline licensing](OFFLINE_LICENSING.md)
 
 The existing Worker signs short-lived device grants using Ed25519. Electron main owns trust pins, encrypted storage and revalidation. The local branch authority verifies its own grant before checking independent local user permissions. A signed grant never selects another authoritative branch.
+
+## Phase 2.5.1
+
+The [local server](LOCAL_SERVER.md) owns one database per local branch across single-PC and multi-PC deployments. Workstations use APIs only. Cloud-only branches have no local authority. [Independent backups, server fencing and recovery](DATA_PROTECTION.md) are mandatory before customer rollout.

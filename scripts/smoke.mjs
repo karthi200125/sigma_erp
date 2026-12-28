@@ -15,6 +15,9 @@ async function probe(name, args, url, check) {
       EXPO_OFFLINE: '1',
       WRANGLER_SEND_METRICS: 'false',
       DATA_DIR: temp,
+      LOCAL_MODE: 'development',
+      LOCAL_DEVICE_KIND: 'SERVER',
+      LOCAL_DEPLOYMENT_MODE: 'LOCAL',
       PORT: '3197',
     },
     stdio: 'inherit',
@@ -47,8 +50,14 @@ try {
   await probe(
     'local-server',
     ['exec', 'tsx', 'src/main.ts'],
-    'http://localhost:3197/api/v1/health',
-    health('local'),
+    'http://127.0.0.1:3197/api/v1/health',
+    async (r) => {
+      await health('local')(r)
+      const ready = await fetch(new URL('/api/v1/ready', r.url))
+      assert.equal(ready.status, 200)
+      const storage = await fetch(new URL('/api/v1/local/storage', r.url))
+      assert.equal(storage.status, 401)
+    },
   )
   await probe(
     'cloud-api',

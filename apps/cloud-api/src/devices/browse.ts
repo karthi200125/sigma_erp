@@ -1,5 +1,6 @@
 import { reportsAvailable } from './offline'
 import { effectiveSubscriptions } from '@saree/db-postgres'
+import { serverStage } from './setup'
 import { sql } from 'drizzle-orm'
 import type { DeviceCommand } from '@saree/api-contracts/devices'
 import type { Row } from '@saree/api-contracts/admin'
@@ -26,7 +27,7 @@ when c.expires_at<=now() then 'EXPIRED' else 'UNUSED' end status
 from activation_codes c join branches b on b.id=c.branch_id and b.company_id=c.company_id
 left join users u on u.id=c.issued_by where ${scope}`
         : sql`
-select d.id,${branch},d.kind,
+select d.id,${branch},d.kind, case when d.kind='SERVER' then (select ${serverStage} from registered_devices rd where rd.id=d.id) end "serverStage",
  coalesce((select (value->>'offlineDays')::int from platform_settings where key='general'),7) "offlineDays",
  ${reports ? sql`r.issued_at "offlineIssuedAt",r.expires_at "offlineExpiresAt",` : sql`null "offlineIssuedAt",null "offlineExpiresAt",`}
  (d.revoked_at is null and d.blocked_at is null and d.kind in ('SERVER','DESKTOP') and b.deployment_mode='LOCAL' and b.status='ACTIVE' and not b.archived

@@ -65,3 +65,7 @@ Only a fresh scoped activation code can authorize [reactivation](ACTIVATION.md).
 ## [Phase 2.4.4 · Signed offline licensing](OFFLINE_LICENSING.md)
 
 Only public verification pins ship with the desktop. Explicit access denial invalidates cached licensing. OS profile encryption and a monotonic checkpoint reduce rollback exposure. Disconnected authorization ends at its signed deadline. Verify all local user permissions independently.
+
+## Phase 2.5.1
+
+The [loopback service](LOCAL_SERVER.md) separates liveness, bearer-protected diagnostics and signed authorization. Customer storage stays disabled pending encryption, service identity and key recovery. Enforce the [mandatory Windows and backup controls](DATA_PROTECTION.md) including security monitoring, independent credentials and verified pre-update backups.

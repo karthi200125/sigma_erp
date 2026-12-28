@@ -1,0 +1,51 @@
+import { randomUUID } from 'node:crypto'
+import { eq } from 'drizzle-orm'
+import { outbox } from '@saree/db-sqlite'
+import { eventInput, envelope, serializePayload, type EventInput } from '@saree/sync-core'
+import type { Authority } from './authority'
+import { checkSpace, type Storage } from './storage'
+
+// Internal synchronous repository callbacks only, after independent user permission checks.
+export async function commitEvent(
+  service: Authority,
+  input: EventInput,
+  change: (db: Storage['db'], transactionId: string) => void,
+) {
+  const event = eventInput.parse(input)
+  const payload = serializePayload(event.payload)
+  const { db, root } = service.storage
+  return service.withWrite(event, () => {
+    const found = db
+      .select()
+      .from(outbox)
+      .where(eq(outbox.idempotencyKey, event.idempotencyKey))
+      .get()
+    if (found) {
+      if (
+        found.eventType !== event.eventType ||
+        found.expectedRevision !== event.expectedRevision ||
+        found.payload !== payload
+      )
+        throw new Error('IDEMPOTENCY_CONFLICT')
+      return envelope.parse({
+        ...event,
+        transactionId: found.transactionId,
+        eventId: found.eventId,
+        createdAt: found.createdAt,
+        sequence: found.sequence,
+      })
+    }
+    checkSpace(root, 1048576 + Buffer.byteLength(payload) * 2)
+    const transactionId = randomUUID(),
+      eventId = randomUUID(),
+      createdAt = Date.now()
+    const { sequence } = db
+      .insert(outbox)
+      .values({ ...event, payload, transactionId, eventId, createdAt })
+      .returning({ sequence: outbox.sequence })
+      .get()
+    const result: unknown = change(db, transactionId)
+    if (result instanceof Promise) throw new Error('ASYNC_TRANSACTION')
+    return envelope.parse({ ...event, sequence, transactionId, eventId, createdAt })
+  })
+}

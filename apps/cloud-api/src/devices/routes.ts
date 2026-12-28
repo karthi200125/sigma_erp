@@ -17,7 +17,7 @@ export async function managementResponse(
   body: unknown,
   platform: boolean,
 ) {
-  const result = await manage(db, p, body, platform)
+  const result = await manage(db, p, body, platform, c.env.REQUIRE_MAIN_SERVER_READY === 'true')
   if ('status' in result && 'code' in result) return c.json({ code: result.code }, result.status)
   return c.json(result)
 }
@@ -70,7 +70,11 @@ export function deviceRouter(run: Run = transaction) {
           c.env.OFFLINE_SIGNING_KEY,
         ))
       if (result) return c.json(result)
-      if (token && check.success && (await canRecover(db, check.data)))
+      if (
+        token &&
+        check.success &&
+        (await canRecover(db, check.data, c.env.REQUIRE_MAIN_SERVER_READY === 'true'))
+      )
         return c.json({ code: 'RECOVERY_AVAILABLE' }, 401)
       return c.json({ code: 'UNAUTHENTICATED' }, 401)
     }),
@@ -87,7 +91,7 @@ export function deviceRouter(run: Run = transaction) {
     const input = activateRequest.safeParse(await c.req.json().catch(() => null))
     if (!input.success) return c.json({ code: 'INVALID_REQUEST' }, 400)
     return run(c.env, async (db) => {
-      const result = await activate(db, input.data)
+      const result = await activate(db, input.data, c.env.REQUIRE_MAIN_SERVER_READY === 'true')
       if (result === 'pending') return c.json({ code: 'ACTIVATION_PENDING' }, 409)
       return result ? c.json(result) : c.json({ code: 'ACTIVATION_DENIED' }, 401)
     })

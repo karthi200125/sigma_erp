@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { adminRequest } from '@saree/api-client'
 import type { Row } from '@saree/api-contracts/admin'
-import { issueResult, type DeviceKind } from '@saree/api-contracts/devices'
+import { activationChoice, issueResult, type DeviceKind } from '@saree/api-contracts/devices'
 import { Modal } from './actions'
 import { done, useSession } from './session'
 import { display, get } from './table'
@@ -72,23 +72,23 @@ export function DeviceAction({
   company,
   branches,
   initial,
+  requireReady,
   task,
   close,
 }: {
   company: Row
   branches: Row[]
   initial: string
+  requireReady: boolean
   task: DeviceTask
   close: () => void
 }) {
   const { action, row } = task
   const [branchId, choose] = useState(row ? get(row, 'branchId') : initial)
   const branch = branches.find((b) => b.id === branchId)
-  const [kind, pick] = useState<DeviceKind>(
-    company.maxDevices !== 'UNLIMITED' && Number(company.devices) >= Number(company.maxDevices)
-      ? 'SERVER'
-      : 'DESKTOP',
-  )
+  const kind = activationChoice(branch?.deploymentMode, branch?.hasServer === true)
+  const waiting =
+    branch?.deploymentMode === 'LOCAL' && kind === 'DESKTOP' && branch.serverStage !== 'READY'
   const [secret, show] = useState<{ code: string; expiresAt: string }>()
   const [busy, set] = useState(false),
     [error, fail] = useState(''),
@@ -101,19 +101,13 @@ export function DeviceAction({
     company.maxDevices !== 'UNLIMITED' && Number(company.devices) >= Number(company.maxDevices)
   const disabled =
     issue &&
-    (!branch
+    (!branch || branch.status !== 'ACTIVE'
       ? 'Choose an active branch.'
-      : kind === 'SERVER'
-        ? branch.deploymentMode !== 'LOCAL'
-          ? 'Only local branches can register a server.'
-          : branch.hasServer
-            ? 'This branch already has a server. Use Replace instead.'
-            : ''
-        : kind === 'MOBILE' && (!company.mobileEnabled || company.subscription === 'PENDING')
-          ? 'Mobile registration requires an active mobile entitlement.'
-          : full
-            ? 'No slots available. Revoke a device or upgrade the plan.'
-            : '')
+      : waiting && requireReady
+        ? 'Finish Main Server setup before adding desktops.'
+        : kind === 'DESKTOP' && full
+          ? 'No slots available. Revoke a device or upgrade the plan.'
+          : '')
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (busy || disabled) return
@@ -213,16 +207,22 @@ export function DeviceAction({
                     ))}
                 </select>
               </label>
-              <label>
-                Device type
-                <select value={kind} onChange={(e) => pick(e.target.value as DeviceKind)}>
-                  {Object.entries(types).map(([k, label]) => (
-                    <option value={k} key={k}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {branch && (
+                <div className="stack">
+                  <strong>{types[kind]}</strong>
+                  <p>
+                    {kind === 'SERVER'
+                      ? branch.serverStage === 'ACTIVATION_PENDING'
+                        ? 'A Main Server code is pending. Only the first successful registration can become authoritative.'
+                        : 'Activate the Main Server first. Setup continues on that computer.'
+                      : waiting
+                        ? 'Main Server setup is incomplete. Secure workstation pairing is not available yet.'
+                        : branch.deploymentMode === 'CLOUD'
+                          ? 'Cloud connection. No local database is required.'
+                          : 'This desktop will connect through the branch Main Server.'}
+                  </p>
+                </div>
+              )}
             </>
           ) : (
             row && (
