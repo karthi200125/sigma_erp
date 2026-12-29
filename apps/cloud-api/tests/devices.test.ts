@@ -228,13 +228,11 @@ it('isolates registration, retries, revocation, competing devices and trial acti
         stage,
         route: (path: string, init: RequestInit) => app.request(origin + path, init, envVars),
         reserve: async (deviceId: string, bootstrap: string) => {
-          await db
-            .insert(s.serverEnrollments)
-            .values({
-              deviceId,
-              enrollmentHash: await s.digest('enroll:' + bootstrap),
-              expiresAt: new Date(Date.now() + 600000),
-            })
+          await db.insert(s.serverEnrollments).values({
+            deviceId,
+            enrollmentHash: await s.digest('enroll:' + bootstrap),
+            expiresAt: new Date(Date.now() + 600000),
+          })
         },
       })
       expect(await stage()).toBe('READY')

@@ -52,8 +52,7 @@ const machine: Protector = (op, input) => {
     frame.fill(0)
   }
 }
-// The future independent envelope will wrap this same master, without
-// rekeying the database. Never attempt key replacement on recovery.
+// A future cloud reconstruction uses a separate new store. Never rekey this one.
 export function withMaster<T>(
   root: string,
   identity: OfflineBinding,
