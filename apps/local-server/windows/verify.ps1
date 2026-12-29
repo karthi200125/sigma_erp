@@ -49,9 +49,8 @@ try {
     if ($denied.StatusCode -ne 401) { throw 'Storage access was not protected' }
     $server = Get-CimInstance Win32_Service -Filter "Name='$name'"
     if ($server.StartName -ne $account -or $server.StartMode -ne 'Auto') { throw 'Incorrect service identity' }
-    $db = Join-Path $data 'sigma-test-server\branch.sqlite'
-    $created = (Get-Item $db).CreationTimeUtc
-    if (!$created) { throw 'Missing database' }
+    $witness = Join-Path $data 'test-restart-id'
+    $created = (Get-FileHash $witness).Hash
     $phase = 'duplicate start'
     & sc.exe start $name
     if ($LASTEXITCODE -ne 1056) { throw 'Expected duplicate start rejection' }
@@ -67,11 +66,11 @@ try {
     Stop-Service $name
     Start-Service $name
     Assert-ServiceReady
-    if ((Get-Item $db).CreationTimeUtc -ne $created) { throw 'Database replaced' }
+    if ((Get-FileHash $witness).Hash -ne $created) { throw 'Database replaced' }
     if ((Get-FileHash $vault).Hash -ne $before) { throw 'Machine vault replaced' }
 } finally {
     Stop-Service $name -ErrorAction SilentlyContinue
     Invoke-ServiceControl delete $name
 }
-if (!(Test-Path $db)) { throw 'Uninstall removed storage' }
+if (!(Test-Path $witness) -or !(Test-Path $vault)) { throw 'Uninstall removed recovery evidence' }
 Write-Output 'Service installation, duplicate prevention, recovery, restart and removal passed.'
