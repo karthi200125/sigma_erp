@@ -61,6 +61,7 @@ function installer(manifest, bootstrap) {
     for (;;) {
       const { done, value } = await lines.next()
       if (done) throw Error('Installer stopped before ' + marker)
+      if (/^SIGMA_PRIVATE_INTERFACES_\d+$/.test(value)) console.log(value)
       if (value === marker) return
       if (/^::error::[A-Za-z0-9 _,-]+$/.test(value)) console.log(value)
     }

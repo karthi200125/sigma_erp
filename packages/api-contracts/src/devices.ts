@@ -1,3 +1,5 @@
+import { lanKey } from './lan'
+export * from './lan'
 import { signedLicense } from './offline'
 export * from './offline'
 import { z } from 'zod'
@@ -15,7 +17,13 @@ export const deviceKind = z.enum(['SERVER', 'DESKTOP', 'MOBILE'])
 export type DeviceKind = z.infer<typeof deviceKind>
 const id = z.uuid()
 const scope = { companyId: id, branchId: id }
-const serviceIdentity = { ...scope, deviceId: id, installationId: id, licenseId: id }
+const serviceIdentity = {
+  ...scope,
+  lanKey: lanKey.optional(),
+  deviceId: id,
+  installationId: id,
+  licenseId: id,
+}
 export const serviceCommand = z.discriminatedUnion('action', [
   z.strictObject({
     ...serviceIdentity,
@@ -32,6 +40,7 @@ export const serviceCommand = z.discriminatedUnion('action', [
 ])
 export const serviceResponse = z.strictObject({
   ready: z.boolean(),
+  deniedPeers: z.array(lanKey).optional(),
   serverTime: z.int().positive(),
   offlineLicense: signedLicense.nullable(),
 })
@@ -81,6 +90,7 @@ export const desktopCheck = recoveryRef.extend({
   client: z.literal('desktop'),
   installationId: id,
   offlineVersion: z.literal(1).optional(),
+  lanKey: lanKey.optional(),
 })
 export type DesktopCheck = z.infer<typeof desktopCheck>
 export const activateRequest = z

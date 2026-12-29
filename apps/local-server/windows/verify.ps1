@@ -28,6 +28,7 @@ function Assert-ServiceReady {
     }
     throw 'Service unavailable'
 }
+$firewall = @()
 $exe = Join-Path $root 'Host.exe'
 $account = "NT SERVICE\$name"
 New-Item -ItemType Directory -Path $root, $data | Out-Null
@@ -77,6 +78,17 @@ try {
         if ($LASTEXITCODE) { throw 'Reservation grant failed' }
         & icacls.exe $reservation /remove:g '*S-1-5-32-544'
         if ($LASTEXITCODE) { throw 'Reservation isolation failed' }
+        $phase = 'private subnet firewall'
+        $interfaces = @(Get-NetConnectionProfile | Where-Object NetworkCategory -eq 'Private' | Select-Object -ExpandProperty InterfaceAlias)
+        if ($interfaces.Count) {
+            foreach ($entry in @(@{Protocol='TCP';LocalPort=3199},@{Protocol='UDP';LocalPort=5353;LocalAddress='224.0.0.251'})) {
+                $rule = New-NetFirewallRule -DisplayName ("Sigma ERP isolated " + $entry.Protocol) -Direction Inbound -Action Allow -Profile Private -InterfaceAlias $interfaces -RemoteAddress LocalSubnet -EdgeTraversalPolicy Block -Program (Join-Path $root 'node.exe') @entry
+                $firewall += $rule
+                if ($rule.Profile -ne 'Private' -or $rule.Direction -ne 'Inbound') { throw 'Unexpected rule' }
+            }
+        }
+        Write-Output ("SIGMA_PRIVATE_INTERFACES_" + $interfaces.Count)
+        $config.manifest | Add-Member -NotePropertyName lan -NotePropertyValue $interfaces
         $config.manifest | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $root 'dist\ci-binding.json') -Encoding ascii
         $config = $null
     }
@@ -118,6 +130,7 @@ try {
     if ((Get-FileHash $witness).Hash -ne $created) { throw 'Database replaced' }
     if ((Get-FileHash $vault).Hash -ne $before) { throw 'Machine vault replaced' }
 } finally {
+    foreach ($rule in $firewall) { Remove-NetFirewallRule -InputObject $rule }
     Stop-Service $name -ErrorAction SilentlyContinue
     Invoke-ServiceControl delete $name
 }

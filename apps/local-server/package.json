@@ -25,12 +25,15 @@
     "sharp": "^0.34",
     "dotenv": "^17",
     "@saree/permissions": "workspace:*",
-    "@saree/validation": "workspace:*"
+    "@saree/validation": "workspace:*",
+    "@saree/lan": "workspace:*",
+    "node-forge": "1.5.0"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7",
     "tsx": "^4",
     "tsup": "^8",
-    "@saree/config": "workspace:*"
+    "@saree/config": "workspace:*",
+    "@types/node-forge": "1.3.14"
   }
 }

@@ -3,6 +3,19 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync } from 'no
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import Database from 'better-sqlite3'
+import { X509Certificate } from 'node:crypto'
+import { lanDigest, lanBytes } from '@saree/api-contracts/devices'
+import {
+  advertise,
+  discover,
+  pair,
+  pin,
+  publicKey,
+  sameSubnet,
+  WebSocket,
+  type Link,
+} from '@saree/lan'
+import { certificate, listenLan } from './lan'
 import { machineSession } from './machine'
 import { renewal } from './renewal'
 import { cipherProvider } from './cipher'
@@ -123,7 +136,18 @@ function fixture(cipher?: ReturnType<typeof cipherProvider>) {
     expectedRevision: 0,
     payload: { amount: exactDecimal.parse('9007199254740993.12') },
   })
-  return { start, binding, event, scope, dir, issue, now, keys, set: (v: number) => (utc = v) }
+  return {
+    start,
+    binding,
+    event,
+    scope,
+    dir,
+    issue,
+    now,
+    keys,
+    signer: pair.privateKey,
+    set: (v: number) => (utc = v),
+  }
 }
 it.each(process.env.SIGMA_CIPHER_CI === '1' ? ['SQLite', 'SQLCipher'] : ['SQLite'])(
   '%s commits exact values and ordered events atomically across retries, snapshots and restarts',
@@ -358,3 +382,126 @@ it('recovers interrupted activation and readiness, then enforces cached grant an
   expect(start).toThrow('RECOVERY_REQUIRED')
   key.fill(0)
 }, 60000)
+
+it('pairs three workstations offline and refreshes committed revisions over TLS', async () => {
+  const provider = process.env.SIGMA_CIPHER_CI === '1' ? cipherProvider(randomBytes(32)) : undefined
+  const f = fixture(provider),
+    a = f.start(),
+    tls = certificate(),
+    ip = '127.0.0.1'
+  const serverPin = pin(new X509Certificate(tls.cert).raw)
+  const scope = await lanDigest(f.binding.companyId, f.binding.branchId, f.binding.deviceId)
+  const make = (role: string, key: string, target = scope, expiry = f.now + 600000) => {
+    const payload = Buffer.from(
+      JSON.stringify({
+        key,
+        role,
+        kid: 'test',
+        scope: target,
+        peer: randomBytes(32).toString('base64'),
+        issuedAt: f.now,
+        expiresAt: expiry,
+      }),
+    ).toString('base64')
+    return { payload, signature: sign(null, lanBytes(payload), f.signer).toString('base64') }
+  }
+  await a.acceptOnline(f.issue({ lan: make('SERVER', serverPin) }), f.now)
+  let blocked = false
+  const listen = () => listenLan(a, tls, () => blocked, ip, '255.0.0.0', true)
+  let close = await listen()
+  const links: Link[] = []
+  const keys = Array.from({ length: 3 }, () => generateKeyPairSync('ed25519').privateKey)
+  const access = (key: (typeof keys)[number]) => ({
+    scope,
+    keys: f.keys,
+    now: Date.now(),
+    ticket: make('DESKTOP', publicKey(key)),
+  })
+  const wait = async (ready: () => boolean) => {
+    const t = performance.now()
+    while (!ready()) {
+      if (performance.now() - t > 8000) throw Error('Update timeout')
+      await new Promise((resolve) => setTimeout(resolve, 3))
+    }
+  }
+  try {
+    expect(sameSubnet('8.8.8.8', '192.168.1.2', '255.255.255.0')).toBe(false)
+    expect(sameSubnet('192.168.1.4', '192.168.1.2', '255.255.255.0')).toBe(true)
+    const key = keys[0]!
+    const valid = access(key)
+    await expect(pair(ip, valid, keys[1]!)).rejects.toThrow()
+    await expect(pair(ip, valid, key, 'wrong')).rejects.toThrow()
+    const foreign = await lanDigest(id(), f.binding.branchId, f.binding.deviceId)
+    await expect(
+      pair(ip, { ...valid, scope: foreign, ticket: make('DESKTOP', publicKey(key), foreign) }, key),
+    ).rejects.toThrow()
+    await expect(
+      pair(ip, { ...valid, ticket: make('DESKTOP', publicKey(key), scope, f.now) }, key),
+    ).rejects.toThrow()
+    blocked = true
+    await expect(pair(ip, valid, key)).rejects.toThrow()
+    blocked = false
+    const t = performance.now()
+    links.push(...(await Promise.all(keys.map((k) => pair(ip, access(k), k)))))
+    const connected = performance.now() - t
+    const latest = [-1, -1, -1]
+    links.forEach((l, i) =>
+      l.watch((v) => {
+        latest[i] = v
+      }),
+    )
+    await wait(() => latest.every((n) => n === 0))
+    const samples: number[] = []
+    for (let n = 1; n <= 20; n++) {
+      const start = performance.now()
+      await commitEvent(a, f.event(), () => {})
+      await wait(() => latest.every((v) => v === n))
+      samples.push(performance.now() - start)
+    }
+    const failed = f.event()
+    await expect(
+      commitEvent(a, failed, () => {
+        throw Error('Rollback')
+      }),
+    ).rejects.toThrow()
+    const repeat = f.event()
+    await Promise.all(
+      [repeat, repeat, ...Array.from({ length: 9 }, () => f.event())].map((e) =>
+        commitEvent(a, e, () => {}),
+      ),
+    )
+    await wait(() => latest.every((v) => v === 30))
+    expect(a.storage.db.select().from(outbox).all()).toHaveLength(30)
+    close()
+    await wait(() => links.every((l) => l.socket.readyState === WebSocket.CLOSED))
+    await commitEvent(a, f.event(), () => {})
+    close = await listen()
+    const reconnected = await pair(ip, valid, key, serverPin)
+    links.push(reconnected)
+    expect(reconnected.revision).toBe(31)
+    blocked = true
+    await commitEvent(a, f.event(), () => {})
+    await wait(() => reconnected.socket.readyState === WebSocket.CLOSED)
+    samples.sort((x, y) => x - y)
+    console.log(
+      'SIGMA_LAN ' +
+        JSON.stringify({ threeConnectionsMs: connected, medianMs: samples[9], p95Ms: samples[18] }),
+    )
+  } finally {
+    for (const l of links) l.socket.terminate()
+    close()
+    a.storage.close()
+    provider?.destroy()
+  }
+}, 60000)
+
+it('discovers a DNS-SD advertisement over isolated multicast loopback', async () => {
+  const address = '127.0.0.1'
+  const stop = advertise(address)
+  try {
+    const found = await discover((ip) => ip === address, 1500, [address])
+    expect(found).toContain(address)
+  } finally {
+    stop()
+  }
+}, 15000)

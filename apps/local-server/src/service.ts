@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { createLocalApp } from './app'
 import { developmentStorage } from './config'
 import { manifest, transport } from './controlled'
+import { lanIdentity, publishLan } from './lan'
 import { machineSession } from './machine'
 import { provision } from './provision'
 
@@ -54,6 +55,11 @@ function start() {
     !sqlite.prepare('SELECT 1 FROM ci_restart_probe WHERE id=?').get(readFileSync(witness, 'utf8'))
   )
     throw Error()
+  const tls =
+    encrypted && config
+      ? lanIdentity(encrypted.root, encrypted.machineKey(), config.binding.deviceId)
+      : undefined
+  let stopLan: (() => void) | undefined
   function connect() {
     if (!config || !encrypted) return
     const { origin, send } = transport(config)
@@ -64,6 +70,7 @@ function start() {
       origin,
       send,
       encrypted.bootstrap,
+      tls?.fingerprint,
     )
   }
   const session = connect()
@@ -93,6 +100,8 @@ function start() {
       .catch(() => false)
       .then((ok) => {
         if (ok) {
+          if (tls && config)
+            stopLan = publishLan(session.authority, tls, session.denied, config.lan)
           console.log('SIGMA_LISTENING')
           return
         }
@@ -107,12 +116,14 @@ function start() {
   })
   const stop = () => server.close()
   server.once('error', () => {
+    stopLan?.()
     session?.stop()
     storage.close()
     process.exitCode = 1
     process.stdin.destroy()
   })
   server.once('close', () => {
+    stopLan?.()
     session?.stop()
     storage.close()
     process.stdin.destroy()

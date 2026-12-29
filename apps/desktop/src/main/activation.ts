@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto'
+import type { Workstation } from './lan'
 import { configure } from './setup'
 import { summary } from '../setup'
 import { hostname } from 'node:os'
@@ -18,6 +19,7 @@ export function activation(
     workspace: DesktopWorkspace,
     installationId: string,
   ) => Parameters<typeof configure>[4],
+  lan?: Workstation,
 ) {
   let busy = false
   return async (action: Action): Promise<Screen> => {
@@ -47,7 +49,9 @@ export function activation(
             installationId,
             companyId,
             deviceId,
-            ...(cache?.configured ? { offlineVersion: 1 as const } : {}),
+            ...(cache?.configured
+              ? { offlineVersion: 1 as const, ...(lan ? { lanKey: lan.key(installationId) } : {}) }
+              : {}),
           })
         } catch (error) {
           if (!(
@@ -195,6 +199,8 @@ export function activation(
           installer?.(data, registration.installationId),
         )
       }
+      if (setup?.mode === 'workstation' && lan)
+        await lan.accept(data, registration.installationId, checkedAt)
       // Allowlist every display field. No token, retry data or internal IDs cross IPC.
       const {
         company,

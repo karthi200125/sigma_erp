@@ -94,6 +94,7 @@ export function deviceClient(origin: string, request = fetch) {
         companyId: string
         deviceId: string
         offlineVersion?: 1
+        lanKey?: string
       },
     ) {
       return post(

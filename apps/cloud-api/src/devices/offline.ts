@@ -7,6 +7,9 @@ import {
   grant,
   keyId,
   signingBytes,
+  lanDigest,
+  lanClaims,
+  lanBytes,
   type DeviceWorkspace,
 } from '@saree/api-contracts/devices'
 import { offlineReports } from '@saree/db-postgres'
@@ -27,6 +30,7 @@ export async function issueOffline(
   workspace: DeviceWorkspace,
   installationId: string,
   sub: Awaited<ReturnType<typeof agreement>>,
+  lanKey?: string,
 ) {
   if (
     !secret ||
@@ -44,7 +48,28 @@ export async function issueOffline(
   let signed
   try {
     const { kid, pkcs8 } = signingKey.parse(JSON.parse(secret))
+    const key = await crypto.subtle.importKey('pkcs8', decode64(pkcs8), 'Ed25519', false, ['sign'])
+    let lan
+    if (lanKey && workspace.serverId) {
+      const ticket = lanClaims.parse({
+        kid,
+        role: kind,
+        key: lanKey,
+        issuedAt,
+        expiresAt,
+        scope: await lanDigest(companyId, branchId, workspace.serverId),
+        peer: await lanDigest(deviceId),
+      })
+      const payload = encode64(new TextEncoder().encode(JSON.stringify(ticket)))
+      lan = {
+        payload,
+        signature: encode64(
+          new Uint8Array(await crypto.subtle.sign('Ed25519', key, lanBytes(payload))),
+        ),
+      }
+    }
     const claims = grant.parse({
+      lan,
       version: 1,
       kid,
       licenseId,
@@ -65,7 +90,6 @@ export async function issueOffline(
       authorizedUntil: sub.authorizedUntil,
       expiresAt,
     })
-    const key = await crypto.subtle.importKey('pkcs8', decode64(pkcs8), 'Ed25519', false, ['sign'])
     const payload = encode64(new TextEncoder().encode(JSON.stringify(claims)))
     const signature = encode64(
       new Uint8Array(await crypto.subtle.sign('Ed25519', key, signingBytes(payload))),

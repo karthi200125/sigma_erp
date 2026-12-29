@@ -107,7 +107,14 @@ export async function resolve(
     ...(check?.offlineVersion === 1
       ? {
           serverTime: sub.serverTime,
-          offlineLicense: await issueOffline(db, signingKey, workspace, device.installationId, sub),
+          offlineLicense: await issueOffline(
+            db,
+            signingKey,
+            workspace,
+            device.installationId,
+            sub,
+            device.kind === 'DESKTOP' ? check.lanKey : undefined,
+          ),
         }
       : {}),
   })

@@ -1,6 +1,6 @@
-import { and, eq, sql, isNull } from 'drizzle-orm'
+import { and, eq, sql, isNull, or, isNotNull } from 'drizzle-orm'
 import { digest, serverEnrollments as enroll, devices } from '@saree/db-postgres'
-import { serviceResponse, type serviceCommand } from '@saree/api-contracts/devices'
+import { lanDigest, serviceResponse, type serviceCommand } from '@saree/api-contracts/devices'
 import type { Tx } from '../admin/core'
 import { agreement, lock, record, scoped, server } from './scope'
 import { active } from './policy'
@@ -81,6 +81,7 @@ export async function serviceRequest(
     },
     installationId,
     sub,
+    row.assignment.completedAt || input.action === 'ready' ? input.lanKey : undefined,
   )
   // Controlled setup has no online-only authorization mode. Keep the
   // reservation intact if the scoped grant cannot be issued.
@@ -105,7 +106,22 @@ export async function serviceRequest(
       await record(db, scope, 'setup.ready', deviceId)
     }
   }
+  const denied = input.lanKey
+    ? await db
+        .select({ id: devices.id })
+        .from(devices)
+        .where(
+          and(
+            scoped(devices, scope),
+            eq(devices.kind, 'DESKTOP'),
+            or(isNotNull(devices.blockedAt), isNotNull(devices.revokedAt)),
+          ),
+        )
+    : []
   return serviceResponse.parse({
+    deniedPeers: input.lanKey
+      ? await Promise.all(denied.map((item) => lanDigest(item.id)))
+      : undefined,
     ready: !!row.assignment.completedAt || input.action === 'ready',
     serverTime: sub.serverTime,
     offlineLicense,

@@ -11,7 +11,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { operations, issues, steps, type Summary } from '../../setup'
-import type { Details, Progress, Screen } from '../../bridge'
+import type { LanStatus, Details, Progress, Screen } from '../../bridge'
 
 const messages = {
   checking: 'Checking this computer',
@@ -192,6 +192,58 @@ export function Activate({
     </>
   )
 }
+const lanText = {
+  waiting: 'Connection pending',
+  searching: 'Searching for Main Server',
+  connecting: 'Verifying Main Server',
+  invalid: 'Enter a private IPv4 address on this network',
+  multiple: 'Multiple authorized servers found',
+  unavailable: 'Main Server unavailable',
+  lost: 'Connection lost',
+  denied: 'Connection not authorized',
+  connected: 'Connected to Main Server',
+}
+function LanPanel({ status }: { status: LanStatus }) {
+  const [ip, setIp] = useState('')
+  if (status.phase === 'connected')
+    return <p role="status">Branch connection active - Revision {status.revision}</p>
+  const manual = ['unavailable', 'lost', 'multiple', 'invalid', 'denied'].includes(status.phase)
+  return (
+    <section aria-label="Main Server connection">
+      <p role="status">
+        {status.phase === 'denied'
+          ? 'Check your registration and offline authorization with your administrator.'
+          : status.phase === 'multiple'
+            ? 'Enter the address shown on your Main Server.'
+            : manual
+              ? 'Check that both computers are on the same private network. Sigma ERP will retry automatically.'
+              : 'Keep this computer on the branch network.'}
+      </p>
+      {manual && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void window.desktop.connectLan(ip.trim())
+          }}
+        >
+          <label htmlFor="lan-ip">Main Server IPv4 address</label>
+          <input
+            id="lan-ip"
+            autoComplete="off"
+            inputMode="decimal"
+            value={ip}
+            onChange={(e) => setIp(e.target.value)}
+            maxLength={15}
+            aria-invalid={status.phase === 'invalid'}
+          />
+          <button className="secondary" disabled={!ip.trim()}>
+            Connect to Main Server
+          </button>
+        </form>
+      )}
+    </section>
+  )
+}
 export function Workspace({
   details: d,
   pending,
@@ -205,9 +257,25 @@ export function Workspace({
 }) {
   const server = d.kind === 'SERVER'
   const [login, setLogin] = useState(false)
-  const complete =
-    setup?.mode === 'cloud' && setup.status === 'complete' && !d.readOnly && !d.offline
   const waiting = setup?.status === 'waiting'
+  const [lan, setLan] = useState<LanStatus>({ phase: 'waiting' })
+  useEffect(() => {
+    if (!waiting) return
+    let active = true
+    const off = window.desktop.onLan((s) => {
+      if (active) setLan(s)
+    })
+    void window.desktop.lanStatus().then((s) => {
+      if (active) setLan(s)
+    })
+    return () => {
+      active = false
+      off()
+    }
+  }, [waiting])
+  const complete =
+    !d.readOnly &&
+    (waiting ? lan.phase === 'connected' : setup?.status === 'complete' && !d.offline)
   const description = server
     ? 'Main Server registered. Local database setup is incomplete on this computer.'
     : d.deploymentMode === 'LOCAL'
@@ -252,22 +320,25 @@ export function Workspace({
       <Heading
         icon={pending ? MonitorCog : CheckCircle2}
         title={
-          complete
-            ? 'Setup successful'
-            : waiting
-              ? 'Connection pending'
+          waiting
+            ? lanText[lan.phase]
+            : complete
+              ? 'Setup successful'
               : pending
                 ? 'Setup pending'
                 : 'Activation successful'
         }
         description={
-          pending
-            ? complete
-              ? 'Your authorized workspace is configured.'
-              : description
-            : 'Review the registration details for this computer.'
+          waiting
+            ? 'This workstation uses the branch database on the Main Server.'
+            : pending
+              ? complete
+                ? 'Your authorized workspace is configured.'
+                : description
+              : 'Review the registration details for this computer.'
         }
       />
+      {waiting && <LanPanel status={lan} />}
       <Connection details={d} />
       {d.readOnly ? (
         <p role="alert">Read-only access. Contact your administrator about your subscription.</p>

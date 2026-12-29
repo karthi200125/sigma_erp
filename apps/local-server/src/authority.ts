@@ -14,6 +14,21 @@ export function createAuthority(
   clock = Date.now,
   mono = () => performance.now(),
 ) {
+  const listeners = new Set<() => void>()
+  function subscribe(fn: () => void) {
+    listeners.add(fn)
+    return () => {
+      listeners.delete(fn)
+    }
+  }
+  function committed() {
+    for (const listener of listeners)
+      try {
+        listener()
+      } catch {
+        /* Never turn a committed transaction into a failed request. */
+      }
+  }
   const { db } = storage
   const read = () => db.select().from(authority).get()
   const row = read()
@@ -91,7 +106,7 @@ export function createAuthority(
       )
         return null
       db.update(authority).set({ highWater: t }).run()
-      return { now: t, keys, license, binding, expiresAt: grant.expiresAt }
+      return { now: t, keys, license, binding, expiresAt: grant.expiresAt, lan: grant.lan }
     } catch {
       return null
     }
@@ -121,6 +136,6 @@ export function createAuthority(
       })
       .immediate()
   }
-  return { acceptOnline, resumeOffline, deny, current, withWrite, storage }
+  return { acceptOnline, resumeOffline, deny, current, withWrite, storage, subscribe, committed }
 }
 export type Authority = ReturnType<typeof createAuthority>

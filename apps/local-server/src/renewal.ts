@@ -15,8 +15,9 @@ export function renewal(
   authority: Authority,
   origin: string,
   credential: string,
-  cache: (license: SignedLicense | null) => Promise<void>,
+  cache: (license: SignedLicense | null, denied?: string[]) => Promise<void>,
   request = fetch,
+  lanKey?: string,
 ) {
   const url = new URL(origin)
   if (url.origin !== origin || url.protocol !== 'https:' || !/^[a-f0-9]{64}$/.test(credential))
@@ -25,7 +26,7 @@ export function renewal(
   const row = db.select().from(identity).get()
   if (!row) throw Error('UNPROVISIONED')
   const { companyId, branchId, serverId: deviceId, installationId, licenseId, databaseId } = row
-  const scope = { companyId, branchId, deviceId, installationId, licenseId }
+  const scope = { lanKey, companyId, branchId, deviceId, installationId, licenseId }
   let busy = false,
     stopped = false
   async function deny() {
@@ -58,7 +59,7 @@ export function renewal(
       if (stopped) return false
       try {
         await authority.acceptOnline(result.data.offlineLicense, result.data.serverTime)
-        await cache(result.data.offlineLicense)
+        await cache(result.data.offlineLicense, result.data.deniedPeers)
         return (command.action !== 'ready' || result.data.ready) && !!(await authority.current())
       } catch {
         return await deny()

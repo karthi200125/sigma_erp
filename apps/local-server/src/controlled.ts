@@ -6,6 +6,7 @@ import { offlineBinding, devicePaths } from '@saree/api-contracts/devices'
 // Restrict its transport to the pinned loopback test instance.
 export const manifest = z.strictObject({
   binding: offlineBinding,
+  lan: z.array(z.string().min(1)).default([]),
   port: z.int().min(1024).max(65535),
   ca: z.string().startsWith('-----BEGIN CERTIFICATE-----'),
   keys: z.record(z.string(), z.string()),

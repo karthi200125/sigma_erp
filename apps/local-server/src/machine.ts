@@ -14,6 +14,7 @@ const stateSchema = z.strictObject({
   completionId: z.uuid(),
   grant: signedLicense.nullable(),
   ready: z.boolean(),
+  denied: z.array(z.base64().length(44)).optional(),
 })
 
 // The machine vault is bound to one database and is persisted before enrollment.
@@ -25,6 +26,7 @@ export function machineSession(
   origin: string,
   request: typeof fetch,
   bootstrap: () => string,
+  lanKey?: string,
 ) {
   const row = storage.db.select().from(identity).get()
   if (!row) throw Error('UNBOUND_DATABASE')
@@ -81,11 +83,13 @@ export function machineSession(
     authority,
     origin,
     state.credential,
-    async (grant) => {
+    async (grant, denied) => {
+      if (denied) state.denied = denied
       state.grant = grant
       save()
     },
     request,
+    lanKey,
   )
   let started = false
   async function connect(verify: () => Promise<boolean>) {
@@ -119,6 +123,7 @@ export function machineSession(
   }
   return {
     authority,
+    denied: (peer: string) => !!state.denied?.includes(peer),
     connect,
     stop() {
       client.stop()

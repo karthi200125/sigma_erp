@@ -32,7 +32,23 @@ export type Screen =
         | 'limited'
         | 'busy'
     }
+export type LanStatus =
+  | {
+      phase:
+        | 'waiting'
+        | 'searching'
+        | 'connecting'
+        | 'invalid'
+        | 'multiple'
+        | 'unavailable'
+        | 'lost'
+        | 'denied'
+    }
+  | { phase: 'connected'; revision: number }
 export interface DesktopBridge {
+  lanStatus(): Promise<LanStatus>
+  connectLan(ip: string): Promise<void>
+  onLan(listener: (value: LanStatus) => void): () => void
   version(): Promise<string>
   start(): Promise<Screen>
   activate(code: string): Promise<Screen>

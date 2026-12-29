@@ -24,6 +24,9 @@ export const grant = offlineBinding.extend({
   status: z.enum(['TRIAL', 'ACTIVE', 'GRACE']),
   offline: z.literal(true),
   modules: z.string().max(300),
+  lan: z
+    .strictObject({ payload: z.base64().max(2048), signature: z.base64().length(88) })
+    .optional(),
   issuedAt: timestamp,
   periodEnd: timestamp,
   authorizedUntil: timestamp,

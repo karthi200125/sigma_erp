@@ -14,7 +14,8 @@ export async function commitEvent(
   const event = eventInput.parse(input)
   const payload = serializePayload(event.payload)
   const { db, root } = service.storage
-  return service.withWrite(event, () => {
+  let inserted = false
+  const committed = await service.withWrite(event, () => {
     const found = db
       .select()
       .from(outbox)
@@ -46,6 +47,9 @@ export async function commitEvent(
       .get()
     const result: unknown = change(db, transactionId)
     if (result instanceof Promise) throw new Error('ASYNC_TRANSACTION')
+    inserted = true
     return envelope.parse({ ...event, sequence, transactionId, eventId, createdAt })
   })
+  if (inserted) service.committed()
+  return committed
 }

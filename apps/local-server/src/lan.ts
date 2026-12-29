@@ -1,0 +1,239 @@
+import { createServer } from 'node:https'
+import { once } from 'node:events'
+import { X509Certificate, randomBytes, generateKeyPairSync } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import forge from 'node-forge'
+import { Hono } from 'hono'
+import { z } from 'zod'
+import { lanDigest, signedLicense, verifyTicket } from '@saree/api-contracts/devices'
+import {
+  WebSocketServer,
+  WebSocket,
+  authenticate,
+  pin,
+  lanPort,
+  lanPath,
+  advertise,
+  interfaces,
+  sameSubnet,
+} from '@saree/lan'
+import { seal, unseal, publish } from './artifacts'
+import type { Authority } from './authority'
+
+export function certificate() {
+  const keys = generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
+  })
+  const cert = forge.pki.createCertificate()
+  cert.publicKey = forge.pki.publicKeyFromPem(keys.publicKey)
+  cert.serialNumber = '01' + randomBytes(15).toString('hex')
+  cert.validity.notBefore = new Date(Date.now() - 60000)
+  cert.validity.notAfter = new Date(Date.now() + 365 * 86400000)
+  const subject = [{ name: 'commonName', value: 'Sigma ERP Main Server' }]
+  cert.setSubject(subject)
+  cert.setIssuer(subject)
+  cert.sign(forge.pki.privateKeyFromPem(keys.privateKey), forge.md.sha256.create())
+  return { key: keys.privateKey, cert: forge.pki.certificateToPem(cert) }
+}
+export function lanIdentity(root: string, key: Buffer, device: string) {
+  const file = join(root, 'lan.enc')
+  try {
+    if (!existsSync(file)) {
+      const payload = Buffer.from(JSON.stringify(certificate()))
+      try {
+        publish(file, seal(key, 'provisioning', 'lan:' + device, payload))
+      } finally {
+        payload.fill(0)
+      }
+    }
+    const plain = unseal(key, 'provisioning', 'lan:' + device, readFileSync(file))
+    try {
+      const tls = z
+        .strictObject({ key: z.string(), cert: z.string() })
+        .parse(JSON.parse(plain.toString()))
+      return { ...tls, fingerprint: pin(new X509Certificate(tls.cert).raw) }
+    } finally {
+      plain.fill(0)
+    }
+  } finally {
+    key.fill(0)
+  }
+}
+
+const hello = z.strictObject({ ticket: signedLicense, proof: z.base64().length(88) })
+type TLS = ReturnType<typeof certificate>
+export async function listenLan(
+  authority: Authority,
+  tls: TLS,
+  denied: (peer: string) => boolean,
+  address: string,
+  mask: string,
+  isolated = false,
+) {
+  if (
+    isolated
+      ? address !== '127.0.0.1'
+      : !interfaces().some((i) => i.address === address && i.netmask === mask)
+  )
+    throw Error('PRIVATE_INTERFACE_REQUIRED')
+  const fingerprint = pin(new X509Certificate(tls.cert).raw)
+  const app = new Hono()
+  app.get(lanPath, (c) => c.json({ code: 'PAIRING_REQUIRED' }, 401))
+  // Expose only the pairing socket. Never mount the loopback management API here.
+  const server = createServer(
+    { ...tls, minVersion: 'TLSv1.3', handshakeTimeout: 4000 },
+    (req, res) => {
+      void Promise.resolve(
+        app.request('http://localhost' + (req.url === lanPath ? lanPath : '/'), { method: 'GET' }),
+      ).then(async (r) => {
+        res.writeHead(r.status).end(await r.text())
+      })
+    },
+  )
+  server.maxConnections = 128
+  server.headersTimeout = 5000
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 8192, perMessageDeflate: false })
+  async function access() {
+    const a = await authority.current()
+    if (!a?.lan) throw Error('DENIED')
+    const scope = await lanDigest(a.binding.companyId, a.binding.branchId, a.binding.deviceId)
+    const t = await verifyTicket(a.lan, a.keys, scope, 'SERVER', a.now)
+    if (t.key !== fingerprint) throw Error('DENIED')
+    return { scope, keys: a.keys, ticket: a.lan, now: a.now }
+  }
+  const sequence = authority.storage.db.$client
+    .prepare('SELECT coalesce(max(sequence),0) AS revision FROM local_outbox')
+    .pluck()
+  const clients = new Map<WebSocket, { peer: string; expiresAt: number }>()
+  const drop = (s: WebSocket) => {
+    clients.delete(s)
+    s.terminate()
+  }
+  server.on('upgrade', (req, socket, head) => {
+    const remote = req.socket.remoteAddress ?? ''
+    if (
+      req.url !== lanPath ||
+      req.headers.origin ||
+      req.headers['sec-fetch-site'] ||
+      (isolated ? remote !== address : !sameSubnet(remote, address, mask))
+    )
+      return socket.destroy()
+    wss.handleUpgrade(req, socket, head, (s) => {
+      const timeout = setTimeout(() => drop(s), 5500)
+      s.on('error', () => drop(s))
+      s.on('close', () => {
+        clearTimeout(timeout)
+        clients.delete(s)
+      })
+      let busy = false
+      s.on('message', async (raw, binary) => {
+        if (binary || busy) return drop(s)
+        busy = true
+        try {
+          const a = await access()
+          const peer = clients.get(s)
+          if (!peer) {
+            const { ticket, proof } = hello.parse(JSON.parse(raw.toString()))
+            const client = await authenticate(
+              req.socket as import('node:tls').TLSSocket,
+              a,
+              ticket,
+              proof,
+            )
+            if (denied(client.peer) || s.readyState !== WebSocket.OPEN) throw Error()
+            clients.set(s, client)
+            clearTimeout(timeout)
+          } else if (raw.toString() !== 'refresh' || denied(peer.peer) || peer.expiresAt <= a.now)
+            throw Error()
+          s.send(JSON.stringify({ revision: sequence.get() }))
+        } catch {
+          drop(s)
+        } finally {
+          busy = false
+        }
+      })
+      void access()
+        .then((a) => s.send(JSON.stringify({ ticket: a.ticket })))
+        .catch(() => drop(s))
+    })
+  })
+  async function notify(message: string) {
+    const a = await access().catch(() => null)
+    for (const [s, peer] of clients) {
+      if (!a || peer.expiresAt <= a.now || denied(peer.peer) || s.bufferedAmount > 16384) drop(s)
+      else if (s.readyState === WebSocket.OPEN) s.send(message)
+    }
+  }
+  const off = authority.subscribe(() => void notify('changed'))
+  const heartbeat = setInterval(() => {
+    if (clients.size) void notify('alive')
+  }, 3000)
+  function close() {
+    off()
+    clearInterval(heartbeat)
+    for (const s of wss.clients) drop(s)
+    wss.close()
+    server.close()
+    server.closeAllConnections()
+  }
+  try {
+    server.listen(lanPort, address)
+    await once(server, 'listening')
+    return close
+  } catch (error) {
+    close()
+    throw error
+  }
+}
+
+export function publishLan(
+  authority: Authority,
+  tls: TLS,
+  denied: (peer: string) => boolean,
+  approved: string[],
+) {
+  const running = new Map<string, () => void>()
+  let stopped = false,
+    busy = false
+  async function update() {
+    if (busy || stopped) return
+    busy = true
+    try {
+      const active = (await authority.current())?.lan
+        ? interfaces().filter((i) => approved.includes(i.name))
+        : []
+      for (const [ip, close] of running)
+        if (!active.some((i) => i.address === ip)) {
+          close()
+          running.delete(ip)
+        }
+      for (const i of active)
+        if (!running.has(i.address) && !stopped) {
+          const stop = await listenLan(authority, tls, denied, i.address, i.netmask)
+          if (stopped) {
+            stop()
+            return
+          }
+          const goodbye = advertise(i.address)
+          running.set(i.address, () => {
+            goodbye()
+            stop()
+          })
+        }
+    } catch {
+      /* Retry when network conditions change. */
+    } finally {
+      busy = false
+    }
+  }
+  void update()
+  const poll = setInterval(() => void update(), 5000)
+  return () => {
+    stopped = true
+    clearInterval(poll)
+    for (const close of running.values()) close()
+  }
+}

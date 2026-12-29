@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { offlineCache } from './offline'
 import type { Screen } from '../bridge'
 import { activation } from './activation'
+import { workstation } from './lan'
 import { vault } from './vault'
 
 declare const __SIGMA_PUBLIC_KEYS__: string
@@ -71,6 +72,22 @@ else {
   void app.whenReady().then(() => {
     session.defaultSession.setPermissionRequestHandler((_wc, _p, answer) => answer(false))
     session.defaultSession.setPermissionCheckHandler(() => false)
+    const publicKeys = app.isPackaged
+      ? __SIGMA_PUBLIC_KEYS__
+      : (process.env.DESKTOP_OFFLINE_PUBLIC_KEYS ?? __SIGMA_PUBLIC_KEYS__)
+    const lan = workstation(app.getPath('userData'), safeStorage, publicKeys, (value) => {
+      if (win?.webContents.getURL().split('#')[0] === target.href)
+        win.webContents.send('lan:status', value)
+    })
+    ipcMain.handle('lan:read', (event) => {
+      trusted(event)
+      return lan.current()
+    })
+    ipcMain.handle('lan:connect', (event, ip: unknown) => {
+      trusted(event)
+      if (typeof ip === 'string' && ip.length <= 15) return lan.manual(ip)
+    })
+    app.once('before-quit', () => lan.stop())
     const perform = activation(
       origin,
       vault(app.getPath('userData'), safeStorage),
@@ -79,13 +96,9 @@ else {
           win.webContents.send('device:progress', phase)
       },
       app.isPackaged,
-      offlineCache(
-        app.getPath('userData'),
-        safeStorage,
-        app.isPackaged
-          ? __SIGMA_PUBLIC_KEYS__
-          : (process.env.DESKTOP_OFFLINE_PUBLIC_KEYS ?? __SIGMA_PUBLIC_KEYS__),
-      ),
+      offlineCache(app.getPath('userData'), safeStorage, publicKeys),
+      undefined,
+      lan,
     )
     let last: Screen | undefined
     let next = Infinity,
@@ -97,6 +110,12 @@ else {
       inFlight = true
       try {
         const screen = await perform(action)
+        if (
+          screen.page !== 'pending' ||
+          screen.setup?.mode !== 'workstation' ||
+          screen.details.readOnly
+        )
+          lan.stop()
         last = screen
         const retry =
           'details' in screen
