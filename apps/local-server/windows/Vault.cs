@@ -14,18 +14,22 @@ static class Vault {
             string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SigmaERPIsolatedCI-Encrypted");
             if ((File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0) return 5;
             var acl = Directory.GetAccessControl(dir);
-            if (!acl.AreAccessRulesProtected) return 5;
+            if (!acl.AreAccessRulesProtected) return 6;
             foreach (FileSystemAccessRule rule in acl.GetAccessRules(true, true, typeof(SecurityIdentifier))) {
                 if (rule.AccessControlType == AccessControlType.Allow &&
-                    !sid.Equals(rule.IdentityReference) && rule.IdentityReference.Value != "S-1-5-18") return 5;
+                    !sid.Equals(rule.IdentityReference) && rule.IdentityReference.Value != "S-1-5-18") return 6;
             }
             if (args.Length != 1 || (args[0] != "seal" && args[0] != "open")) return 2;
-            using (var stream = new MemoryStream()) {
-                Console.OpenStandardInput().CopyTo(stream);
-                var data = stream.ToArray();
-                Array.Clear(stream.GetBuffer(), 0, (int)stream.Length);
+            // Windows child-process pipes can remain open until the child exits.
+            // Read one bounded frame without waiting for EOF.
+            using (var stream = Console.OpenStandardInput()) {
+                var header = new byte[4];
+                ReadFully(stream, header);
+                int size = BitConverter.ToInt32(header, 0);
+                if (size < 64 || size > 4096) return 2;
+                var data = new byte[size];
                 try {
-                    if (data.Length < 64 || data.Length > 4096) return 2;
+                    ReadFully(stream, data);
                     var entropy = sid.GetBinaryFormBytes();
                     byte[] output = args[0] == "seal"
                         ? ProtectedData.Protect(data, entropy, DataProtectionScope.LocalMachine)
@@ -35,7 +39,17 @@ static class Vault {
                 } finally { Array.Clear(data, 0, data.Length); }
             }
             return 0;
-        } catch { return 1; }
+        } catch (CryptographicException) { return 7; }
+          catch (IOException) { return 8; }
+          catch { return 1; }
+    }
+    static void ReadFully(Stream stream, byte[] data) {
+        int pos = 0;
+        while (pos < data.Length) {
+            int n = stream.Read(data, pos, data.Length - pos);
+            if (n == 0) throw new EndOfStreamException();
+            pos += n;
+        }
     }
     static byte[] GetBinaryFormBytes(this SecurityIdentifier sid) {
         byte[] value = new byte[sid.BinaryLength];

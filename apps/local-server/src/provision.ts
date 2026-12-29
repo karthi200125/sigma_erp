@@ -10,14 +10,38 @@ import { openStorage, prepareRoot } from './storage'
 
 export type Protector = (operation: 'open' | 'seal', input: Buffer) => Buffer
 const machine: Protector = (op, input) => {
-  const result = spawnSync(join(nativeRoot, 'Vault.exe'), [op], {
-    input,
-    windowsHide: true,
-    timeout: 15000,
-    maxBuffer: 4096,
-  })
-  if (result.error || result.status !== 0 || !result.stdout?.length) throw Error('KEY_ACCESS')
-  return result.stdout
+  const frame = Buffer.alloc(4 + input.length)
+  frame.writeUInt32LE(input.length)
+  input.copy(frame, 4)
+  try {
+    const result = spawnSync(join(nativeRoot, 'Vault.exe'), [op], {
+      input: frame,
+      env: { SystemRoot: process.env.SystemRoot, ProgramData: process.env.ProgramData },
+      windowsHide: true,
+      timeout: 15000,
+      maxBuffer: 4096,
+    })
+    if (result.error)
+      throw Error(
+        'code' in result.error && result.error.code === 'ETIMEDOUT'
+          ? 'VAULT_TIMEOUT'
+          : 'VAULT_START',
+      )
+    if (result.status !== 0 || !result.stdout?.length) {
+      result.stdout?.fill(0)
+      const reasons: Record<number, string> = {
+        2: 'VAULT_FRAME',
+        5: 'VAULT_ACCOUNT',
+        6: 'VAULT_ACL',
+        7: 'VAULT_DPAPI',
+        8: 'VAULT_PIPE',
+      }
+      throw Error(reasons[result.status ?? 1] ?? 'VAULT_FAILURE')
+    }
+    return result.stdout
+  } finally {
+    frame.fill(0)
+  }
 }
 // The future independent envelope will wrap this same master, without
 // rekeying the database. Never attempt key replacement on recovery.

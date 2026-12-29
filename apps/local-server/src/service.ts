@@ -79,6 +79,14 @@ try {
   ) {
     const known = [
       'KEY_ACCESS',
+      'VAULT_TIMEOUT',
+      'VAULT_START',
+      'VAULT_FRAME',
+      'VAULT_ACCOUNT',
+      'VAULT_ACL',
+      'VAULT_DPAPI',
+      'VAULT_PIPE',
+      'VAULT_FAILURE',
       'KEY_PROTECTION',
       'KEY_BINDING',
       'CIPHER_ABI',
