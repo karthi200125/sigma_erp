@@ -68,3 +68,7 @@ Windows SCM hosts a fixed Node payload in isolated verification. The Electron va
 ## Phase 2.5.2A
 
 The Node service owns a dedicated SQLCipher native addon. Electron shares neither the module nor key material. Qualification keeps the recovery prerequisite closed. See [SQLCipher implementation and verification](SQLCIPHER.md).
+
+## Phase 2.5.2B and 2.5.2C
+
+The authorized development path connects desktop activation and checkpoints to the isolated SCM installer. The service owns SQLCipher, a separate machine identity, the verified grant cache and readiness reporting. The desktop never receives the machine credential. Future cloud reconstruction uses a fresh local key and synchronized Neon records. Old-key recovery is deferred. See the [controlled setup guide](MAIN_SERVER_SETUP.md#controlled-development).

@@ -90,3 +90,7 @@ Migration 0008_server_enrollment adds server_enrollments keyed by device with si
 ## Phase 2.5.2A
 
 The SQLCipher adapter reuses the existing SQLite migration journal, schema, exclusivity, outbox and identity binding. It checkpoints WAL and verifies a ciphertext snapshot. No new migration or automatic conversion. See [SQLCipher implementation and verification](SQLCIPHER.md).
+
+## Phase 2.5.2B and 2.5.2C
+
+Migration 0008 creates a device foreign key, unique bootstrap and service digests and unique database and completion IDs. An expiring reservation is consumed under the existing registration locks. The controlled workflow uses in-memory PGlite with the actual Drizzle migration chain. No schema change or live migration is required for this qualification. Replacing a lost database requires a separately authorized reconstruction from synchronized records. See the [controlled setup guide](MAIN_SERVER_SETUP.md#controlled-development).

@@ -70,3 +70,7 @@ The [local service adapter](LOCAL_SERVER.md) independently verifies the signed l
 ## Phase 2.5.2
 
 The server renewal adapter verifies signed responses independently, persists denial and requires a valid grant for local access. The CI service has no customer grant. Customer machine enrollment and renewal are pending. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).
+
+## Phase 2.5.2B and 2.5.2C
+
+The isolated Windows workflow requires an offline-entitled local Main Server. It uses the service renewal adapter and signed grant cache under the database-specific service key. A fresh grant is mandatory for first completion. A later connection failure permits only a previously completed, still-authorized offline session. There is no online-only fallback. See the [controlled setup guide](MAIN_SERVER_SETUP.md#controlled-development).

@@ -73,4 +73,4 @@ The optional Worker string REQUIRE_MAIN_SERVER_READY defaults to false for compa
 
 ## Phase 2.5.2
 
-Only a reserved service enrollment can transition setup through the disabled-by-default service endpoint. Keep both staging flags disabled until independent recovery and trusted installation pass. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).
+Only a reserved service enrollment can transition setup through the disabled-by-default service endpoint. Keep both staging flags disabled until cloud reconstruction and trusted installation pass. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).

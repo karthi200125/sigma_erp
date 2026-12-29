@@ -87,8 +87,12 @@ Approved a disabled-by-default REQUIRE_MAIN_SERVER_READY gate until Phase 2.5.2 
 
 ## Phase 2.5.2
 
-Approved SQLCipher Community as the target with protected service keys and independent recovery. Approved the .NET Framework service host with bundled Node under Program Files, virtual account and isolated CI verification. Approved service-specific enrollment with disposable migration testing. Customer storage and both staging gates remain disabled. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).
+Approved SQLCipher Community as the target with protected service keys and the recovery approach revised below. Approved the .NET Framework service host with bundled Node under Program Files, virtual account and isolated CI verification. Approved service-specific enrollment with disposable migration testing. Customer storage and both staging gates remain disabled. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).
 
 ## Phase 2.5.2A
 
-Use the approved SQLCipher Community provider through the existing better-sqlite3 interface, with the Windows service handling keys. Preserve the customer lock until independent key recovery is proven. See [SQLCipher implementation and verification](SQLCIPHER.md).
+Use the approved SQLCipher Community provider through the existing better-sqlite3 interface, with the Windows service handling keys. Preserve the customer lock until cloud reconstruction is proven. See [SQLCipher implementation and verification](SQLCIPHER.md).
+
+## Phase 2.5.2B and 2.5.2C
+
+The approved initial recovery path reconstructs synchronized Neon records into a new SQLCipher store with a new locally generated key after authorized replacement. This supersedes the earlier independent key requirement. Old key recovery, encrypted backup-file restoration, historical snapshots and external SSD backups are deferred. The existing DPAPI-protected store must never be overwritten or silently replaced. Controlled development is authorized only through the isolated Windows CI installer, disposable PostgreSQL, a separate service bootstrap and an offline-entitled local Main Server with a valid signed grant. Production awaits verified synchronization, cloud reconstruction and trusted installation. See the [controlled setup guide](MAIN_SERVER_SETUP.md#controlled-development).

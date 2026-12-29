@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { activation } from '../../desktop/src/main/activation.ts'
+import { offlineCache } from '../../desktop/src/main/offline.ts'
 import { vault } from '../../desktop/src/main/vault.ts'
 import { seal, unseal } from '../../local-server/src/artifacts.ts'
 import { devicePaths } from '@saree/api-contracts/devices'
@@ -129,12 +130,11 @@ export async function exercise({ code, keys, stage, route, reserve }) {
   const original = globalThis.fetch
   const dir = mkdtempSync(join(tmpdir(), 'sigma-desktop-'))
   const key = randomBytes(32)
-  const store = () =>
-    vault(dir, {
-      isEncryptionAvailable: () => true,
-      encryptString: (value) => seal(key, 'document', 'test-profile', Buffer.from(value)),
-      decryptString: (bytes) => unseal(key, 'document', 'test-profile', bytes).toString(),
-    })
+  const profile = {
+    isEncryptionAvailable: () => true,
+    encryptString: (value) => seal(key, 'document', 'test-profile', Buffer.from(value)),
+    decryptString: (bytes) => unseal(key, 'document', 'test-profile', bytes).toString(),
+  }
   let runner,
     interrupted = false,
     scope,
@@ -186,7 +186,14 @@ export async function exercise({ code, keys, stage, route, reserve }) {
   try {
     globalThis.fetch = (url, init) => route(new URL(url).pathname, init)
     const open = () =>
-      activation('http://localhost', store(), () => {}, false, undefined, controlled)
+      activation(
+        'http://localhost',
+        vault(dir, profile),
+        () => {},
+        false,
+        offlineCache(dir, profile, JSON.stringify(keys)),
+        controlled,
+      )
     assert.equal((await open()({ op: 'activate', code })).page, 'verified')
     assert.equal(await stage(), 'REGISTERED')
     const attempt = await open()({ op: 'continue' })

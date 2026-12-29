@@ -140,6 +140,7 @@ try {
       'VAULT_ROOT',
       'VAULT_EOF',
 
+      'ARTIFACT_INVALID',
       'KEY_PROTECTION',
       'KEY_BINDING',
       'CIPHER_ABI',

@@ -82,6 +82,9 @@ export async function serviceRequest(
     installationId,
     sub,
   )
+  // Controlled setup has no online-only authorization mode. Keep the
+  // reservation intact if the scoped grant cannot be issued.
+  if (!offlineLicense) return
   if (input.action === 'enroll') {
     await db
       .update(enroll)
@@ -90,8 +93,6 @@ export async function serviceRequest(
     await record(db, scope, 'setup.started', deviceId)
   }
   if (input.action === 'ready') {
-    // Do not publish readiness if an entitled server cannot renew its grant.
-    if (sub.terms.offline && !offlineLicense) return
     if (!row.assignment.completedAt) {
       await db
         .update(enroll)

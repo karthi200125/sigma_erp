@@ -93,3 +93,7 @@ Verify automatic setup with temporary profiles and the disposable hosted Windows
 ## Phase 2.5.2A
 
 Use the SQLCipher qualification workflow for a Windows x64 native build, encrypted storage tests, performance comparison and service-account verification. The normal workspace suite does not require native build tools. See [SQLCipher implementation and verification](SQLCIPHER.md).
+
+## Phase 2.5.2B and 2.5.2C
+
+Use the SQLCipher qualification workflow on main for the isolated activation-to-ready exercise. No user credentials, customer database, local administrator installation or external API account is required. See the [controlled setup guide](MAIN_SERVER_SETUP.md#controlled-development).

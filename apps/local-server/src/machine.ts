@@ -28,10 +28,11 @@ export function machineSession(
 ) {
   const row = storage.db.select().from(identity).get()
   if (!row) throw Error('UNBOUND_DATABASE')
+  const databaseId = row.databaseId
   const file = join(storage.root, 'machine.enc')
   const authority = createAuthority(storage, keys)
   function read() {
-    const bytes = unseal(key, 'provisioning', row!.databaseId, readFileSync(file))
+    const bytes = unseal(key, 'provisioning', databaseId, readFileSync(file))
     try {
       return stateSchema.parse(JSON.parse(bytes.toString()))
     } finally {
@@ -41,13 +42,13 @@ export function machineSession(
   function encode(value: z.infer<typeof stateSchema>) {
     const data = Buffer.from(JSON.stringify(value))
     try {
-      return seal(key, 'provisioning', row!.databaseId, data)
+      return seal(key, 'provisioning', databaseId, data)
     } finally {
       data.fill(0)
     }
   }
   if (!existsSync(file)) {
-    if (row.issued || row.grantHash) throw Error('RECOVERY_REQUIRED')
+    if (row.issued || row.grantHash || existsSync(file + '.bound')) throw Error('RECOVERY_REQUIRED')
     const secret = randomBytes(32)
     try {
       publish(
@@ -64,6 +65,13 @@ export function machineSession(
     }
   }
   const state = read()
+  // Do not silently mint another credential after an interrupted exchange.
+  const marker = file + '.bound'
+  const binding = Buffer.from(state.completionId)
+  if (!existsSync(marker))
+    publish(marker, seal(key, 'provisioning', 'session:' + databaseId, binding))
+  if (!unseal(key, 'provisioning', 'session:' + databaseId, readFileSync(marker)).equals(binding))
+    throw Error('RECOVERY_REQUIRED')
   function save() {
     const tmp = file + '.' + randomUUID() + '.pending'
     writeFileSync(tmp, encode(state), { flag: 'wx', flush: true, mode: 0o600 })

@@ -312,33 +312,41 @@ it('recovers interrupted activation and readiness, then enforces cached grant an
   }
   function start() {
     const { storage } = f.start()
-    const machine = machineSession(
-      storage,
-      Buffer.from(key),
-      f.keys,
-      'https://example.org',
-      request,
-      () => bootstrap,
-    )
-    return {
-      machine,
-      close() {
-        machine.stop()
-        storage.close()
-      },
+    try {
+      const machine = machineSession(
+        storage,
+        Buffer.from(key),
+        f.keys,
+        'https://example.org',
+        request,
+        () => bootstrap,
+      )
+      return {
+        machine,
+        close() {
+          machine.stop()
+          storage.close()
+        },
+      }
+    } catch (error) {
+      storage.close()
+      throw error
     }
   }
-  for (const phase of ['normal', 'offline', 'deny', 'offline'] as const) {
+  for (const [phase, allowed] of [
+    ['normal', true],
+    ['offline', true],
+    ['deny', false],
+    ['offline', false],
+  ] as const) {
     mode = phase
     const { machine, close } = start()
     try {
-      const allowed = phase === 'normal' || (phase === 'offline' && time > 0)
       expect(await machine.connect(async () => true)).toBe(allowed)
       expect(!!(await machine.authority.current())).toBe(allowed)
     } finally {
       close()
     }
-    if (phase === 'deny') time = -1
   }
   const path = join(f.dir, 'machine.enc')
   const bytes = readFileSync(path)
@@ -346,5 +354,7 @@ it('recovers interrupted activation and readiness, then enforces cached grant an
   bytes[40] = bytes[40]! ^ 1
   writeFileSync(path, bytes)
   expect(start).toThrow('ARTIFACT_INVALID')
+  rmSync(path)
+  expect(start).toThrow('RECOVERY_REQUIRED')
   key.fill(0)
 }, 60000)

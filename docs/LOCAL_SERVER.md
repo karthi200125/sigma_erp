@@ -40,7 +40,7 @@ The development root contains branch.sqlite, files/images, files/documents, conf
 
 Reserve `C:\ProgramData\SigmaERP` for installer-provisioned, machine-wide storage on a local fixed volume with a protected parent, no public inheritance or shared folder, a dedicated least-privilege service identity, restricted recovery access and separate machine/service-protected key storage. Desktop user-scoped DPAPI material cannot serve as unattended service credentials. Provision independently and never forward credentials through renderer storage, logs or general IPC.
 
-Customer storage remains disabled. [BitLocker](https://learn.microsoft.com/en-us/windows/security/operating-system-security/data-protection/bitlocker/) protects volumes and still requires access controls on unlocked hosts. [SQLCipher Community](https://www.zetetic.net/sqlcipher/open-source/) is the approved provider with commercial use subject to its BSD-style attribution requirements. The [qualification guide](SQLCIPHER.md) describes the isolated service build. Validate signed Windows native builds against the Node ABI, Drizzle, WAL, temporary files and encrypted snapshot/restore. [Benchmark](https://www.zetetic.net/sqlcipher/performance/) key derivation at startup, commit latency, throughput and recovery on target hardware. Protect attachments and backups separately. Require independent authorized recovery key escrow, rotation and disaster restore tests before rollout. Never fall back to plaintext when a key, provider or provisioning step fails.
+Customer storage remains disabled. [BitLocker](https://learn.microsoft.com/en-us/windows/security/operating-system-security/data-protection/bitlocker/) protects volumes and still requires access controls on unlocked hosts. [SQLCipher Community](https://www.zetetic.net/sqlcipher/open-source/) is the approved provider with commercial use subject to its BSD-style attribution requirements. The [qualification guide](SQLCIPHER.md) describes the isolated service build. Validate signed Windows native builds against the Node ABI, Drizzle, WAL, temporary files and encrypted snapshot/restore. [Benchmark](https://www.zetetic.net/sqlcipher/performance/) key derivation at startup, commit latency, throughput and recovery on target hardware. Protect attachments and backups separately. Require authorized cloud reconstruction tests before rollout. Never fall back to plaintext when a key, provider or provisioning step fails.
 
 ## Enforcement and recovery
 
@@ -53,3 +53,7 @@ The isolated Windows service now exercises a bundled Node runtime on loopback. T
 ## Phase 2.5.2A
 
 The ordinary development command stays isolated. Only the qualification bundle loads the keyed Windows addon and validates the service vault. Never point development commands at encrypted customer storage. See [SQLCipher implementation and verification](SQLCIPHER.md).
+
+## Phase 2.5.2B and 2.5.2C
+
+The isolated service verifies its registration, database anchor, protected machine state and signed grant. It can start offline after verified completion while the cached grant is valid. Normal development commands cannot install the service. Preserve the whole installation for review after missing or mismatched storage. See the [controlled setup guide](MAIN_SERVER_SETUP.md#controlled-development).

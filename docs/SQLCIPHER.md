@@ -1,6 +1,6 @@
 # Phase 2.5.2A · SQLCipher qualification
 
-**Customer storage remains locked.** Independent recovery is required before the first real database is created. Both Worker flags remain disabled. There is no Neon migration, conversion of existing stores, new credential delivery or customer service installation in this phase.
+**Customer storage remains locked.** Customer release requires verified synchronization and reconstruction under a fresh local key. Both Worker flags remain disabled. There is no Neon migration, conversion of existing stores, new credential delivery or customer service installation in this phase.
 
 ## Build and trust boundary
 
@@ -55,9 +55,9 @@ HKDF-SHA256 separates the database input from document, attachment and backup pu
 
 Documents, attachments and portable backup envelopes use AES-256-GCM with fresh random salt and nonce, authenticated version, purpose and caller-supplied object identity. Use trusted unique object identifiers and immutable revisions in protected directories. The primitive publishes only ciphertext via flushed temporary files and no-replace hard links. Reject failed authentication before returning plaintext. The API handles bounded in-memory buffers. Streaming large archives, backup scheduling, retention, independent key custody and full restoration remain separate work.
 
-The setup checkpoint stops at protected storage until independent recovery is verified. The isolated service reopens the existing sealed master and checks the database's scope on each startup. Preserve the entire directory on unexpected artifacts, missing keys, corrupted data, partial migrations or mismatched identity. Never initialize over an existing store. Manual recovery review is required for ambiguous intermediate files.
+Customer setup remains locked. The controlled installer exercises the encrypted path. The isolated service reopens the existing sealed master and checks the database's scope on each startup. Preserve the entire directory on unexpected artifacts, missing keys, corrupted data, partial migrations or mismatched identity. Never initialize over an existing store. Manual recovery review is required for ambiguous intermediate files.
 
-Phase 2.5.2B must wrap the same independent master under an approved separate recovery authority, verify the recoverable envelope before customer creation, and test a new machine and service identity without the original Windows profile. Validate scope, permissions, revocation, restore integrity, snapshot provenance and outbox continuity. Do not rely on DPAPI as a portable recovery mechanism.
+The [approved recovery architecture](DATA_PROTECTION.md#recovery) defers key escrow and portable file restoration. Never rely on DPAPI after loss of the original machine.
 
 ## Windows qualification results
 

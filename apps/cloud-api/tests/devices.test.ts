@@ -276,6 +276,10 @@ it('isolates registration, retries, revocation, competing devices and trial acti
       expiresAt: new Date(Date.now() + 600000),
     })
     await call(paths.service, enroll, 'Device ' + server.data.credential, 401)
+    const signing = envVars.OFFLINE_SIGNING_KEY
+    envVars.OFFLINE_SIGNING_KEY = ''
+    await call(paths.service, enroll, 'Service ' + bootstrap, 401)
+    envVars.OFFLINE_SIGNING_KEY = signing
     await call(paths.service, enroll, 'Service ' + bootstrap)
     await call(paths.service, enroll, 'Service ' + bootstrap, 401)
     await report(401, { companyId: other })
@@ -291,6 +295,10 @@ it('isolates registration, retries, revocation, competing devices and trial acti
       deviceId: cloudClient.workspace.deviceId,
       reason: 'End cloud check',
     })
+    envVars.OFFLINE_SIGNING_KEY = ''
+    await report(401)
+    expect(await stage()).toBe('SETUP_INCOMPLETE')
+    envVars.OFFLINE_SIGNING_KEY = signing
     await report()
     await report()
     await report(401, { databaseId: id() })

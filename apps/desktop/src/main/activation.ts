@@ -175,6 +175,16 @@ export function activation(
       if (serverResume && (offline || data.readOnly))
         return { page: 'unavailable', error: 'restricted' }
       if ((action.op === 'continue' || serverResume) && !offline && !data.readOnly) {
+        const installer = !packaged && data.kind === 'SERVER' ? controlled : undefined
+        if (
+          installer &&
+          (!expires ||
+            expires <= checkedAt ||
+            !data.entitlements.offline ||
+            data.serverId !== data.deviceId ||
+            data.deploymentMode !== 'LOCAL')
+        )
+          return { page: 'unavailable', error: 'restricted' }
         setup = await configure(
           data,
           setup,
@@ -182,9 +192,7 @@ export function activation(
             await store.save({ ...registration, continued: true, setup: checkpoint })
           },
           progress,
-          !packaged && data.kind === 'SERVER'
-            ? controlled?.(data, registration.installationId)
-            : undefined,
+          installer?.(data, registration.installationId),
         )
       }
       // Allowlist every display field. No token, retry data or internal IDs cross IPC.
