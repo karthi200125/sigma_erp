@@ -5,7 +5,11 @@ on:
     branches: [main]
     paths:
       - 'apps/local-server/**'
-      - 'apps/desktop/src/main/setup.ts'
+      - 'apps/desktop/src/main/**'
+      - 'apps/cloud-api/tests/controlled.mjs'
+      - 'apps/cloud-api/tests/devices.test.ts'
+      - 'apps/cloud-api/src/devices/**'
+      - 'packages/db-postgres/migrations/**'
       - 'apps/desktop/src/setup.ts'
       - 'packages/db-sqlite/**'
       - '.github/workflows/sqlcipher.yml'
@@ -85,4 +89,7 @@ jobs:
         run: |
           pnpm exec tsup --config tsup.service.ts
           if ($LASTEXITCODE) { exit 1 }
-          ./windows/verify.ps1
+          Set-Location ../cloud-api
+          $env:SIGMA_SETUP_CI='1'
+          pnpm exec vitest run tests/devices.test.ts --maxWorkers=1 --reporter=verbose
+          exit $LASTEXITCODE

@@ -18,7 +18,7 @@ export const issues = {
     'A previous installation or recovery folder needs a review. Keep all existing files and contact support.',
   port: 'The local service port is in use. Ask an administrator to check the existing service.',
   protected:
-    'Independent key recovery is required before customer storage can be enabled. Keep this registration and resume with a qualified installer. Do not remove existing files.',
+    'Main Server setup requires an authorized installer. Keep this registration and all existing files. Customer setup is locked pending verified cloud recovery.',
   restricted: 'Reconnect and verify this registration before continuing.',
   interrupted: 'Setup stopped before completion. Resume to recheck the computer safely.',
   failed: 'Setup could not verify this step. Retry or contact support with the reference below.',

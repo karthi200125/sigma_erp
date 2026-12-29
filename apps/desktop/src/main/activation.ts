@@ -14,6 +14,10 @@ export function activation(
   progress: (phase: Progress) => void,
   packaged: boolean,
   cache?: Cache,
+  controlled?: (
+    workspace: DesktopWorkspace,
+    installationId: string,
+  ) => Parameters<typeof configure>[4],
 ) {
   let busy = false
   return async (action: Action): Promise<Screen> => {
@@ -167,7 +171,10 @@ export function activation(
                 : 'cloud'))
       )
         return { page: 'unavailable', error: 'restricted' }
-      if (action.op === 'continue' && !offline && !data.readOnly) {
+      const serverResume = data.kind === 'SERVER' && setup?.status === 'complete'
+      if (serverResume && (offline || data.readOnly))
+        return { page: 'unavailable', error: 'restricted' }
+      if ((action.op === 'continue' || serverResume) && !offline && !data.readOnly) {
         setup = await configure(
           data,
           setup,
@@ -175,6 +182,9 @@ export function activation(
             await store.save({ ...registration, continued: true, setup: checkpoint })
           },
           progress,
+          !packaged && data.kind === 'SERVER'
+            ? controlled?.(data, registration.installationId)
+            : undefined,
         )
       }
       // Allowlist every display field. No token, retry data or internal IDs cross IPC.

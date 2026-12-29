@@ -29,6 +29,7 @@ import { authenticate, identity } from '../src/auth/store'
 import { issue } from '../src/auth/sessions'
 
 it('isolates registration, retries, revocation, competing devices and trial activation', async () => {
+  if (env.SIGMA_SETUP_CI === '1' && env.SAREE_TEST_DATABASE_URL) throw Error('In-memory only')
   const url = env.SAREE_TEST_DATABASE_URL
   if (url && !new URL(url).pathname.startsWith('/saree_test_'))
     throw new Error('Disposable database required')
@@ -215,6 +216,32 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     await manage('revokeCode', { codeId: cancelled.codeId, reason: 'Cancelled' })
     await register(input(cancelled.code, 'SERVER'), 401)
     expect((await sub()).status).toBe('PENDING')
+    if (env.SIGMA_SETUP_CI === '1') {
+      if (!pg || env.RUNNER_ENVIRONMENT !== 'github-hosted' || env.RUNNER_OS !== 'Windows')
+        throw Error('Disposable Windows required')
+      envVars.SERVER_ENROLLMENT_ENABLED = 'true'
+      const harness = './controlled.mjs'
+      const { exercise } = await import(harness)
+      await exercise({
+        code: (await provision('SERVER')).code,
+        keys,
+        stage,
+        route: (path: string, init: RequestInit) => app.request(origin + path, init, envVars),
+        reserve: async (deviceId: string, bootstrap: string) => {
+          await db
+            .insert(s.serverEnrollments)
+            .values({
+              deviceId,
+              enrollmentHash: await s.digest('enroll:' + bootstrap),
+              expiresAt: new Date(Date.now() + 600000),
+            })
+        },
+      })
+      expect(await stage()).toBe('READY')
+      await manage('issue', { kind: 'SERVER' }, 409)
+      await manage('issue', { kind: 'DESKTOP' })
+      return
+    }
     const first = { ...(await provision('SERVER')), kind: 'COMPUTER' },
       second = { ...(await provision('SERVER')), kind: 'COMPUTER' }
     const race = await Promise.all([register(first, 0), register(second, 0)])

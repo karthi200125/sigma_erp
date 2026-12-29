@@ -4,7 +4,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { createLocalApp } from './app'
 import { developmentStorage } from './config'
-import { offlineBinding } from '@saree/api-contracts/devices'
+import { manifest, transport } from './controlled'
+import { machineSession } from './machine'
 import { provision } from './provision'
 
 // This entry is bundled only for disposable service tests. Do not ship the
@@ -21,22 +22,24 @@ function start() {
     throw Error()
   const root = join(process.env.ProgramData, 'SigmaERPIsolatedCI')
   const witness = join(root, 'test-restart-id')
-  const storage =
+  const config =
     typeof __CIPHER_CI__ !== 'undefined' && __CIPHER_CI__
-      ? provision(
-          root + '-Encrypted',
-          offlineBinding.parse(
-            JSON.parse(readFileSync(join(import.meta.dirname, 'ci-binding.json'), 'utf8')),
-          ),
-          'isolated',
+      ? manifest.parse(
+          JSON.parse(readFileSync(join(import.meta.dirname, 'ci-binding.json'), 'utf8')),
         )
-      : developmentStorage({
-          LOCAL_MODE: 'development',
-          LOCAL_DEPLOYMENT_MODE: 'LOCAL',
-          LOCAL_DEVICE_KIND: 'SERVER',
-          PORT: 3198,
-          DATA_DIR: root,
-        })
+      : undefined
+  if (config && existsSync(witness) && !existsSync(join(root + '-Encrypted', 'branch.sqlite')))
+    throw Error('RECOVERY_REQUIRED')
+  const encrypted = config ? provision(root + '-Encrypted', config.binding, 'isolated') : undefined
+  const storage = config
+    ? encrypted
+    : developmentStorage({
+        LOCAL_MODE: 'development',
+        LOCAL_DEPLOYMENT_MODE: 'LOCAL',
+        LOCAL_DEVICE_KIND: 'SERVER',
+        PORT: 3198,
+        DATA_DIR: root,
+      })
   if (!storage) throw Error()
   // Only the service account can open the CI database. Verify continuity
   // here instead of granting the runner access to the protected subdirectory.
@@ -51,17 +54,66 @@ function start() {
     !sqlite.prepare('SELECT 1 FROM ci_restart_probe WHERE id=?').get(readFileSync(witness, 'utf8'))
   )
     throw Error()
-  const app = createLocalApp({ storage, tokenHash: process.env.LOCAL_API_TOKEN_SHA256 })
-  const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 3198 }, () =>
-    console.log('SIGMA_LISTENING'),
-  )
+  function connect() {
+    if (!config || !encrypted) return
+    const { origin, send } = transport(config)
+    return machineSession(
+      encrypted,
+      encrypted.machineKey(),
+      config.keys,
+      origin,
+      send,
+      encrypted.bootstrap,
+    )
+  }
+  const session = connect()
+  const app = createLocalApp({
+    storage,
+    ...(session ? { authority: session.authority } : {}),
+    tokenHash: process.env.LOCAL_API_TOKEN_SHA256,
+  })
+  const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 3198 }, () => {
+    if (!session) {
+      console.log('SIGMA_LISTENING')
+      return
+    }
+    const verify = async () => {
+      const res = await fetch('http://127.0.0.1:3198/api/v1/ready', {
+        redirect: 'error',
+        signal: AbortSignal.timeout(2000),
+      })
+      return (
+        server.listening &&
+        res.ok &&
+        ((await res.json()) as { status?: string }).status === 'available'
+      )
+    }
+    void session
+      .connect(verify)
+      .catch(() => false)
+      .then((ok) => {
+        if (ok) {
+          console.log('SIGMA_LISTENING')
+          return
+        }
+        try {
+          writeFileSync(join(root, 'ci-failure.txt'), 'AUTHORIZATION', { flag: 'wx' })
+        } catch {
+          /* Preserve previous evidence. */
+        }
+        process.exitCode = 1
+        server.close()
+      })
+  })
   const stop = () => server.close()
   server.once('error', () => {
+    session?.stop()
     storage.close()
     process.exitCode = 1
     process.stdin.destroy()
   })
   server.once('close', () => {
+    session?.stop()
     storage.close()
     process.stdin.destroy()
   })

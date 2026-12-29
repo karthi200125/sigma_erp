@@ -4,7 +4,7 @@ import { steps, summary, type Checkpoint, type Issue, type Operation, type Summa
 import { preflight } from './preflight'
 
 type RunStep = (step: Operation) => Promise<Issue | undefined>
-// Fail closed until the encrypted installer and independent recovery are qualified.
+// Fail closed until the customer installer and cloud reconstruction are qualified.
 const installed: RunStep = async (step) => (step === 'check' ? preflight() : 'protected')
 export async function configure(
   data: DesktopWorkspace,

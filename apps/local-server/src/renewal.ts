@@ -69,13 +69,13 @@ export function renewal(
   }
   const refresh = () => send({ ...scope, action: 'refresh' }, credential)
   let timer: ReturnType<typeof setTimeout> | undefined
-  function start() {
+  function start(initialDelay = 0) {
     if (timer || stopped) return
     const poll = async () => {
       const ok = await refresh().catch(() => false)
       if (!stopped) timer = setTimeout(() => void poll(), ok ? 900000 : 30000)
     }
-    timer = setTimeout(() => void poll(), 0)
+    timer = setTimeout(() => void poll(), initialDelay)
   }
   return {
     start,

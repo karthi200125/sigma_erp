@@ -57,9 +57,9 @@ try {
         & $vaultExe open
         if ($LASTEXITCODE -ne 5) { throw 'Caller outside the service identity' }
         $global:LASTEXITCODE = 0
-        $identity = @{kind='SERVER';deploymentMode='LOCAL'}
-        foreach ($key in 'companyId','branchId','deviceId','installationId','licenseId') { $identity[$key] = [guid]::NewGuid().ToString() }
-        $identity | ConvertTo-Json | Set-Content (Join-Path $root 'dist\ci-binding.json') -Encoding ascii
+        $phase = 'trusted one-time reservation'
+        $config = [Console]::ReadLine() | ConvertFrom-Json
+        if ($config.bootstrap -cnotmatch '^[a-f0-9]{64}
     }
     $phase = 'first start'
     Start-Service $name
@@ -73,6 +73,10 @@ try {
     if ($server.StartName -ne $account -or $server.StartMode -ne 'Auto') { throw 'Incorrect service identity' }
     $witness = Join-Path $data 'test-restart-id'
     $created = (Get-FileHash $witness).Hash
+    if ($env:SIGMA_CIPHER_CI -eq '1') {
+        Write-Output 'SIGMA_CONTROL_READY'
+        if ([Console]::ReadLine() -ne 'restart') { throw 'Missing desktop acknowledgement' }
+    }
     $phase = 'duplicate start'
     & sc.exe start $name
     if ($LASTEXITCODE -ne 1056) { throw 'Expected duplicate start rejection' }
@@ -84,6 +88,74 @@ try {
     Start-Sleep -Seconds 6
     Assert-ServiceReady
     if ((Get-CimInstance Win32_Service -Filter "Name='$name'").ProcessId -eq $server.ProcessId) { throw 'Host did not recover' }
+    if ($env:SIGMA_CIPHER_CI -eq '1') {
+        Write-Output 'SIGMA_CONTROL_OFFLINE'
+        if ([Console]::ReadLine() -ne 'online') { throw 'Missing online acknowledgement' }
+    }
+    $phase = 'stop and restart'
+    Stop-Service $name
+    Start-Service $name
+    Assert-ServiceReady
+    if ((Get-FileHash $witness).Hash -ne $created) { throw 'Database replaced' }
+    if ((Get-FileHash $vault).Hash -ne $before) { throw 'Machine vault replaced' }
+} finally {
+    Stop-Service $name -ErrorAction SilentlyContinue
+    Invoke-ServiceControl delete $name
+}
+if (!(Test-Path $witness) -or !(Test-Path $vault)) { throw 'Uninstall removed recovery evidence' }
+Write-Output 'Service installation, duplicate prevention, recovery, restart and removal passed.'
+) { throw 'Missing reservation' }
+        $reservation = $encrypted + '-Enrollment'
+        if (Test-Path $reservation) { throw 'Existing reservation' }
+        New-Item -ItemType Directory -Path $reservation | Out-Null
+        & icacls.exe $reservation /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F'
+        if ($LASTEXITCODE) { throw 'Reservation ACL failure' }
+        $sid = ([Security.Principal.NTAccount]::new($account)).Translate([Security.Principal.SecurityIdentifier])
+        $entropy = [byte[]]::new($sid.BinaryLength)
+        $sid.GetBinaryForm($entropy,0)
+        $plain = [Text.Encoding]::ASCII.GetBytes($config.bootstrap)
+        try {
+            $sealed = [Security.Cryptography.ProtectedData]::Protect($plain,$entropy,[Security.Cryptography.DataProtectionScope]::LocalMachine)
+            [IO.File]::WriteAllBytes((Join-Path $reservation 'bootstrap.dpapi'),$sealed)
+        } finally { [Array]::Clear($plain,0,$plain.Length) }
+        & icacls.exe $reservation /grant:r ($account + ":(OI)(CI)RX")
+        if ($LASTEXITCODE) { throw 'Reservation grant failed' }
+        & icacls.exe $reservation /remove:g '*S-1-5-32-544'
+        if ($LASTEXITCODE) { throw 'Reservation isolation failed' }
+        $config.manifest | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $root 'dist\ci-binding.json') -Encoding ascii
+        $config = $null
+    }
+    $phase = 'first start'
+    Start-Service $name
+    Assert-ServiceReady
+    $phase = 'readiness and access controls'
+    $vault = Join-Path $data 'local-access.dpapi'
+    $before = (Get-FileHash $vault).Hash
+    $denied = Invoke-WebRequest http://127.0.0.1:3198/api/v1/local/storage -SkipHttpErrorCheck
+    if ($denied.StatusCode -ne 401) { throw 'Storage access was not protected' }
+    $server = Get-CimInstance Win32_Service -Filter "Name='$name'"
+    if ($server.StartName -ne $account -or $server.StartMode -ne 'Auto') { throw 'Incorrect service identity' }
+    $witness = Join-Path $data 'test-restart-id'
+    $created = (Get-FileHash $witness).Hash
+    if ($env:SIGMA_CIPHER_CI -eq '1') {
+        Write-Output 'SIGMA_CONTROL_READY'
+        if ([Console]::ReadLine() -ne 'restart') { throw 'Missing desktop acknowledgement' }
+    }
+    $phase = 'duplicate start'
+    & sc.exe start $name
+    if ($LASTEXITCODE -ne 1056) { throw 'Expected duplicate start rejection' }
+    $global:LASTEXITCODE = 0
+    $phase = 'child recovery'
+    $child = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($server.ProcessId) AND Name='node.exe'")
+    if ($child.Count -ne 1 -or $child[0].ExecutablePath -ne (Join-Path $root 'node.exe')) { throw 'Unexpected worker' }
+    Stop-Process -Id $child[0].ProcessId -Force
+    Start-Sleep -Seconds 6
+    Assert-ServiceReady
+    if ((Get-CimInstance Win32_Service -Filter "Name='$name'").ProcessId -eq $server.ProcessId) { throw 'Host did not recover' }
+    if ($env:SIGMA_CIPHER_CI -eq '1') {
+        Write-Output 'SIGMA_CONTROL_OFFLINE'
+        if ([Console]::ReadLine() -ne 'online') { throw 'Missing online acknowledgement' }
+    }
     $phase = 'stop and restart'
     Stop-Service $name
     Start-Service $name

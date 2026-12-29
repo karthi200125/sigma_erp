@@ -29,7 +29,7 @@ function load(dir: string) {
 
 export function derive(
   master: Buffer,
-  purpose: 'database' | 'document' | 'attachment' | 'backup' | 'provisioning',
+  purpose: 'database' | 'document' | 'attachment' | 'backup' | 'provisioning' | 'machine',
   salt: Buffer = Buffer.alloc(0),
 ) {
   if (!Buffer.isBuffer(master) || master.length !== 32) throw Error('KEY_REQUIRED')

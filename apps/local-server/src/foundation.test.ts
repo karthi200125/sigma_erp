@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync } from 'no
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import Database from 'better-sqlite3'
+import { machineSession } from './machine'
 import { renewal } from './renewal'
 import { cipherProvider } from './cipher'
 import { seal, unseal } from './artifacts'
@@ -122,7 +123,7 @@ function fixture(cipher?: ReturnType<typeof cipherProvider>) {
     expectedRevision: 0,
     payload: { amount: exactDecimal.parse('9007199254740993.12') },
   })
-  return { start, binding, event, scope, dir, issue, now, set: (v: number) => (utc = v) }
+  return { start, binding, event, scope, dir, issue, now, keys, set: (v: number) => (utc = v) }
 }
 it.each(process.env.SIGMA_CIPHER_CI === '1' ? ['SQLite', 'SQLCipher'] : ['SQLite'])(
   '%s commits exact values and ordered events atomically across retries, snapshots and restarts',
@@ -270,4 +271,80 @@ it('leaves foreign, corrupt and mismatched files untouched and refuses storage f
     expect(readFileSync(file)).toEqual(data)
   }
   expect(() => exactDecimal.parse(0.1)).toThrow()
+}, 60000)
+
+it('recovers interrupted activation and readiness, then enforces cached grant and durable denial', async () => {
+  const f = fixture(),
+    key = randomBytes(32),
+    bootstrap = randomBytes(32).toString('hex')
+  let mode: 'normal' | 'offline' | 'deny' = 'normal',
+    reserved = '',
+    completion = '',
+    time = f.now
+  const request: typeof fetch = async (_, init) => {
+    if (mode === 'offline') return new Response(null, { status: 503 })
+    const cmd = JSON.parse(String(init?.body))
+    const secret = new Headers(init?.headers).get('Authorization')!.slice(8)
+    if (cmd.action === 'enroll' && !reserved && secret === bootstrap) {
+      reserved = cmd.credentialHash
+      throw Error('Lost enrollment response')
+    }
+    if (
+      mode === 'deny' ||
+      createHash('sha256')
+        .update('service:' + secret)
+        .digest('hex') !== reserved
+    )
+      return new Response(null, { status: 401 })
+    if (cmd.action === 'ready') {
+      if (!completion) {
+        completion = cmd.completionId
+        throw Error('Lost completion response')
+      }
+      if (cmd.completionId !== completion) return new Response(null, { status: 401 })
+    }
+    const serverTime = ++time
+    return Response.json({
+      serverTime,
+      ready: !!completion,
+      offlineLicense: f.issue({ issuedAt: serverTime }),
+    })
+  }
+  function start() {
+    const { storage } = f.start()
+    const machine = machineSession(
+      storage,
+      Buffer.from(key),
+      f.keys,
+      'https://example.org',
+      request,
+      () => bootstrap,
+    )
+    return {
+      machine,
+      close() {
+        machine.stop()
+        storage.close()
+      },
+    }
+  }
+  for (const phase of ['normal', 'offline', 'deny', 'offline'] as const) {
+    mode = phase
+    const { machine, close } = start()
+    try {
+      const allowed = phase === 'normal' || (phase === 'offline' && time > 0)
+      expect(await machine.connect(async () => true)).toBe(allowed)
+      expect(!!(await machine.authority.current())).toBe(allowed)
+    } finally {
+      close()
+    }
+    if (phase === 'deny') time = -1
+  }
+  const path = join(f.dir, 'machine.enc')
+  const bytes = readFileSync(path)
+  expect(bytes.includes(bootstrap)).toBe(false)
+  bytes[40] = bytes[40]! ^ 1
+  writeFileSync(path, bytes)
+  expect(start).toThrow('ARTIFACT_INVALID')
+  key.fill(0)
 }, 60000)

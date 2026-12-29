@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { offlineBinding, type OfflineBinding } from '@saree/api-contracts/devices'
 import { authority } from '@saree/db-sqlite'
-import { cipherProvider, nativeRoot } from './cipher'
+import { cipherProvider, nativeRoot, derive } from './cipher'
 import { publish, seal, unseal } from './artifacts'
 import { openStorage, prepareRoot } from './storage'
 
@@ -122,6 +122,12 @@ export function provision(root: string, binding: OfflineBinding, mode: 'customer
   if (root !== join(process.env.ProgramData, 'SigmaERPIsolatedCI-Encrypted') || !existsSync(root))
     throw Error('KEY_ACCESS')
   const dir = prepareRoot(root)
+  const anchor = join(process.env.ProgramData, 'SigmaERPIsolatedCI', 'database.anchor')
+  if (
+    existsSync(anchor) &&
+    ['master.dpapi', 'branch.sqlite', 'provisioned'].some((name) => !existsSync(join(dir, name)))
+  )
+    throw Error('RECOVERY_REQUIRED')
   return withMaster(dir, binding, machine, (key) => {
     const provider = cipherProvider(key)
     try {
@@ -136,8 +142,34 @@ export function provision(root: string, binding: OfflineBinding, mode: 'customer
           publish(marker, seal(key, 'provisioning', binding.deviceId, Buffer.from(id)))
         if (unseal(key, 'provisioning', binding.deviceId, readFileSync(marker)).toString() !== id)
           throw Error('RECOVERY_REQUIRED')
+        if (!existsSync(anchor))
+          publish(anchor, seal(key, 'provisioning', 'machine:' + binding.deviceId, Buffer.from(id)))
+        if (
+          unseal(
+            key,
+            'provisioning',
+            'machine:' + binding.deviceId,
+            readFileSync(anchor),
+          ).toString() !== id
+        )
+          throw Error('RECOVERY_REQUIRED')
         return {
           ...storage,
+          machineKey: () =>
+            withMaster(dir, binding, machine, (master) => derive(master, 'machine')),
+          bootstrap() {
+            const bytes = machine(
+              'open',
+              readFileSync(join(dir + '-Enrollment', 'bootstrap.dpapi')),
+            )
+            try {
+              if (bytes.length !== 64 || !/^[a-f0-9]{64}$/.test(bytes.toString()))
+                throw Error('KEY_ACCESS')
+              return bytes.toString()
+            } finally {
+              bytes.fill(0)
+            }
+          },
           close() {
             storage.close()
             provider.destroy()
