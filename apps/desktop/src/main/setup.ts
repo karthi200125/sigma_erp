@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import type { DesktopWorkspace } from '@saree/api-client'
+import type { DesktopWorkspace } from '@saree/api-contracts/devices'
 import { steps, summary, type Checkpoint, type Issue, type Operation, type Summary } from '../setup'
 import { preflight } from './preflight'
 

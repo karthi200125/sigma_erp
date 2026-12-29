@@ -4,6 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { it, expect } from 'vitest'
 import Database from 'better-sqlite3'
+import { configure } from '../../desktop/src/main/setup'
+import { authority } from '@saree/db-sqlite'
+import { withMaster, type Protector } from './provision'
+import { seal, unseal } from './artifacts'
 import { cipherProvider } from './cipher'
 import { openStorage, integrity } from './storage'
 
@@ -85,6 +89,84 @@ windows(
     }
   },
   120000,
+)
+
+windows(
+  'rechecks encrypted storage after setup interruption without reporting readiness',
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sigma-resume-'))
+    const wrapping = randomBytes(32)
+    const protect: Protector = (op, b) =>
+      op === 'seal' ? seal(wrapping, 'backup', 'test', b) : unseal(wrapping, 'backup', 'test', b)
+    const workspace = {
+      ...binding,
+      serverId: binding.deviceId,
+      company: 'Test',
+      companyCode: 'T',
+      branch: 'Main',
+      plan: 'Test',
+      subscription: 'ACTIVE',
+      readOnly: false,
+      ends: new Date(Date.now() + 60000).toISOString(),
+      entitlements: {
+        maxBranches: 1,
+        maxEmployees: 1,
+        maxDevices: 1,
+        storageMB: 1,
+        offline: true,
+        mobile: false,
+        modules: '',
+      },
+    } as const
+    const databases: string[] = []
+    let saved: Parameters<typeof configure>[1]
+    const run = () =>
+      configure(
+        workspace,
+        saved,
+        async (state) => {
+          saved = state
+        },
+        () => {},
+        async (step) => {
+          if (step === 'storage')
+            withMaster(dir, binding, protect, (key) => {
+              const provider = cipherProvider(key)
+              try {
+                const storage = openStorage(dir, binding, provider)
+                try {
+                  databases.push(storage.db.select().from(authority).get()!.databaseId)
+                } finally {
+                  storage.close()
+                }
+              } finally {
+                provider.destroy()
+              }
+            })
+          if (step === 'database' && databases.length === 1) return 'interrupted'
+          if (step === 'service') return 'protected'
+          return undefined
+        },
+      )
+    try {
+      const first = await run()
+      expect(first).toMatchObject({ status: 'failed', step: 'database', issue: 'interrupted' })
+      const vault = readFileSync(join(dir, 'master.dpapi'))
+      expect(await run()).toMatchObject({
+        reference: first.reference,
+        status: 'failed',
+        step: 'service',
+        issue: 'protected',
+      })
+      expect(databases).toHaveLength(2)
+      expect(databases[1]).toBe(databases[0])
+      expect(readFileSync(join(dir, 'master.dpapi'))).toEqual(vault)
+    } finally {
+      wrapping.fill(0)
+      rmSync(dir, { recursive: true, force: true, maxRetries: 4 })
+    }
+  },
+  60000,
 )
 
 windows(

@@ -1,11 +1,23 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
 
 // Isolated qualification build only. No caller-specified identities or paths.
 static class Vault {
+    // Services have no console. Use only the inherited binary pipe handles.
+    [DllImport("kernel32.dll")]
+    static extern IntPtr GetStdHandle(int id);
+    [DllImport("kernel32.dll")]
+    static extern uint GetFileType(SafeFileHandle handle);
+    static FileStream Pipe(int id, FileAccess access) {
+        var handle = new SafeFileHandle(GetStdHandle(id), false);
+        if (handle.IsInvalid || GetFileType(handle) != 3) throw new IOException();
+        return new FileStream(handle, access, 1, false);
+    }
     static int Main(string[] args) {
         try {
             var sid = WindowsIdentity.GetCurrent().User;
@@ -22,7 +34,7 @@ static class Vault {
             if (args.Length != 1 || (args[0] != "seal" && args[0] != "open")) return 2;
             // Windows child-process pipes can remain open until the child exits.
             // Read one bounded frame without waiting for EOF.
-            using (var stream = Console.OpenStandardInput()) {
+            using (var stream = Pipe(-10, FileAccess.Read)) {
                 var header = new byte[4];
                 ReadFully(stream, header);
                 int size = BitConverter.ToInt32(header, 0);
@@ -34,12 +46,13 @@ static class Vault {
                     byte[] output = args[0] == "seal"
                         ? ProtectedData.Protect(data, entropy, DataProtectionScope.LocalMachine)
                         : ProtectedData.Unprotect(data, entropy, DataProtectionScope.LocalMachine);
-                    try { Console.OpenStandardOutput().Write(output, 0, output.Length); }
+                    try { using (var pipe = Pipe(-11, FileAccess.Write)) pipe.Write(output, 0, output.Length); }
                     finally { Array.Clear(output, 0, output.Length); }
                 } finally { Array.Clear(data, 0, data.Length); }
             }
             return 0;
         } catch (CryptographicException) { return 7; }
+          catch (EndOfStreamException) { return 9; }
           catch (IOException) { return 8; }
           catch { return 1; }
     }

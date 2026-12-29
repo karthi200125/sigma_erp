@@ -35,6 +35,7 @@ const machine: Protector = (op, input) => {
         6: 'VAULT_ACL',
         7: 'VAULT_DPAPI',
         8: 'VAULT_PIPE',
+        9: 'VAULT_EOF',
       }
       throw Error(reasons[result.status ?? 1] ?? 'VAULT_FAILURE')
     }

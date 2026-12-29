@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'apps/local-server/**'
+      - 'apps/desktop/src/main/setup.ts'
+      - 'apps/desktop/src/setup.ts'
       - 'packages/db-sqlite/**'
       - '.github/workflows/sqlcipher.yml'
       - 'pnpm-lock.yaml'

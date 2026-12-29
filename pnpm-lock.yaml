@@ -172,6 +172,9 @@ importers:
       '@saree/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@saree/api-contracts':
+        specifier: workspace:*
+        version: link:../../packages/api-contracts
       '@saree/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens

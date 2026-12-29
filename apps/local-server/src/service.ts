@@ -86,6 +86,7 @@ try {
       'VAULT_ACL',
       'VAULT_DPAPI',
       'VAULT_PIPE',
+      'VAULT_EOF',
       'VAULT_FAILURE',
       'KEY_PROTECTION',
       'KEY_BINDING',

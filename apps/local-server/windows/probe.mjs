@@ -1,3 +1,4 @@
+import { throws } from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { randomBytes } from 'node:crypto'
 import { resolve } from 'node:path'
@@ -6,6 +7,7 @@ const addon = createRequire(import.meta.url)(
   resolve('.turbo/sqlcipher/native/sigma_sqlcipher.node'),
 )
 if (addon.sigmaKeyABI !== 1) throw Error('Unqualified driver')
+throws(() => new Database(':memory:', { nativeBinding: addon }), /SQLCIPHER_KEY_REQUIRED/)
 const key = randomBytes(32)
 const nativeBinding = {
   ...addon,

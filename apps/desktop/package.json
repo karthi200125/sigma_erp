@@ -16,6 +16,7 @@
     "react": "19.1.0",
     "@saree/design-tokens": "workspace:*",
     "@saree/api-client": "workspace:*",
+    "@saree/api-contracts": "workspace:*",
     "@tanstack/react-query": "^5",
     "zustand": "^5",
     "react-hook-form": "^7",
