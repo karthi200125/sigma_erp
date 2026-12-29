@@ -1,10 +1,11 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
-import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, readdirSync, linkSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { offlineBinding, type OfflineBinding } from '@saree/api-contracts/devices'
+import { authority } from '@saree/db-sqlite'
 import { cipherProvider, nativeRoot } from './cipher'
-import { publish } from './artifacts'
+import { publish, seal, unseal } from './artifacts'
 import { openStorage, prepareRoot } from './storage'
 
 export type Protector = (operation: 'open' | 'seal', input: Buffer) => Buffer
@@ -30,6 +31,27 @@ export function withMaster<T>(
   if (binding.kind !== 'SERVER' || binding.deploymentMode !== 'LOCAL') throw Error('NOT_AUTHORITY')
   const scope = createHash('sha256').update(JSON.stringify(binding)).digest()
   const path = join(root, 'master.dpapi')
+  // A crash can leave either the flushed encrypted temporary file or two
+  // links to it. Only a single authenticated, matching candidate can resume.
+  const files = readdirSync(root)
+  const pending = files.filter((name) => /^master\.dpapi\.[\da-f-]{36}\.pending$/.test(name))
+  if (pending.length === 1 && files.length === (existsSync(path) ? 2 : 1)) {
+    const temp = join(root, pending[0]!)
+    const stat = lstatSync(temp, { bigint: true })
+    if (!stat.isFile() || stat.size > 4096n || !stat.ino) throw Error('KEY_ACCESS')
+    const candidate = protect('open', readFileSync(temp))
+    try {
+      if (candidate.length !== 64 || !timingSafeEqual(scope, candidate.subarray(0, 32)))
+        throw Error('KEY_BINDING')
+      if (!existsSync(path)) linkSync(temp, path)
+      const active = lstatSync(path, { bigint: true })
+      if (!active.isFile() || active.ino !== stat.ino || active.nlink !== 2n)
+        throw Error('KEY_ACCESS')
+      unlinkSync(temp)
+    } finally {
+      candidate.fill(0)
+    }
+  }
   if (!existsSync(path)) {
     if (readdirSync(root).length) throw Error('RECOVERY_REQUIRED')
     const plain = Buffer.alloc(64)
@@ -78,7 +100,12 @@ export function provision(root: string, binding: OfflineBinding, mode: 'customer
       if (existsSync(marker) && !existsSync(database)) throw Error('RECOVERY_REQUIRED')
       const storage = openStorage(dir, binding, provider)
       try {
-        if (!existsSync(marker)) publish(marker, Buffer.from('v1'))
+        const id = storage.db.select().from(authority).get()?.databaseId
+        if (!id) throw Error('UNBOUND_DATABASE')
+        if (!existsSync(marker))
+          publish(marker, seal(key, 'provisioning', binding.deviceId, Buffer.from(id)))
+        if (unseal(key, 'provisioning', binding.deviceId, readFileSync(marker)).toString() !== id)
+          throw Error('RECOVERY_REQUIRED')
         return {
           ...storage,
           close() {

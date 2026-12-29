@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, renameSync, linkSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { randomBytes, randomUUID, createHash } from 'node:crypto'
@@ -70,6 +70,11 @@ it('resumes with the original key and refuses missing, corrupt or foreign vaults
       )
     const vault = join(dir, 'master.dpapi')
     const old = readFileSync(vault)
+    const pending = vault + '.' + id() + '.pending'
+    renameSync(vault, pending)
+    expect(attempt() === original).toBe(true)
+    linkSync(vault, pending)
+    expect(attempt() === original).toBe(true)
     expect(() =>
       withMaster(
         dir,

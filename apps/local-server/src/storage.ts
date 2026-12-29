@@ -166,6 +166,21 @@ function snapshot(sqlite: Native, root: string, cipher?: CipherProvider) {
   }
 }
 
+function checkBinding(
+  row: typeof schema.authority.$inferSelect | undefined,
+  binding?: OfflineBinding,
+) {
+  if (
+    !row ||
+    !binding ||
+    row.companyId !== binding.companyId ||
+    row.branchId !== binding.branchId ||
+    row.serverId !== binding.deviceId ||
+    row.installationId !== binding.installationId ||
+    row.licenseId !== binding.licenseId
+  )
+    throw Error('BINDING_MISMATCH')
+}
 export function openStorage(input: string, binding?: OfflineBinding, cipher?: CipherProvider) {
   if (cipher && !binding) throw Error('NOT_AUTHORITY')
   if (binding) {
@@ -201,35 +216,16 @@ export function openStorage(input: string, binding?: OfflineBinding, cipher?: Ci
         snapshot(sqlite, root)
       }
     }
+    const db = drizzle(sqlite, { schema })
+    if (existing && cipher) checkBinding(db.select().from(schema.authority).get(), binding)
     if (sqlite.pragma('journal_mode = WAL', { simple: true }) !== 'wal')
       throw new Error('WAL_REQUIRED')
-    const db = drizzle(sqlite, { schema })
-    if (existing && cipher && binding) {
-      const prior = db.select().from(schema.authority).get()
-      if (
-        !prior ||
-        prior.companyId !== binding?.companyId ||
-        prior.branchId !== binding.branchId ||
-        prior.serverId !== binding.deviceId ||
-        prior.installationId !== binding.installationId ||
-        prior.licenseId !== binding.licenseId
-      )
-        throw Error('BINDING_MISMATCH')
-    }
     migrate(db, { migrationsFolder })
     sqlite
       .transaction(() => {
         const row = db.select().from(schema.authority).get()
         if (row) {
-          if (
-            !binding ||
-            row.companyId !== binding.companyId ||
-            row.branchId !== binding.branchId ||
-            row.serverId !== binding.deviceId ||
-            row.installationId !== binding.installationId ||
-            row.licenseId !== binding.licenseId
-          )
-            throw new Error('BINDING_MISMATCH')
+          checkBinding(row, binding)
         } else if (binding) {
           if (existing) throw new Error('UNBOUND_DATABASE')
           db.insert(schema.authority)

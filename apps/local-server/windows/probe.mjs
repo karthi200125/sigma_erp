@@ -29,7 +29,11 @@ try {
     'cipher_page_size',
   ].map((name) => db.pragma(name, { simple: true }))
   console.log('::notice::SQLCipher ' + values.join(' / '))
-  if (values[0] !== '4.22.0 community' || String(values[1]) !== '1')
+  if (
+    values[0] !== '4.22.0 community' ||
+    String(values[1]) !== '1' ||
+    !String(values[3]).startsWith('OpenSSL 3.5.10 ')
+  )
     throw Error('Provider check failed')
 } finally {
   db.close()

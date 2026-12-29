@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:
 import { writeFileSync, linkSync, unlinkSync } from 'node:fs'
 import { derive } from './cipher'
 
-type Purpose = 'document' | 'attachment' | 'backup'
+type Purpose = 'document' | 'attachment' | 'backup' | 'provisioning'
 const version = Buffer.from('SGM1')
 function aad(purpose: Purpose, identity: string) {
   if (!identity) throw Error('ARTIFACT_ID_REQUIRED')
