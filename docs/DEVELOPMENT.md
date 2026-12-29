@@ -89,3 +89,7 @@ Use the [exact disposable Windows commands](LOCAL_SERVER.md) for local database 
 ## Phase 2.5.2
 
 Verify automatic setup with temporary profiles and the disposable hosted Windows workflow. Never install the CI service on a development or customer machine. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).
+
+## Phase 2.5.2A
+
+Use the SQLCipher qualification workflow for a Windows x64 native build, encrypted storage tests, performance comparison and service-account verification. The normal workspace suite does not require native build tools. See [SQLCipher implementation and verification](SQLCIPHER.md).

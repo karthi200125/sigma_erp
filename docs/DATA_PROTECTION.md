@@ -16,3 +16,7 @@ Authorize Main Server replacement, fence the former writer, recover encryption k
 ## Windows protection
 
 Monitor antivirus and firewall health, including Microsoft Defender and supported third-party protection. Warn when disabled or outdated. Never disable antivirus or add broad exclusions. Antivirus, synchronization and backups each have limitations. Transactions may be lost when all unsynchronized copies are destroyed.
+
+## Phase 2.5.2A
+
+Local encrypted snapshots retain the database key. Portable artifact protection separates purposes and authenticates identity. A separate recovery envelope and restore drill are mandatory before any customer use. See [SQLCipher implementation and verification](SQLCIPHER.md).

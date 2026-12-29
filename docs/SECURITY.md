@@ -73,3 +73,7 @@ The [loopback service](LOCAL_SERVER.md) separates liveness, bearer-protected dia
 ## Phase 2.5.2
 
 Service authentication is independent from desktop authentication. Protect machine DPAPI blobs with service-only ACLs. Do not provision customers with the test driver, test host or CI build. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).
+
+## Phase 2.5.2A
+
+The isolated service binds machine DPAPI to its virtual account with restrictive ACLs. Customer access remains disabled pending independent recovery. Never use the ordinary addon for encrypted storage. See [SQLCipher implementation and verification](SQLCIPHER.md).

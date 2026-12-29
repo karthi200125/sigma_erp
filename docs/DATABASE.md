@@ -86,3 +86,7 @@ SQLite migration 0002_local_foundation adds the singleton local_authority bindin
 ## Phase 2.5.2
 
 Migration 0008_server_enrollment adds server_enrollments keyed by device with single-use enrollment, service credential hashes and unique completion and database identifiers. Disposable tests only. Do not apply to staging without approval. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).
+
+## Phase 2.5.2A
+
+The SQLCipher adapter reuses the existing SQLite migration journal, schema, exclusivity, outbox and identity binding. It checkpoints WAL and verifies a ciphertext snapshot. No new migration or automatic conversion. See [SQLCipher implementation and verification](SQLCIPHER.md).

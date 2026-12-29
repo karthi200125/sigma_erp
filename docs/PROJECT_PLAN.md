@@ -64,3 +64,7 @@ Implemented the development [loopback storage and authorization foundation](LOCA
 ## Phase 2.5.2
 
 Partial delivery. Deployment-aware setup and service verification are in development. Close only after SQLCipher, independent recovery, machine enrollment, signed installation and end-to-end readiness pass. LAN pairing has not started. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).
+
+## Phase 2.5.2A
+
+SQLCipher integration is isolated to qualification. Independent key recovery and complete customer provisioning remain outstanding. Do not enable staging enrollment or readiness enforcement. See [SQLCipher implementation and verification](SQLCIPHER.md).

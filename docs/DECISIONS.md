@@ -88,3 +88,7 @@ Approved a disabled-by-default REQUIRE_MAIN_SERVER_READY gate until Phase 2.5.2 
 ## Phase 2.5.2
 
 Approved SQLCipher Community as the target with protected service keys and independent recovery. Approved the .NET Framework service host with bundled Node under Program Files, virtual account and isolated CI verification. Approved service-specific enrollment with disposable migration testing. Customer storage and both staging gates remain disabled. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).
+
+## Phase 2.5.2A
+
+Use the approved SQLCipher Community provider through the existing better-sqlite3 interface, with the Windows service handling keys. Preserve the customer lock until independent key recovery is proven. See [SQLCipher implementation and verification](SQLCIPHER.md).

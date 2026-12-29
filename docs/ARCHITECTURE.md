@@ -64,3 +64,7 @@ The [local server](LOCAL_SERVER.md) owns one database per local branch across si
 ## Phase 2.5.2
 
 Windows SCM hosts a fixed Node payload in isolated verification. The Electron vault records setup progress. Only the service identity can report readiness. Release packaging and secure enrollment delivery remain blocked. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).
+
+## Phase 2.5.2A
+
+The Node service owns a dedicated SQLCipher native addon. Electron shares neither the module nor key material. Qualification keeps the recovery prerequisite closed. See [SQLCipher implementation and verification](SQLCIPHER.md).
