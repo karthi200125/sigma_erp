@@ -1,0 +1,59 @@
+name: SQLCipher qualification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/local-server/**'
+      - 'packages/db-sqlite/**'
+      - '.github/workflows/sqlcipher.yml'
+      - 'pnpm-lock.yaml'
+permissions:
+  contents: read
+jobs:
+  source:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          bash apps/local-server/windows/cipher-source.sh > "$RUNNER_TEMP/source.log" 2>&1 || {
+            echo "::error::$(tail -c 650 "$RUNNER_TEMP/source.log" | tr '\n' ' ')"
+            exit 1
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amalgamation
+          path: .turbo/sqlcipher/source
+          retention-days: 1
+  cipher:
+    runs-on: windows-2022
+    needs: source
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.14.0'
+      - uses: pnpm/action-setup@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: amalgamation
+          path: .turbo/sqlcipher/source
+      - uses: actions/cache@v4
+        with:
+          path: .turbo/sqlcipher/crypto
+          key: openssl-static-x64-3.5.10-${{ hashFiles('apps/local-server/windows/build-cipher.ps1') }}
+      - run: pnpm install --frozen-lockfile
+      - name: Build static SQLCipher driver
+        shell: pwsh
+        run: |
+          try {
+            ./apps/local-server/windows/build-cipher.ps1 *> "$env:RUNNER_TEMP/native.log"
+          } catch {
+            Write-Output "::error::Build failed at $($_.InvocationInfo.ScriptLineNumber) $($_.Exception.Message)"
+            Get-Content "$env:RUNNER_TEMP/native.log" -Tail 12 | ForEach-Object { Write-Output "::error::$_" }
+            exit 1
+          }
+      - name: Verify SQLCipher ABI and keyed open
+        run: node apps/local-server/windows/probe.mjs
