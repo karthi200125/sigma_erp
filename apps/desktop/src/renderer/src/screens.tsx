@@ -10,6 +10,7 @@ import {
   LoaderCircle,
   type LucideIcon,
 } from 'lucide-react'
+import { operations, issues, steps, type Summary } from '../../setup'
 import type { Details, Progress, Screen } from '../../bridge'
 
 const messages = {
@@ -82,9 +83,10 @@ export function Checking({ phase }: { phase: Progress }) {
     <div role="status">
       <Heading
         icon={LoaderCircle}
-        title={messages[phase]}
+        title={typeof phase === 'string' ? messages[phase] : operations[phase.step]}
         description="Please keep Sigma ERP open."
       />
+      {typeof phase !== 'string' && <SetupStatus state={phase} active />}
     </div>
   )
 }
@@ -193,18 +195,35 @@ export function Activate({
 export function Workspace({
   details: d,
   pending,
+  setup,
   next,
 }: {
   details: Details
   pending: boolean
+  setup?: Summary | undefined
   next: () => void
 }) {
   const server = d.kind === 'SERVER'
-  const setup = server
+  const [login, setLogin] = useState(false)
+  const complete =
+    setup?.mode === 'cloud' && setup.status === 'complete' && !d.readOnly && !d.offline
+  const waiting = setup?.status === 'waiting'
+  const description = server
     ? 'Main Server registered. Local database setup is incomplete on this computer.'
     : d.deploymentMode === 'LOCAL'
       ? 'Connection to your local branch server is pending.'
       : 'Cloud workspace setup is pending.'
+  if (login && complete)
+    return (
+      <>
+        <Heading
+          icon={MonitorCog}
+          title="Owner login"
+          description="Owner authentication is not available yet. No one is signed in."
+        />
+        <button onClick={() => setLogin(false)}>Back to setup</button>
+      </>
+    )
   const rows = [
     ['Company', d.company],
     ['Company code', d.companyCode],
@@ -232,10 +251,20 @@ export function Workspace({
     <>
       <Heading
         icon={pending ? MonitorCog : CheckCircle2}
-        title={pending ? 'Setup pending' : 'Activation successful'}
+        title={
+          complete
+            ? 'Setup successful'
+            : waiting
+              ? 'Connection pending'
+              : pending
+                ? 'Setup pending'
+                : 'Activation successful'
+        }
         description={
           pending
-            ? setup + ' This step is unavailable in this version.'
+            ? complete
+              ? 'Your authorized workspace is configured.'
+              : description
             : 'Review the registration details for this computer.'
         }
       />
@@ -257,15 +286,18 @@ export function Workspace({
           </div>
         ))}
       </dl>
-      <button onClick={next}>
-        {pending || d.readOnly || d.offline ? (
+      {setup && <SetupStatus state={setup} />}
+      <button onClick={complete ? () => setLogin(true) : next}>
+        {complete ? (
+          'Continue to Login'
+        ) : waiting || d.readOnly || d.offline ? (
           <>
             <RefreshCw />
             {d.offline ? 'Retry Connection' : 'Check status'}
           </>
         ) : (
           <>
-            Continue Setup
+            {pending ? 'Resume Setup' : 'Continue Setup'}
             <ArrowRight />
           </>
         )}
@@ -274,6 +306,54 @@ export function Workspace({
   )
 }
 
+function SetupStatus({ state, active = false }: { state: Summary; active?: boolean }) {
+  const { step, status, issue, reference, mode } = state
+  const problem = status === 'running' && !active ? 'interrupted' : issue
+  return (
+    <>
+      {mode === 'server' && (
+        <dl className="checklist">
+          {steps.map((item, index) => (
+            <div key={item}>
+              <dt>{operations[item]}</dt>
+              <dd
+                data-state={
+                  index < steps.indexOf(step) || status === 'complete'
+                    ? 'done'
+                    : item === step
+                      ? 'current'
+                      : 'pending'
+                }
+              >
+                {status === 'complete' || index < steps.indexOf(step)
+                  ? 'Completed'
+                  : item === step
+                    ? status === 'running'
+                      ? active
+                        ? 'Running'
+                        : 'Interrupted'
+                      : 'Failed'
+                    : 'Pending'}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {mode !== 'server' && !problem && (
+        <p>
+          Workspace saved. No local database or Main Server service is required on this computer.
+        </p>
+      )}
+      {problem && (
+        <div role="alert" className="setup-issue">
+          <strong>{operations[step]}</strong>
+          <p>{issues[problem]}</p>
+          <p>Support reference {reference}</p>
+        </div>
+      )}
+    </>
+  )
+}
 function Connection({ details: d }: { details: Details }) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => {

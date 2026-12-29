@@ -12,3 +12,6 @@
 
 # Phase 2.5.2 rollout only. Keep disabled until trusted completion is available.
 REQUIRE_MAIN_SERVER_READY=false
+
+# Isolated tests only. Requires migration 0008 and trusted enrollment.
+SERVER_ENROLLMENT_ENABLED=false

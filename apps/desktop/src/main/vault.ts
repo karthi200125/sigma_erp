@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFile, rename, writeFile, unlink, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { checkpoint } from '../setup'
 import { z } from 'zod'
 
 const secret = z.string().regex(/^[a-f0-9]{64}$/)
@@ -10,6 +11,7 @@ const previous = z.strictObject({
   deviceId: z.uuid(),
   companyId: z.uuid(),
   continued: z.boolean(),
+  setup: checkpoint.optional(),
 })
 const registration = z.discriminatedUnion('phase', [
   z.strictObject({ ...installation, phase: z.literal('new') }),

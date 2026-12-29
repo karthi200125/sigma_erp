@@ -20,3 +20,11 @@ jobs:
       - run: pnpm build
       - run: pnpm smoke
       - run: pnpm e2e
+      - name: Verify isolated Windows service
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        working-directory: apps/local-server
+        shell: pwsh
+        run: |
+          pnpm exec tsup --config tsup.service.ts
+          if ($LASTEXITCODE) { exit 1 }
+          ./windows/verify.ps1

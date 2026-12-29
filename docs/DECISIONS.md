@@ -84,3 +84,7 @@ Approved platform policy is 1–7 whole days, default 7. Only LOCAL Desktop and 
 ## Phase 2.5.1
 
 Approved a disabled-by-default REQUIRE_MAIN_SERVER_READY gate until Phase 2.5.2 supplies trusted setup completion. Registration does not imply readiness. Approved isolated plaintext development stores only. Fail closed for customers pending approved encrypted Windows storage and service-account provisioning. See [storage analysis](LOCAL_SERVER.md).
+
+## Phase 2.5.2
+
+Approved SQLCipher Community as the target with protected service keys and independent recovery. Approved the .NET Framework service host with bundled Node under Program Files, virtual account and isolated CI verification. Approved service-specific enrollment with disposable migration testing. Customer storage and both staging gates remain disabled. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).

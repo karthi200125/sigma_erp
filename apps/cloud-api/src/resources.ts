@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/neon-http'
 import * as schema from '@saree/db-postgres'
 import { z } from 'zod'
 export interface Bindings {
+  SERVER_ENROLLMENT_ENABLED?: string
   REQUIRE_MAIN_SERVER_READY?: string
   OFFLINE_SIGNING_KEY?: string
   PASSWORD_SERVICE_ORIGIN?: string

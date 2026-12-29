@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync } from 'no
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import Database from 'better-sqlite3'
+import { renewal } from './renewal'
 import { afterEach, expect, it } from 'vitest'
 import { outbox } from '@saree/db-sqlite'
 import { localPaths } from '@saree/api-contracts'
@@ -13,6 +14,34 @@ import { openStorage, checkSpace, type Storage } from './storage'
 import { createLocalApp } from './app'
 import { developmentStorage, config } from './config'
 
+it('renews from signed responses and persists an explicit service rejection', async () => {
+  const f = fixture(),
+    service = f.start()
+  let calls = 0
+  const poller = renewal(
+    service,
+    'https://example.org',
+    randomBytes(32).toString('hex'),
+    async () => {},
+    async () => {
+      calls++
+      if (calls === 3) return Response.json({}, { status: 401 })
+      const serverTime = f.now + calls
+      return Response.json({
+        serverTime,
+        offlineLicense: f.issue({ issuedAt: serverTime }),
+        ready: calls === 2,
+      })
+    },
+  )
+  expect(await poller.refresh()).toBe(true)
+  expect(await poller.complete(id(), async () => false)).toBe(false)
+  expect(await poller.complete(id(), async () => true)).toBe(true)
+  const signed = (await service.current())!.license
+  expect(await poller.refresh()).toBe(false)
+  service.storage.close()
+  expect(() => f.start().resumeOffline(signed)).toThrow('REJECTED')
+}, 60000)
 const roots: string[] = [],
   stores: Storage[] = []
 function temp() {

@@ -69,3 +69,7 @@ Only public verification pins ship with the desktop. Explicit access denial inva
 ## Phase 2.5.1
 
 The [loopback service](LOCAL_SERVER.md) separates liveness, bearer-protected diagnostics and signed authorization. Customer storage stays disabled pending encryption, service identity and key recovery. Enforce the [mandatory Windows and backup controls](DATA_PROTECTION.md) including security monitoring, independent credentials and verified pre-update backups.
+
+## Phase 2.5.2
+
+Service authentication is independent from desktop authentication. Protect machine DPAPI blobs with service-only ACLs. Do not provision customers with the test driver, test host or CI build. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).

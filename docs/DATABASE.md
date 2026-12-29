@@ -82,3 +82,7 @@ Migration 0007 adds offline_license_reports with one device foreign key and two 
 ## Phase 2.5.1
 
 SQLite migration 0002_local_foundation adds the singleton local_authority binding and local_outbox with scoped keys, immutable identifiers and deletion guards. Use canonical decimal strings for exact amounts in versioned payloads. No textile tables or Neon migration. See [startup and recovery](LOCAL_SERVER.md).
+
+## Phase 2.5.2
+
+Migration 0008_server_enrollment adds server_enrollments keyed by device with single-use enrollment, service credential hashes and unique completion and database identifiers. Disposable tests only. Do not apply to staging without approval. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).

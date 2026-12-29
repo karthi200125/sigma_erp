@@ -1,6 +1,7 @@
 import type { DesktopWorkspace } from '@saree/api-client'
 
-export type Progress = 'checking' | 'registering' | 'saving' | 'workspace'
+import type { Summary } from './setup'
+export type Progress = Summary | 'checking' | 'registering' | 'saving' | 'workspace'
 export type Details = Pick<
   DesktopWorkspace,
   | 'company'
@@ -15,7 +16,7 @@ export type Details = Pick<
 > & { computer: string; offline: boolean; expires: number | undefined; checkedAt: number }
 export type Screen =
   | { page: 'activate'; error?: 'invalid' | 'denied'; recovery?: boolean }
-  | { page: 'verified' | 'pending'; details: Details }
+  | { page: 'verified' | 'pending'; setup?: Summary | undefined; details: Details }
   | {
       page: 'unavailable'
       error:

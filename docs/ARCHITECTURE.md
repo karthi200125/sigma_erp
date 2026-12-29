@@ -60,3 +60,7 @@ The existing Worker signs short-lived device grants using Ed25519. Electron main
 ## Phase 2.5.1
 
 The [local server](LOCAL_SERVER.md) owns one database per local branch across single-PC and multi-PC deployments. Workstations use APIs only. Cloud-only branches have no local authority. [Independent backups, server fencing and recovery](DATA_PROTECTION.md) are mandatory before customer rollout.
+
+## Phase 2.5.2
+
+Windows SCM hosts a fixed Node payload in isolated verification. The Electron vault records setup progress. Only the service identity can report readiness. Release packaging and secure enrollment delivery remain blocked. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).

@@ -141,3 +141,16 @@ export const offlineReports = pgTable('offline_license_reports', {
   issuedAt: instant('issued_at').notNull(),
   expiresAt: instant('expires_at').notNull(),
 })
+
+// An authorized installer reserves one high-entropy enrollment per registration.
+export const serverEnrollments = pgTable('server_enrollments', {
+  deviceId: uuid('device_id')
+    .primaryKey()
+    .references(() => devices.id),
+  enrollmentHash: text('enrollment_hash').unique(),
+  credentialHash: text('credential_hash').unique(),
+  databaseId: uuid('database_id').unique(),
+  completionId: uuid('completion_id').unique(),
+  expiresAt: instant('expires_at').notNull(),
+  completedAt: instant('completed_at'),
+})

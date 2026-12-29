@@ -196,3 +196,42 @@ button.secondary:hover:enabled {
 .warning {
   color: var(--warning);
 }
+.checklist {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--small);
+}
+.checklist div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space);
+}
+.checklist dt {
+  color: var(--text);
+  font-size: var(--table);
+}
+.checklist dd {
+  margin: 0;
+  color: var(--secondary);
+  font-size: var(--caption);
+}
+.checklist [data-state='done'] {
+  color: var(--primary);
+}
+.checklist [data-state='current'] {
+  color: var(--warning);
+  font-weight: 600;
+}
+.setup-issue {
+  padding: var(--space);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+  font-size: var(--table);
+}
+.setup-issue p {
+  margin-top: var(--small);
+}
+.setup-issue p:last-child {
+  font-size: var(--caption);
+}

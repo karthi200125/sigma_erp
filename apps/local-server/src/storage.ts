@@ -9,6 +9,11 @@ import * as schema from '@saree/db-sqlite'
 import { offlineBinding, type OfflineBinding } from '@saree/api-contracts/devices'
 import { execFileSync } from 'node:child_process'
 
+declare const __ISOLATED_SERVICE__: boolean
+const native =
+  typeof __ISOLATED_SERVICE__ !== 'undefined' && __ISOLATED_SERVICE__
+    ? { nativeBinding: join(import.meta.dirname, 'better_sqlite3.node') }
+    : {}
 const migrationsFolder = join(
   import.meta.dirname,
   basename(import.meta.dirname) === 'dist'
@@ -112,7 +117,7 @@ function snapshot(sqlite: Native, root: string) {
   const file = join(folder, randomUUID() + '.sqlite')
   if (existsSync(file)) throw new Error('SNAPSHOT_EXISTS')
   sqlite.prepare('VACUUM INTO ?').run(file)
-  const copy = new Database(file, { readonly: true, fileMustExist: true })
+  const copy = new Database(file, { ...native, readonly: true, fileMustExist: true })
   try {
     integrity(copy)
     const checkpoint = copy.prepare("SELECT 1 FROM sqlite_master WHERE name='local_outbox'").get()
@@ -137,7 +142,7 @@ export function openStorage(input: string, binding?: OfflineBinding) {
   const { root, file, files } = paths(input)
   checkSpace(root, 1048576)
   const existing = existsSync(file)
-  const sqlite = new Database(file, { timeout: 3000 })
+  const sqlite = new Database(file, { ...native, timeout: 3000 })
   try {
     sqlite.pragma('busy_timeout = 3000')
     sqlite.pragma('locking_mode = EXCLUSIVE')

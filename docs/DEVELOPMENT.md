@@ -85,3 +85,7 @@ Use the backend provisioning and Windows launch instructions linked above. The t
 ## Phase 2.5.1
 
 Use the [exact disposable Windows commands](LOCAL_SERVER.md) for local database work. Leave REQUIRE_MAIN_SERVER_READY disabled on cloud-api until trusted setup exists.
+
+## Phase 2.5.2
+
+Verify automatic setup with temporary profiles and the disposable hosted Windows workflow. Never install the CI service on a development or customer machine. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).

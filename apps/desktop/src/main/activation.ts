@@ -1,4 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto'
+import { configure } from './setup'
+import { summary } from '../setup'
 import { hostname } from 'node:os'
 import { LicenseError, type Cache } from './offline'
 import { deviceClient, DeviceError, type DesktopWorkspace } from '@saree/api-client'
@@ -61,8 +63,8 @@ export function activation(
         } catch (error) {
           if (!(error instanceof DeviceError && error.message === 'recoverable')) throw error
         }
-        const { credential, companyId, deviceId, continued } = state
-        previous = { credential, companyId, deviceId, continued }
+        const { credential, companyId, deviceId, continued, setup } = state
+        previous = { credential, companyId, deviceId, continued, setup }
       }
       if (state.phase === 'new' || previous) {
         if (action.op !== 'activate') return { page: 'activate' }
@@ -151,9 +153,29 @@ export function activation(
         checkedAt = cached.now
         offline = true
       }
-      if (action.op === 'continue' && !state.continued) {
-        state = { ...state, continued: true }
-        await store.save(state)
+      const registration = state
+      let setup = registration.setup
+      if (
+        setup &&
+        (setup.branchId !== data.branchId ||
+          setup.licenseId !== data.licenseId ||
+          setup.mode !==
+            (data.kind === 'SERVER'
+              ? 'server'
+              : data.deploymentMode === 'LOCAL'
+                ? 'workstation'
+                : 'cloud'))
+      )
+        return { page: 'unavailable', error: 'restricted' }
+      if (action.op === 'continue' && !offline && !data.readOnly) {
+        setup = await configure(
+          data,
+          setup,
+          async (checkpoint) => {
+            await store.save({ ...registration, continued: true, setup: checkpoint })
+          },
+          progress,
+        )
       }
       // Allowlist every display field. No token, retry data or internal IDs cross IPC.
       const {
@@ -168,7 +190,8 @@ export function activation(
         readOnly,
       } = data
       return {
-        page: state.continued ? 'pending' : 'verified',
+        page: setup || state.continued ? 'pending' : 'verified',
+        setup: setup ? summary(setup) : undefined,
         details: {
           company,
           companyCode,

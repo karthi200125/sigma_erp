@@ -70,3 +70,7 @@ An optional desktop version request enables signed authorization on the existing
 The standard Super Admin action selects Main Server for an unregistered local branch and Desktop after registration or for cloud-only branches. Mobile issuance stays unavailable. Pending codes grant no authority. Successful registration invalidates competing server codes. Blocked, revoked and replaced registrations retain history. Use authorized replacement for a live server. Resume setup using the same registration, never by creating another writer.
 
 The optional Worker string REQUIRE_MAIN_SERVER_READY defaults to false for compatibility. Keep it disabled until Phase 2.5.2. True gates new local Desktop issuance and redemption on a live, unblocked server with matching successful device.setup.ready audit evidence. device.setup.started indicates incomplete setup. Neither event is emitted by activation. Existing registrations and cloud desktops remain usable. No setup wizard or public completion endpoint exists.
+
+## Phase 2.5.2
+
+Only a reserved service enrollment can transition setup through the disabled-by-default service endpoint. Keep both staging flags disabled until independent recovery and trusted installation pass. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).

@@ -1,0 +1,63 @@
+# Main Server setup · Phase 2.5.2
+
+## Release status
+
+Customer Main Server installation remains **locked**. The desktop performs registration checks and read-only preflight. It stops before creating a customer database or installing a service. A desktop checkpoint is never proof of machine readiness. The test service is a separate build for isolated Windows verification only.
+
+## Customer workflow
+
+Use the existing Sigma ERP desktop for all modes. Enter a one-time activation code, verify the company, registered branch, computer, plan and deployment, then choose **Continue Setup** while online. Only the Electron main process selects the route from the authenticated workspace. Owner authentication is a placeholder with no access.
+
+- A cloud desktop saves the workspace binding and offers **Continue to Login**. It creates no local business store.
+- A local workstation saves the binding and shows **Connection pending**. It cannot host a database or connect over LAN yet.
+- A local Main Server must match the current authoritative device. The current preflight checks Windows x64 and kernel version, known installation and data roots, service presence, readable parent, minimum SQLite startup space and loopback port 3100. The minimum is a development floor of 1 MiB. It does not establish sufficient space for installation, snapshots or growth. Windows support lifecycle, drive encryption, verified payload size, writable service ACLs, service installation rights and recovery state require privileged checks before release.
+
+The existing encrypted registration vault saves the scope, setup operation, status and support reference by flushed temporary write and rename. Old continued registrations can resume. Power interruption during an operation leads to a retry with fresh online verification. A retry must probe real effects before proceeding. Server replacement cannot inherit setup completion. A missing profile anchor, existing service, unrecognized directory, identity mismatch or interrupted provisioning needs review. Preserve the registration, original store, WAL, recovery state and backups. Never delete them or copy a database into another installation. The support reference correlates retries in the local profile.
+
+## Windows host and installation boundary
+
+The approved host uses [ServiceBase](https://learn.microsoft.com/en-us/dotnet/api/system.serviceprocess.servicebase) and the Windows Service Control Manager. This keeps a fixed child executable, working directory, startup acknowledgement and shutdown protocol without an additional [WinSW](https://github.com/winsw/winsw) binary and editable wrapper configuration. A scheduled task or a desktop startup item does not provide the same SCM lifecycle. The Node HTTP process alone does not implement the SCM protocol.
+
+The isolated runner builds the .NET Framework host, copies the matching Node executable, bundled Hono server, SQLite native module and migrations to a dedicated Program Files directory, and registers an automatic service under its own [virtual service account](https://learn.microsoft.com/en-us/windows/win32/services/service-user-accounts). The test service uses 127.0.0.1 port 3198, a dedicated ProgramData root and disposable plaintext SQLite only. Its machine-scope DPAPI random local access token relies on the restricted directory ACL. Node receives a digest. No token or cloud credential is given to the renderer. Closing the parent pipe requests shutdown. Unexpected child exit ends the host for bounded SCM restart. Port ownership and exclusive SQLite locking prevent competing writers. Health and storage readiness are separate from authorization.
+
+Release requires a single signed installer containing a verified Node ABI, SQLCipher provider and all native dependencies. Current electron-builder packaging includes the desktop and icon only. Never bundle the CI build. Elevate only the fixed signed installer helper after authorization. Do not elevate Electron. Authenticate the service endpoint and desktop caller before delivering a local capability. There is no customer bootstrap channel yet. Require service-only ACLs and verify the binary publisher, payload manifest and effective path before privilege changes. Stop and verify the writer before upgrades. Require a verified independent backup, preserve service identity and test rollback. Repair must recheck binding and preserve data. Remove service registration and program binaries on authorized uninstall. Retain ProgramData, keys, backups and recovery information. No code-signing purchase or trust bypass is authorized.
+
+## Storage decision and open release tests
+
+| Option                                                                                                                                                      | Protection and operations                                                                                                                                                                                                                          | Recovery and limitations                                                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [SQLCipher Community](https://www.zetetic.net/sqlcipher/community/)                                                                                         | Approved target. Build the native driver against a pinned Community source with required attribution, compatible crypto provider and matching Node ABI. Validate Drizzle and [encrypted pages and WAL](https://www.zetetic.net/sqlcipher/design/). | Restore requires an independently recoverable key. Verify wrong-key failure, WAL crash recovery, temp handling, snapshots, performance and upgrade compatibility. |
+| [BitLocker](https://learn.microsoft.com/en-us/windows/security/operating-system-security/data-protection/bitlocker/) or supported Windows device encryption | Useful volume protection when supported and already licensed. Retains the current driver. Unattended boot depends on unlock policy.                                                                                                                | Escrow a separate recovery key. Authorized processes on an unlocked volume can read files. Exported copies require independent encryption.                        |
+| [Windows EFS](https://learn.microsoft.com/en-us/windows/win32/fileio/file-encryption)                                                                       | NTFS file protection depends on identity, filesystem and edition. Service certificates and profile loading complicate unattended operation.                                                                                                        | Recovery requires exported private keys or configured recovery agents. Copies and temporary locations need review.                                                |
+
+The repository's ordinary better-sqlite3 build cannot be made safe by sending a key pragma. Require positive provider and format verification, rejection of plaintext opens, encrypted or memory-only temporary data, authenticated encrypted attachments and independent encrypted backup copies. Test cold KDF and steady state transaction latency on supported machines. Wrap per-store keys under a restricted service identity and separately authorized recovery key. Exercise restoration on another machine without the original profile before accepting customer storage. See [mandatory protection](DATA_PROTECTION.md). Malware running as a trusted principal, administrators, privileged rollback and all-copy destruction remain risks.
+
+For client Windows evaluate [Security Center health](https://learn.microsoft.com/en-us/windows/win32/api/wscapi/nf-wscapi-wscgetsecurityproviderhealth) for registered antivirus and firewall providers. Check provider availability and distinguish missing telemetry from disabled protection. Use Defender-specific status only where applicable. Surface stale or disabled protection as a warning. Security monitoring is deferred. Never disable protection or add broad exclusions.
+
+## Enrollment and readiness
+
+The Worker route POST /api/v1/devices/service is disabled unless SERVER_ENROLLMENT_ENABLED is exactly true. Keep it and REQUIRE_MAIN_SERVER_READY off on staging. Migration 0008 is additive and tested on disposable databases only. No staging migration, credential, signing key or registration transition is authorized.
+
+A trusted provisioning channel must first reserve one expiring high-entropy enrollment hash for the registered server. Tests insert the reservation in disposable PostgreSQL. No public reservation API exists. A separate service secret must be securely persisted before exchange. The enrollment request presents the bootstrap secret via Service authentication and sends only the domain-separated credential digest. Redemption consumes the reservation atomically. After an interrupted response try refresh with the saved service identity before requesting repair. Never send a desktop credential as service authorization.
+
+The service refresh adapter independently verifies signed grants using the existing authority. Confirmed denials invalidate durable state. Transient failures cannot extend expiry. The adapter retries and renews while running. Offline access needs a valid local server entitlement. Actual machine credential delivery, protected grant cache integration, online-only service authorization and continuous customer refresh remain blocked. Never turn absence of a grant into offline access.
+
+The service completion adapter requires a positive installation probe, current authorization and database integrity. A real probe must attest verified encrypted storage, matching identity, current migrations, running service and authenticated local readiness. The API rechecks live authority, tenant, branch, installation, license and subscription under locks. It records one completion per registration and database and accepts the identical retry. The service credential is a trust boundary. The Worker cannot independently inspect Windows or prove encryption. A compromised local administrator can falsify software-only evidence. Provision a credential only through the approved trusted installer. No customer completion is currently sent.
+
+Before enabling either flag require a clean installation and recovery drill, trusted bootstrap and release signing, verified encrypted restore, signed license rotation and an approved transition for existing registrations. Existing valid desktops continue to work. Phase 2.5.3 must introduce authenticated LAN pairing, peer verification and branch permission checks before any network listener is allowed.
+
+## Reproducible verification
+
+From the repository root in PowerShell with Node 24 and pnpm 11 installed, use disposable test accounts only.
+
+```powershell
+pnpm install --frozen-lockfile
+$env:SAREE_TEST_DATABASE_URL = ''
+pnpm --filter @saree/local-server test
+pnpm --filter @saree/cloud-api exec vitest run tests/devices.test.ts
+pnpm --filter @saree/desktop test
+pnpm --filter @saree/desktop e2e
+pnpm --filter @saree/local-server exec tsup --config tsup.service.ts
+```
+
+The desktop E2E uses a temporary Windows profile, local test API and disposable signing key. Verify interruption, resume, encrypted state, restrictions, reactivation and the setup reference. Unit tests simulate successful privileged steps. The test bundle alone never installs anything. For actual service verification inspect the Foundation workflow on a main push in a disposable GitHub-hosted Windows runner. The isolated check refuses existing names and folders, verifies identity, port, unauthorized access, duplicate starts, child termination, restart, database preservation and removal. No manual service install on a customer computer. A reboot and a signed customer installer require separate qualification.

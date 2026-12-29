@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import type { Tx } from '../admin/core'
 import type { Scope } from './scope'
 
-// Only a future trusted service enrollment may record completion. Registration,
+// Only trusted service enrollment may record completion. Registration,
 // activity, offline license issuance and a workstation assertion are insufficient.
 export const serverStage = sql`case
  when rd.revoked_at is not null then case when exists(select 1 from activation_codes repl where repl.replaces=rd.id and repl.consumed_at is not null) then 'REPLACED' else 'REVOKED' end

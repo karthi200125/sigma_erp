@@ -79,9 +79,10 @@ function App() {
                     <Workspace
                       details={screen.details}
                       pending={screen.page === 'pending'}
+                      setup={screen.setup}
                       next={() =>
                         void run(
-                          screen.page === 'pending' ||
+                          screen.setup?.status === 'waiting' ||
                             screen.details.readOnly ||
                             screen.details.offline
                             ? api.start

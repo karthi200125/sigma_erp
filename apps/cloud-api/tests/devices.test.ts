@@ -127,6 +127,7 @@ it('isolates registration, retries, revocation, competing devices and trial acti
       test: await encodedKey('raw', pair.publicKey),
     }
     const envVars = {
+      SERVER_ENROLLMENT_ENABLED: 'false',
       REQUIRE_MAIN_SERVER_READY: 'false',
       OFFLINE_SIGNING_KEY: JSON.stringify({
         kid: 'test',
@@ -223,16 +224,38 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     const serverId = activationResult.parse(server.data).workspace.deviceId
     expect(await stage()).toBe('REGISTERED')
     await register(stale, 401)
-    const setup = async (name: string) =>
-      db.insert(s.authEvents).values({
-        id: id(),
-        event: 'device.setup.' + name,
-        target: serverId,
-        createdAt: new Date(),
-        companyId,
-        branchId,
-      })
-    await setup('started')
+
+    const bootstrap = s.randomSecret(),
+      machine = s.randomSecret()
+    const identityFields = {
+      companyId,
+      branchId,
+      deviceId: serverId,
+      installationId: original.installationId,
+      licenseId: activationResult.parse(server.data).workspace.licenseId,
+    }
+    const enroll = {
+      ...identityFields,
+      action: 'enroll',
+      credentialHash: await s.digest('service:' + machine),
+    }
+    const complete = { ...identityFields, action: 'ready', databaseId: id(), completionId: id() }
+    const report = (expected = 200, extra = {}) =>
+      call(paths.service, { ...complete, ...extra }, 'Service ' + machine, expected)
+    await report(403)
+    envVars.SERVER_ENROLLMENT_ENABLED = 'true'
+    await report(401)
+    await db.insert(s.serverEnrollments).values({
+      deviceId: serverId,
+      enrollmentHash: await s.digest('enroll:' + bootstrap),
+      expiresAt: new Date(Date.now() + 600000),
+    })
+    await call(paths.service, enroll, 'Device ' + server.data.credential, 401)
+    await call(paths.service, enroll, 'Service ' + bootstrap)
+    await call(paths.service, enroll, 'Service ' + bootstrap, 401)
+    await report(401, { companyId: other })
+    await report(401, { branchId: cloud })
+    await call(paths.service, { ...identityFields, action: 'refresh' }, 'Service ' + machine)
     expect(await stage()).toBe('SETUP_INCOMPLETE')
     await manage('issue', { kind: 'DESKTOP' }, 409)
     const cloudCode = await manage('issue', { branchId: cloud })
@@ -243,7 +266,10 @@ it('isolates registration, retries, revocation, competing devices and trial acti
       deviceId: cloudClient.workspace.deviceId,
       reason: 'End cloud check',
     })
-    await setup('ready')
+    await report()
+    await report()
+    await report(401, { databaseId: id() })
+    await report(401, { completionId: id() })
     expect(await stage()).toBe('READY')
     await manage('issue', { kind: 'DESKTOP' })
     envVars.REQUIRE_MAIN_SERVER_READY = 'false'
@@ -356,6 +382,7 @@ it('isolates registration, retries, revocation, competing devices and trial acti
       ).data.code
     const spare = await provision()
     await manage('block', blockedServer)
+    await report(401)
     expect(await stage()).toBe('BLOCKED')
     await offline(401)
     expect(await checkRecovery()).toBe('UNAUTHENTICATED')
@@ -529,6 +556,7 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     await workspace(fresh.credential, 401)
     await run('subscription.change', down)
     await manage('revoke', blockedServer)
+    await report(401)
     expect(await stage()).toBe('REVOKED')
     await register(original === first ? second : first, 401)
     await offline(401)

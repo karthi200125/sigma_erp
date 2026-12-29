@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { terms, limit } from './admin'
 
 export const devicePaths = {
+  service: '/api/v1/devices/service',
   admin: '/api/v1/admin/devices',
   manage: '/api/v1/devices/manage',
   activate: '/api/v1/devices/activate',
@@ -14,6 +15,26 @@ export const deviceKind = z.enum(['SERVER', 'DESKTOP', 'MOBILE'])
 export type DeviceKind = z.infer<typeof deviceKind>
 const id = z.uuid()
 const scope = { companyId: id, branchId: id }
+const serviceIdentity = { ...scope, deviceId: id, installationId: id, licenseId: id }
+export const serviceCommand = z.discriminatedUnion('action', [
+  z.strictObject({
+    ...serviceIdentity,
+    action: z.literal('enroll'),
+    credentialHash: z.string().regex(/^[a-f0-9]{64}$/),
+  }),
+  z.strictObject({ ...serviceIdentity, action: z.literal('refresh') }),
+  z.strictObject({
+    ...serviceIdentity,
+    action: z.literal('ready'),
+    databaseId: id,
+    completionId: id,
+  }),
+])
+export const serviceResponse = z.strictObject({
+  ready: z.boolean(),
+  serverTime: z.int().positive(),
+  offlineLicense: signedLicense.nullable(),
+})
 const page = {
   offset: z.int().nonnegative().max(2147483647).default(0),
   size: z.int().min(1).max(100).default(25),

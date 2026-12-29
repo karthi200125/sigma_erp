@@ -47,3 +47,7 @@ The app adds an encrypted installation binding on first load of a legacy registr
 ## [Phase 2.4.4 · Signed offline licensing](OFFLINE_LICENSING.md)
 
 The launch commands above run online. Set DESKTOP_OFFLINE_PUBLIC_KEYS before launch to enable signed offline authorization with the configured Worker. Offline use requires a prior successful online issuance.
+
+## Phase 2.5.2
+
+Continue Setup saves progress in encrypted registration state. Cloud setup leads to a login placeholder. Workstations await pairing. Main Server setup stops safely before customer provisioning. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).

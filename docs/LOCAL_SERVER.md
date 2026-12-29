@@ -45,3 +45,7 @@ Customer storage remains disabled. [BitLocker](https://learn.microsoft.com/en-us
 ## Enforcement and recovery
 
 Trusted service code binds one database to company, branch, Main Server, installation and license. It verifies the existing signed LOCAL SERVER entitlement against pinned keys, signed time, expiry, persisted time floor and elapsed time. Offline resume requires the latest accepted grant digest. A confirmed denial persists across restarts until fresh online approval. Time and file rollback by a privileged machine administrator remain deployment risks. No employee session, desktop credential or setup claim can enroll the service in this release. See [offline rules](OFFLINE_LICENSING.md) and [mandatory recovery requirements](DATA_PROTECTION.md).
+
+## Phase 2.5.2
+
+The isolated Windows service now exercises a bundled Node runtime on loopback. The development SQLite driver remains prohibited for customer data. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).

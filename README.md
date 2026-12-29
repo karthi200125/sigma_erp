@@ -38,3 +38,7 @@ For Phase 2.4.1 review [activation prerequisites and contracts](docs/ACTIVATION.
 ## Phase 2.5.1
 
 See the [Windows local server guide](docs/LOCAL_SERVER.md) for isolated SQLite startup. Default local startup runs diagnostics only.
+
+## Phase 2.5.2
+
+Automatic setup is in development. Customer Main Server provisioning stays locked. See the [Main Server setup guide](docs/MAIN_SERVER_SETUP.md).

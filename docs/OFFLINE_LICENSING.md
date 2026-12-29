@@ -66,3 +66,7 @@ The current UI ends at setup pending. No textile operations, employee sign-in, i
 ## Phase 2.5.1
 
 The [local service adapter](LOCAL_SERVER.md) independently verifies the signed local Main Server grant on access and rechecks expiry at commit. Only trusted service integration can accept online results or persist a denial. There is no renderer-provided time or enrollment. Service provisioning and automatic online refresh remain pending.
+
+## Phase 2.5.2
+
+The server renewal adapter verifies signed responses independently, persists denial and requires a valid grant for local access. The CI service has no customer grant. Customer machine enrollment and renewal are pending. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).

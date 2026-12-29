@@ -60,3 +60,7 @@ Cloud issuance, local validation, periodic verification, restricted fallback and
 ## Phase 2.5.1
 
 Implemented the development [loopback storage and authorization foundation](LOCAL_SERVER.md), transactional outbox and staged Main Server readiness. Phase 2.5.2 must supply trusted resumable enrollment before readiness enforcement. Customer storage, service installation, LAN pairing, sync, [mandatory backup, security monitoring and disaster recovery](DATA_PROTECTION.md) remain future work.
+
+## Phase 2.5.2
+
+Partial delivery. Deployment-aware setup and service verification are in development. Close only after SQLCipher, independent recovery, machine enrollment, signed installation and end-to-end readiness pass. LAN pairing has not started. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).

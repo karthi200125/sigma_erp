@@ -11,13 +11,14 @@ test('activation survives interruption and relaunch in an isolated Windows profi
   const profile = await mkdtemp(join(tmpdir(), 'sigma-activation-'))
   const code = randomBytes(32).toString('hex'),
     credential = randomBytes(32).toString('hex')
+  const deviceId = randomUUID()
   const workspace = {
     companyId: randomUUID(),
     branchId: randomUUID(),
-    deviceId: randomUUID(),
+    deviceId,
     licenseId: randomUUID(),
     kind: 'SERVER',
-    serverId: null,
+    serverId: deviceId,
     company: 'Test Mill',
     branch: 'East',
     deploymentMode: 'LOCAL',
@@ -220,6 +221,8 @@ test('activation survives interruption and relaunch in an isolated Windows profi
       ),
     ).toBe(false)
     await page.getByText('Continue Setup').click()
+    await expect(page.getByText(/Support reference/)).toBeVisible({ timeout: 30000 })
+    await expect(page.getByText('Resume Setup')).toBeVisible()
     await expect(page.getByRole('heading')).toHaveText('Setup pending')
     page = await launch()
     await expect(page.getByRole('heading')).toHaveText('Setup pending')

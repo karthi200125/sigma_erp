@@ -9,6 +9,8 @@ import { activate, resolve, canRecover } from './activation'
 import { manage } from './management'
 import { record } from './scope'
 import { unavailable } from '../diagnostics'
+import { serviceCommand } from '@saree/api-contracts/devices'
+import { serviceRequest } from './service'
 
 export async function managementResponse(
   c: Context<Env>,
@@ -43,6 +45,16 @@ export function deviceRouter(run: Run = transaction) {
         ? c.json({ code: 'ACTIVATION_DENIED' }, 401)
         : c.json({ code: 'CONFLICT' }, 409)
     return unavailable(c, 'devices', error)
+  })
+  app.post(devicePaths.service, async (c) => {
+    if (c.env.SERVER_ENROLLMENT_ENABLED !== 'true') return c.json({ code: 'DISABLED' }, 403)
+    const input = serviceCommand.safeParse(await c.req.json().catch(() => null))
+    const token = /^Service ([a-f0-9]{64})$/.exec(c.req.header('Authorization') ?? '')?.[1]
+    if (!input.success || !token) return c.json({ code: 'UNAUTHENTICATED' }, 401)
+    return run(c.env, async (db) => {
+      const result = await serviceRequest(db, input.data, token, c.env.OFFLINE_SIGNING_KEY)
+      return result ? c.json(result) : c.json({ code: 'UNAUTHENTICATED' }, 401)
+    })
   })
   app.post(devicePaths.manage, async (c) =>
     run(c.env, async (db) => {
