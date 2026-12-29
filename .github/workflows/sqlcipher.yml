@@ -40,10 +40,11 @@ jobs:
         with:
           name: amalgamation
           path: .turbo/sqlcipher/source
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: openssl
         with:
           path: .turbo/sqlcipher/crypto
-          key: openssl-static-x64-3.5.10-${{ hashFiles('apps/local-server/windows/build-cipher.ps1') }}
+          key: openssl-static-x64-3.5.10-noasm-v1
       - run: pnpm install --frozen-lockfile
       - name: Build static SQLCipher driver
         shell: pwsh
@@ -55,5 +56,31 @@ jobs:
             Get-Content "$env:RUNNER_TEMP/native.log" -Tail 12 | ForEach-Object { Write-Output "::error::$_" }
             exit 1
           }
+      - uses: actions/cache/save@v4
+        if: always() && steps.openssl.outputs.cache-hit != 'true' && hashFiles('.turbo/sqlcipher/crypto/libcrypto.lib') != ''
+        with:
+          path: .turbo/sqlcipher/crypto
+          key: openssl-static-x64-3.5.10-noasm-v1
       - name: Verify SQLCipher ABI and keyed open
         run: node apps/local-server/windows/probe.mjs
+      - name: Verify encrypted Drizzle transactions and measure disposable ledger
+        working-directory: apps/local-server
+        env:
+          SIGMA_CIPHER_CI: '1'
+        run: |
+          pnpm exec vitest run src/cipher.test.ts src/foundation.test.ts src/artifacts.test.ts --maxWorkers=1 --reporter=verbose *> "$env:RUNNER_TEMP/cipher.log"
+          $code = $LASTEXITCODE
+          Get-Content "$env:RUNNER_TEMP/cipher.log" | ForEach-Object {
+            if ($_ -match 'SIGMA_MEASURE .*') { Write-Output "::notice::$($Matches[0])" }
+            if ($_ -match 'Error:|FAIL |src/.*test.ts:[0-9]+') { Write-Output "::error::$_" }
+          }
+          exit $code
+      - name: Verify encrypted service account, ACL and restart
+        if: always() && hashFiles('.turbo/sqlcipher/native/sigma_sqlcipher.sha256') != ''
+        working-directory: apps/local-server
+        env:
+          SIGMA_CIPHER_CI: '1'
+        run: |
+          pnpm exec tsup --config tsup.service.ts
+          if ($LASTEXITCODE) { exit 1 }
+          ./windows/verify.ps1

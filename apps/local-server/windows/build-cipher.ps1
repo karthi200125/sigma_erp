@@ -54,7 +54,7 @@ try {
     Copy-Item "$driver\LICENSE" "$notices\better-sqlite3.txt" -Force
     Invoke-Build node.exe "$root\apps\local-server\windows\patch-driver.mjs" $driver
     Invoke-Build cl.exe /nologo /O2 /MT /DNDEBUG /DSQLITE_HAS_CODEC /DSQLITE_ENABLE_COLUMN_METADATA /DSQLITE_THREADSAFE=2 /DSQLITE_TEMP_STORE=3 /DSQLCIPHER_CRYPTO_OPENSSL /DSQLITE_EXTRA_INIT=sqlcipher_extra_init /DSQLITE_EXTRA_SHUTDOWN=sqlcipher_extra_shutdown /Icrypto\include /c source\sqlite3.c
-    Invoke-Build cl.exe /nologo /O2 /MT /EHsc /std:c++20 /LD /DNDEBUG /DWIN32 /DBUILDING_NODE_EXTENSION /DNODE_GYP_MODULE_NAME=sigma_sqlcipher /DSQLITE_HAS_CODEC /Isource /Inode-v24.14.0\include\node src\better_sqlite3.cpp sqlite3.obj node.lib crypto\libcrypto.lib crypt32.lib advapi32.lib user32.lib ws2_32.lib bcrypt.lib gdi32.lib /link /OUT:native\sigma_sqlcipher.node
+    Invoke-Build cl.exe /nologo /O2 /MT /EHsc /std:c++20 /Zc:__cplusplus /LD /DNDEBUG /DWIN32 /DBUILDING_NODE_EXTENSION /DNODE_GYP_MODULE_NAME=sigma_sqlcipher /DSQLITE_HAS_CODEC /Isource /Inode-v24.14.0\include\node src\better_sqlite3.cpp sqlite3.obj node.lib crypto\libcrypto.lib crypt32.lib advapi32.lib user32.lib ws2_32.lib bcrypt.lib gdi32.lib /link /OUT:native\sigma_sqlcipher.node
     Invoke-Build dumpbin.exe /DEPENDENTS native\sigma_sqlcipher.node
     (Get-FileHash "$out\sigma_sqlcipher.node").Hash.ToLowerInvariant() | Set-Content "$out\sigma_sqlcipher.sha256" -Encoding ascii
 } finally { Pop-Location }

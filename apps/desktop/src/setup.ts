@@ -18,7 +18,7 @@ export const issues = {
     'A previous installation or recovery folder needs a review. Keep all existing files and contact support.',
   port: 'The local service port is in use. Ask an administrator to check the existing service.',
   protected:
-    'This build cannot provision encrypted customer storage. Keep this registration and use a verified installer when available.',
+    'Independent key recovery is required before customer storage can be enabled. Keep this registration and resume with a qualified installer. Do not remove existing files.',
   restricted: 'Reconnect and verify this registration before continuing.',
   interrupted: 'Setup stopped before completion. Resume to recheck the computer safely.',
   failed: 'Setup could not verify this step. Retry or contact support with the reference below.',

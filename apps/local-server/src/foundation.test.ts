@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import Database from 'better-sqlite3'
 import { renewal } from './renewal'
+import { cipherProvider } from './cipher'
+import { seal, unseal } from './artifacts'
 import { afterEach, expect, it } from 'vitest'
 import { outbox } from '@saree/db-sqlite'
 import { localPaths } from '@saree/api-contracts'
@@ -54,7 +56,7 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true, maxRetries: 4 })
 })
 const id = randomUUID
-function fixture() {
+function fixture(cipher?: ReturnType<typeof cipherProvider>) {
   const dir = temp(),
     now = Date.now()
   const binding = {
@@ -103,7 +105,7 @@ function fixture() {
   }
   let utc = now
   function start() {
-    const storage = openStorage(dir, binding)
+    const storage = openStorage(dir, binding, cipher)
     stores.push(storage)
     return createAuthority(
       storage,
@@ -122,71 +124,88 @@ function fixture() {
   })
   return { start, binding, event, scope, dir, issue, now, set: (v: number) => (utc = v) }
 }
-it('commits exact values and ordered events atomically across retries, snapshots and restarts', async () => {
-  const f = fixture(),
-    service = f.start(),
-    ticket = f.issue()
-  const { db, close, snapshot } = service.storage
-  const sql = db.$client
-  sql.exec('CREATE TABLE test_rows (id TEXT PRIMARY KEY,amount TEXT NOT NULL)')
-  const input = f.event()
-  const save = () =>
-    commitEvent(service, input, (_, transactionId) => {
-      sql.prepare('insert into test_rows values(?,?)').run(transactionId, input.payload.amount)
-    })
-  await expect(save()).rejects.toThrow()
-  await service.acceptOnline(ticket, f.now)
-  const [first, second] = await Promise.all([save(), save()])
-  expect(second).toEqual(first)
-  expect(sql.prepare('select amount from test_rows').get()).toEqual(input.payload)
-  await expect(
-    commitEvent(service, { ...input, payload: { amount: '2' } }, () => {}),
-  ).rejects.toThrow('IDEMPOTENCY')
-  await expect(
-    commitEvent(service, f.event(), () => {
-      sql.exec("insert into test_rows values('rollback','1')")
-      throw new Error('rollback')
-    }),
-  ).rejects.toThrow('rollback')
-  expect(sql.prepare('select count(*) as n from test_rows').get()).toEqual({ n: 1 })
-  expect(db.select().from(outbox).all()).toHaveLength(1)
-  for (const key of ['companyId', 'branchId', 'serverId'])
-    await expect(commitEvent(service, { ...f.event(), [key]: id() }, () => {})).rejects.toThrow(
-      'DENIED',
+it.each(process.env.SIGMA_CIPHER_CI === '1' ? ['SQLite', 'SQLCipher'] : ['SQLite'])(
+  '%s commits exact values and ordered events atomically across retries, snapshots and restarts',
+  async (engine) => {
+    const master = randomBytes(32)
+    const cipher = engine === 'SQLCipher' ? cipherProvider(master) : undefined
+    const f = fixture(cipher),
+      service = f.start(),
+      ticket = f.issue()
+    const { db, close, snapshot } = service.storage
+    const sql = db.$client
+    sql.exec('CREATE TABLE test_rows (id TEXT PRIMARY KEY,amount TEXT NOT NULL)')
+    const input = f.event()
+    const save = () =>
+      commitEvent(service, input, (_, transactionId) => {
+        sql.prepare('insert into test_rows values(?,?)').run(transactionId, input.payload.amount)
+      })
+    await expect(save()).rejects.toThrow()
+    await service.acceptOnline(ticket, f.now)
+    const [first, second] = await Promise.all([save(), save()])
+    expect(second).toEqual(first)
+    expect(sql.prepare('select amount from test_rows').get()).toEqual(input.payload)
+    await expect(
+      commitEvent(service, { ...input, payload: { amount: '2' } }, () => {}),
+    ).rejects.toThrow('IDEMPOTENCY')
+    await expect(
+      commitEvent(service, f.event(), () => {
+        sql.exec("insert into test_rows values('rollback','1')")
+        throw new Error('rollback')
+      }),
+    ).rejects.toThrow('rollback')
+    expect(sql.prepare('select count(*) as n from test_rows').get()).toEqual({ n: 1 })
+    expect(db.select().from(outbox).all()).toHaveLength(1)
+    for (const key of ['companyId', 'branchId', 'serverId'])
+      await expect(commitEvent(service, { ...f.event(), [key]: id() }, () => {})).rejects.toThrow(
+        'DENIED',
+      )
+    expect(() => sql.exec('delete from local_outbox')).toThrow()
+    expect(() => sql.exec("update local_outbox set payload='{}'")).toThrow()
+    expect(() =>
+      sql.exec(
+        "insert into local_outbox select 99,'other',branch_id,server_id,'event','tx','idem',1,event_type,payload,expected_revision,created_at,0,null,null from local_outbox",
+      ),
+    ).toThrow(/foreign key/i)
+    const copy = snapshot()
+    expect(copy.checkpoint).toMatchObject({ sequence: 1 })
+    const events = await Promise.all(
+      Array.from({ length: 5 }, () => commitEvent(service, f.event(), () => {})),
     )
-  expect(() => sql.exec('delete from local_outbox')).toThrow()
-  expect(() => sql.exec("update local_outbox set payload='{}'")).toThrow()
-  expect(() =>
-    sql.exec(
-      "insert into local_outbox select 99,'other',branch_id,server_id,'event','tx','idem',1,event_type,payload,expected_revision,created_at,0,null,null from local_outbox",
-    ),
-  ).toThrow(/foreign key/i)
-  const copy = snapshot()
-  expect(copy.checkpoint).toMatchObject({ sequence: 1 })
-  const events = await Promise.all(
-    Array.from({ length: 5 }, () => commitEvent(service, f.event(), () => {})),
-  )
-  expect(events.map((x) => x.sequence).sort()).toEqual([2, 3, 4, 5, 6])
-  const restored = new Database(copy.file, { readonly: true })
-  try {
-    expect(restored.prepare('select count(*) as n from local_outbox').get()).toEqual({ n: 1 })
-  } finally {
-    restored.close()
-  }
-  close()
-  expect(() => openStorage(f.dir, { ...f.binding, deviceId: id() })).toThrow('BINDING')
-  const again = f.start()
-  again.resumeOffline(ticket)
-  expect(
-    await commitEvent(again, input, () => {
-      throw new Error('duplicate')
-    }),
-  ).toEqual(first)
-  expect(again.storage.db.select().from(outbox).all()).toHaveLength(6)
-  f.set(f.now + 600000)
-  await expect(commitEvent(again, f.event(), () => {})).rejects.toThrow('DENIED')
-  expect(again.storage.db.select().from(outbox).all()).toHaveLength(6)
-}, 90000)
+    expect(events.map((x) => x.sequence).sort()).toEqual([2, 3, 4, 5, 6])
+    if (cipher) {
+      const sealed = seal(master, 'backup', f.binding.deviceId, readFileSync(copy.file))
+      const recovered = join(f.dir, 'restored.sqlite')
+      writeFileSync(recovered, unseal(master, 'backup', f.binding.deviceId, sealed), { flag: 'wx' })
+      copy.file = recovered
+    }
+    const restored = cipher
+      ? cipher.open(copy.file, true)
+      : new Database(copy.file, { readonly: true })
+    try {
+      expect(restored.prepare('select count(*) as n from local_outbox').get()).toEqual({ n: 1 })
+    } finally {
+      restored.close()
+    }
+    close()
+    for (const field of ['deviceId', 'companyId', 'branchId'])
+      expect(() => openStorage(f.dir, { ...f.binding, [field]: id() }, cipher)).toThrow('BINDING')
+    const again = f.start()
+    again.resumeOffline(ticket)
+    expect(
+      await commitEvent(again, input, () => {
+        throw new Error('duplicate')
+      }),
+    ).toEqual(first)
+    expect(again.storage.db.select().from(outbox).all()).toHaveLength(6)
+    f.set(f.now + 600000)
+    await expect(commitEvent(again, f.event(), () => {})).rejects.toThrow('DENIED')
+    expect(again.storage.db.select().from(outbox).all()).toHaveLength(6)
+    cipher?.destroy()
+    master.fill(0)
+  },
+  90000,
+)
 
 it('checks local callers, scope and independently signed server authorization, retaining denial after restart', async () => {
   const f = fixture(),

@@ -1,5 +1,17 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, lstatSync, statfsSync, realpathSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  lstatSync,
+  statfsSync,
+  realpathSync,
+  copyFileSync,
+  constants,
+  openSync,
+  closeSync,
+  fsyncSync,
+} from 'node:fs'
+import type { CipherProvider } from './cipher'
 import { basename, join, resolve, parse, sep } from 'node:path'
 import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
@@ -105,7 +117,7 @@ function paths(input: string) {
   }
   return { root, file, files: join(root, 'files') }
 }
-function snapshot(sqlite: Native, root: string) {
+function snapshot(sqlite: Native, root: string, cipher?: CipherProvider) {
   if (sqlite.inTransaction) throw new Error('TRANSACTION_ACTIVE')
   const folder = join(root, 'snapshots')
   checkSpace(
@@ -116,9 +128,30 @@ function snapshot(sqlite: Native, root: string) {
   )
   const file = join(folder, randomUUID() + '.sqlite')
   if (existsSync(file)) throw new Error('SNAPSHOT_EXISTS')
-  sqlite.prepare('VACUUM INTO ?').run(file)
-  const copy = new Database(file, { ...native, readonly: true, fileMustExist: true })
+  if (cipher) {
+    // The service owns the exclusive connection. No JS or other writer can
+    // intervene between the synchronous checkpoint and ciphertext copy.
+    if (
+      sqlite.pragma('locking_mode', { simple: true }) !== 'exclusive' ||
+      sqlite.pragma('wal_checkpoint(TRUNCATE)', { simple: true }) !== 0
+    )
+      throw Error('CHECKPOINT_BUSY')
+    copyFileSync(join(root, 'branch.sqlite'), file, constants.COPYFILE_EXCL)
+    const fd = openSync(file, 'r+')
+    try {
+      fsyncSync(fd)
+    } finally {
+      closeSync(fd)
+    }
+  } else sqlite.prepare('VACUUM INTO ?').run(file)
+  const copy = cipher
+    ? cipher.open(file, true)
+    : new Database(file, { ...native, readonly: true, fileMustExist: true })
   try {
+    if (cipher) {
+      const errors = copy.pragma('cipher_integrity_check')
+      if (!Array.isArray(errors) || errors.length) throw Error('CIPHER_INTEGRITY')
+    }
     integrity(copy)
     const checkpoint = copy.prepare("SELECT 1 FROM sqlite_master WHERE name='local_outbox'").get()
       ? copy
@@ -133,7 +166,8 @@ function snapshot(sqlite: Native, root: string) {
   }
 }
 
-export function openStorage(input: string, binding?: OfflineBinding) {
+export function openStorage(input: string, binding?: OfflineBinding, cipher?: CipherProvider) {
+  if (cipher && !binding) throw Error('NOT_AUTHORITY')
   if (binding) {
     offlineBinding.parse(binding)
     if (binding.kind !== 'SERVER' || binding.deploymentMode !== 'LOCAL')
@@ -142,7 +176,7 @@ export function openStorage(input: string, binding?: OfflineBinding) {
   const { root, file, files } = paths(input)
   checkSpace(root, 1048576)
   const existing = existsSync(file)
-  const sqlite = new Database(file, { ...native, timeout: 3000 })
+  const sqlite = cipher ? cipher.open(file) : new Database(file, { ...native, timeout: 3000 })
   try {
     sqlite.pragma('busy_timeout = 3000')
     sqlite.pragma('locking_mode = EXCLUSIVE')
@@ -170,6 +204,18 @@ export function openStorage(input: string, binding?: OfflineBinding) {
     if (sqlite.pragma('journal_mode = WAL', { simple: true }) !== 'wal')
       throw new Error('WAL_REQUIRED')
     const db = drizzle(sqlite, { schema })
+    if (existing && cipher && binding) {
+      const prior = db.select().from(schema.authority).get()
+      if (
+        !prior ||
+        prior.companyId !== binding?.companyId ||
+        prior.branchId !== binding.branchId ||
+        prior.serverId !== binding.deviceId ||
+        prior.installationId !== binding.installationId ||
+        prior.licenseId !== binding.licenseId
+      )
+        throw Error('BINDING_MISMATCH')
+    }
     migrate(db, { migrationsFolder })
     sqlite
       .transaction(() => {
@@ -205,7 +251,7 @@ export function openStorage(input: string, binding?: OfflineBinding) {
       db,
       files,
       root,
-      snapshot: () => snapshot(sqlite, root),
+      snapshot: () => snapshot(sqlite, root, cipher),
       close: () => {
         if (sqlite.open) sqlite.close()
       },

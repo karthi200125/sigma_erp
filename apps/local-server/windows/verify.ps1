@@ -39,6 +39,22 @@ try {
     Invoke-ServiceControl failure $name reset= 86400 actions= restart/3000/restart/10000/none/0
     & icacls.exe $data /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' ($account + ":(OI)(CI)M")
     if ($LASTEXITCODE) { throw 'ACL failure' }
+    if ($env:SIGMA_CIPHER_CI -eq '1') {
+        $phase = 'SQLCipher service vault'
+        $encrypted = Join-Path $data 'encrypted'
+        New-Item -ItemType Directory -Path $encrypted | Out-Null
+        & icacls.exe $encrypted /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' ($account + ":(OI)(CI)F")
+        if ($LASTEXITCODE) { throw 'Vault ACL failure' }
+        $vaultExe = Join-Path $root 'dist\Vault.exe'
+        & "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /r:System.Security.dll "/out:$vaultExe" windows\Vault.cs
+        if ($LASTEXITCODE) { throw 'Vault compile failed' }
+        & $vaultExe open
+        if ($LASTEXITCODE -ne 5) { throw 'Caller outside the service identity' }
+        $global:LASTEXITCODE = 0
+        $identity = @{kind='SERVER';deploymentMode='LOCAL'}
+        foreach ($key in 'companyId','branchId','deviceId','installationId','licenseId') { $identity[$key] = [guid]::NewGuid().ToString() }
+        $identity | ConvertTo-Json | Set-Content (Join-Path $data 'ci-binding.json') -Encoding ascii
+    }
     $phase = 'first start'
     Start-Service $name
     Assert-ServiceReady

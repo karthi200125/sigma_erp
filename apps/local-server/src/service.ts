@@ -4,10 +4,13 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { createLocalApp } from './app'
 import { developmentStorage } from './config'
+import { offlineBinding } from '@saree/api-contracts/devices'
+import { provision } from './provision'
 
 // This entry is bundled only for disposable service tests. Do not ship the
 // development driver in the customer installer.
 declare const __ISOLATED_SERVICE__: boolean
+declare const __CIPHER_CI__: boolean
 function start() {
   if (
     typeof __ISOLATED_SERVICE__ === 'undefined' ||
@@ -18,13 +21,20 @@ function start() {
     throw Error()
   const root = join(process.env.ProgramData, 'SigmaERPIsolatedCI')
   const witness = join(root, 'test-restart-id')
-  const storage = developmentStorage({
-    LOCAL_MODE: 'development',
-    LOCAL_DEPLOYMENT_MODE: 'LOCAL',
-    LOCAL_DEVICE_KIND: 'SERVER',
-    PORT: 3198,
-    DATA_DIR: root,
-  })
+  const storage =
+    typeof __CIPHER_CI__ !== 'undefined' && __CIPHER_CI__
+      ? provision(
+          join(root, 'encrypted'),
+          offlineBinding.parse(JSON.parse(readFileSync(join(root, 'ci-binding.json'), 'utf8'))),
+          'isolated',
+        )
+      : developmentStorage({
+          LOCAL_MODE: 'development',
+          LOCAL_DEPLOYMENT_MODE: 'LOCAL',
+          LOCAL_DEVICE_KIND: 'SERVER',
+          PORT: 3198,
+          DATA_DIR: root,
+        })
   if (!storage) throw Error()
   // Only the service account can open the CI database. Verify continuity
   // here instead of granting the runner access to the protected subdirectory.
