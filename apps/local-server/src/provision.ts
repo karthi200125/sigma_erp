@@ -16,7 +16,12 @@ const machine: Protector = (op, input) => {
   try {
     const result = spawnSync(join(nativeRoot, 'Vault.exe'), [op], {
       input: frame,
-      env: { SystemRoot: process.env.SystemRoot, ProgramData: process.env.ProgramData },
+      env: {
+        SystemRoot: process.env.SystemRoot,
+        SystemDrive: process.env.SystemRoot?.slice(0, 2),
+        ProgramData: process.env.ProgramData,
+        ALLUSERSPROFILE: process.env.ProgramData,
+      },
       windowsHide: true,
       timeout: 15000,
       maxBuffer: 4096,
@@ -40,7 +45,7 @@ const machine: Protector = (op, input) => {
         17: 'VAULT_ROOT',
         9: 'VAULT_EOF',
       }
-      throw Error(reasons[result.status ?? 1] ?? 'VAULT_FAILURE')
+      throw Error(reasons[status] ?? 'VAULT_EXIT_' + (status >>> 0))
     }
     return result.stdout
   } finally {

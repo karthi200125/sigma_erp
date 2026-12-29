@@ -62,8 +62,7 @@ static class Vault {
             return 0;
         } catch (CryptographicException) { return 7; }
           catch (EndOfStreamException) { return 9; }
-          catch (IOException e) { return stage * 65536 + (e.HResult & 65535); }
-          catch { return 1; }
+          catch (Exception e) { return stage * 65536 + (e.HResult & 65535); }
     }
     static void ReadFully(Stream stream, byte[] data) {
         int pos = 0;

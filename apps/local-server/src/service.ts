@@ -87,7 +87,7 @@ try {
       'VAULT_DPAPI',
       'VAULT_ROOT',
       'VAULT_EOF',
-      'VAULT_FAILURE',
+
       'KEY_PROTECTION',
       'KEY_BINDING',
       'CIPHER_ABI',
@@ -101,7 +101,8 @@ try {
     ]
     const reason =
       error instanceof Error &&
-      (known.includes(error.message) || /^VAULT_IO_1[0-6]_\d{1,5}$/.test(error.message))
+      (known.includes(error.message) ||
+        /^VAULT_(IO_1[0-6]_\d{1,5}|EXIT_\d{1,10})$/.test(error.message))
         ? error.message
         : 'SERVICE_START_FAILED'
     try {
