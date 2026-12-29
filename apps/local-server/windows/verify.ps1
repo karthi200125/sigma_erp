@@ -2,6 +2,10 @@
 $ErrorActionPreference = 'Stop'
 $phase = 'preflight'
 trap {
+    if ($data -and (Test-Path "$data\ci-failure.txt")) {
+        $reason = Get-Content "$data\ci-failure.txt" -Raw
+        if ($reason -match '^[A-Z_]{1,48}$') { Write-Output "::error::Storage initialization $reason" }
+    }
     Write-Output "::error::Isolated service verification failed during $phase at line $($_.InvocationInfo.ScriptLineNumber)"
     break
 }
@@ -41,7 +45,9 @@ try {
     if ($LASTEXITCODE) { throw 'ACL failure' }
     if ($env:SIGMA_CIPHER_CI -eq '1') {
         $phase = 'SQLCipher service vault'
-        $encrypted = Join-Path $data 'encrypted'
+        # Preserve the host's first-run empty-directory guard.
+        $encrypted = $data + '-Encrypted'
+        if (Test-Path $encrypted) { throw 'Unexpected test database' }
         New-Item -ItemType Directory -Path $encrypted | Out-Null
         & icacls.exe $encrypted /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' ($account + ":(OI)(CI)F")
         if ($LASTEXITCODE) { throw 'Vault ACL failure' }
@@ -53,7 +59,7 @@ try {
         $global:LASTEXITCODE = 0
         $identity = @{kind='SERVER';deploymentMode='LOCAL'}
         foreach ($key in 'companyId','branchId','deviceId','installationId','licenseId') { $identity[$key] = [guid]::NewGuid().ToString() }
-        $identity | ConvertTo-Json | Set-Content (Join-Path $data 'ci-binding.json') -Encoding ascii
+        $identity | ConvertTo-Json | Set-Content (Join-Path $root 'dist\ci-binding.json') -Encoding ascii
     }
     $phase = 'first start'
     Start-Service $name

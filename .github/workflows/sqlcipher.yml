@@ -72,7 +72,7 @@ jobs:
           $code = $LASTEXITCODE
           Get-Content "$env:RUNNER_TEMP/cipher.log" | ForEach-Object {
             if ($_ -match 'SIGMA_MEASURE .*') { Write-Output "::notice::$($Matches[0])" }
-            if ($_ -match 'Error:|FAIL |src/.*test.ts:[0-9]+') { Write-Output "::error::$_" }
+            if ($code -and $_ -cmatch 'Error:|FAIL |src/.*test.ts:[0-9]+') { Write-Output "::error::$_" }
           }
           exit $code
       - name: Verify encrypted service account, ACL and restart

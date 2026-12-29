@@ -24,8 +24,10 @@ function start() {
   const storage =
     typeof __CIPHER_CI__ !== 'undefined' && __CIPHER_CI__
       ? provision(
-          join(root, 'encrypted'),
-          offlineBinding.parse(JSON.parse(readFileSync(join(root, 'ci-binding.json'), 'utf8'))),
+          root + '-Encrypted',
+          offlineBinding.parse(
+            JSON.parse(readFileSync(join(import.meta.dirname, 'ci-binding.json'), 'utf8')),
+          ),
           'isolated',
         )
       : developmentStorage({
@@ -68,7 +70,38 @@ function start() {
 }
 try {
   start()
-} catch {
+} catch (error) {
+  if (
+    typeof __CIPHER_CI__ !== 'undefined' &&
+    __CIPHER_CI__ &&
+    process.env.ProgramData &&
+    process.env.SIGMA_SERVICE_TEST === 'SigmaERPIsolatedCI'
+  ) {
+    const known = [
+      'KEY_ACCESS',
+      'KEY_PROTECTION',
+      'KEY_BINDING',
+      'CIPHER_ABI',
+      'CIPHER_BINARY',
+      'CIPHER_OPEN_FAILED',
+      'RECOVERY_REQUIRED',
+      'INTEGRITY',
+      'BINDING_MISMATCH',
+      'UNSAFE_PATH',
+      'LOCAL_DISK_REQUIRED',
+    ]
+    const reason =
+      error instanceof Error && known.includes(error.message)
+        ? error.message
+        : 'SERVICE_START_FAILED'
+    try {
+      writeFileSync(join(process.env.ProgramData, 'SigmaERPIsolatedCI', 'ci-failure.txt'), reason, {
+        flag: 'wx',
+      })
+    } catch {
+      /* Keep the original failure. */
+    }
+  }
   console.error(JSON.stringify({ event: 'service.start.failed' }))
   process.exitCode = 1
 }

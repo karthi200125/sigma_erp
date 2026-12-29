@@ -11,7 +11,7 @@ static class Vault {
             var sid = WindowsIdentity.GetCurrent().User;
             var service = new NTAccount("NT SERVICE", "SigmaERPIsolatedCI").Translate(typeof(SecurityIdentifier));
             if (!sid.Equals(service)) return 5;
-            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SigmaERPIsolatedCI", "encrypted");
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SigmaERPIsolatedCI-Encrypted");
             if ((File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0) return 5;
             var acl = Directory.GetAccessControl(dir);
             if (!acl.AreAccessRulesProtected) return 5;

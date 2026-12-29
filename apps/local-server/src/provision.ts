@@ -86,10 +86,7 @@ export function provision(root: string, binding: OfflineBinding, mode: 'customer
     !process.env.ProgramData
   )
     throw Error('RECOVERY_REQUIRED')
-  if (
-    root !== join(process.env.ProgramData, 'SigmaERPIsolatedCI', 'encrypted') ||
-    !existsSync(root)
-  )
+  if (root !== join(process.env.ProgramData, 'SigmaERPIsolatedCI-Encrypted') || !existsSync(root))
     throw Error('KEY_ACCESS')
   const dir = prepareRoot(root)
   return withMaster(dir, binding, machine, (key) => {
