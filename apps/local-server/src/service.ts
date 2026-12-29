@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { createLocalApp } from './app'
 import { developmentStorage } from './config'
 import { manifest, transport } from './controlled'
-import { lanIdentity, publishLan } from './lan'
+import { lanIdentity, publishLan, listenLan } from './lan'
 import { machineSession } from './machine'
 import { provision } from './provision'
 
@@ -98,10 +98,23 @@ function start() {
     void session
       .connect(verify)
       .catch(() => false)
-      .then((ok) => {
+      .then(async (ok) => {
         if (ok) {
-          if (tls && config)
-            stopLan = publishLan(session.authority, tls, session.denied, config.lan)
+          if (tls && config) {
+            const closeTest = await listenLan(
+              session.authority,
+              tls,
+              session.denied,
+              '127.0.0.1',
+              '255.0.0.0',
+              true,
+            )
+            const closePrivate = publishLan(session.authority, tls, session.denied, config.lan)
+            stopLan = () => {
+              closeTest()
+              closePrivate()
+            }
+          }
           console.log('SIGMA_LISTENING')
           return
         }
@@ -110,6 +123,10 @@ function start() {
         } catch {
           /* Preserve previous evidence. */
         }
+        process.exitCode = 1
+        server.close()
+      })
+      .catch(() => {
         process.exitCode = 1
         server.close()
       })

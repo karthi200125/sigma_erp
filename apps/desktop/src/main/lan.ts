@@ -22,6 +22,7 @@ export function workstation(
   secure: Pick<Electron.SafeStorage, 'encryptString' | 'decryptString' | 'isEncryptionAvailable'>,
   config: string,
   emit: (state: LanStatus) => void,
+  network = { reachable, discover, pair },
 ) {
   let profile: z.infer<typeof saved> | undefined,
     installation = '',
@@ -79,7 +80,7 @@ export function workstation(
   }
   async function search(manual?: string) {
     if (!access || !profile) return
-    if (manual !== undefined && !reachable(manual)) {
+    if (manual !== undefined && !network.reachable(manual)) {
       status({ phase: 'invalid' })
       return
     }
@@ -92,8 +93,8 @@ export function workstation(
       ? [manual]
       : [
           ...new Set(
-            [local.ip, ...(await discover().catch(() => []))].filter(
-              (ip): ip is string => !!ip && reachable(ip),
+            [local.ip, ...(await network.discover().catch(() => []))].filter(
+              (ip): ip is string => !!ip && network.reachable(ip),
             ),
           ),
         ]
@@ -103,7 +104,7 @@ export function workstation(
     const candidates = await Promise.all(
       ips.map(async (ip) => {
         try {
-          const connection = await pair(
+          const connection = await network.pair(
             ip,
             {
               ...auth,
@@ -123,6 +124,15 @@ export function workstation(
       (c): c is NonNullable<typeof c> =>
         c !== null && c.connection.socket.readyState === WebSocket.OPEN,
     )
+    // Multiple interfaces on the same authenticated server are one candidate.
+    const seen = new Set<string>()
+    for (let i = valid.length - 1; i >= 0; i--) {
+      const { connection } = valid[i]!
+      if (seen.has(connection.fingerprint)) {
+        connection.socket.terminate()
+        valid.splice(i, 1)
+      } else seen.add(connection.fingerprint)
+    }
     if (version !== generation || valid.length !== 1) {
       for (const c of valid) c.connection.socket.terminate()
       if (version !== generation) return

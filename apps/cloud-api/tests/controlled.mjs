@@ -8,6 +8,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
+import { workstation } from '../../desktop/src/main/lan.ts'
+import { pair } from '../../../packages/lan/src/index.ts'
 import { activation } from '../../desktop/src/main/activation.ts'
 import { offlineCache } from '../../desktop/src/main/offline.ts'
 import { vault } from '../../desktop/src/main/vault.ts'
@@ -73,7 +75,7 @@ function installer(manifest, bootstrap) {
     exit,
   }
 }
-export async function exercise({ code, keys, stage, route, reserve }) {
+export async function exercise({ code, keys, stage, route, reserve, desktopCode, block }) {
   if (process.env.RUNNER_ENVIRONMENT !== 'github-hosted' || process.platform !== 'win32')
     throw Error('Isolated Windows only')
   const tls = certificate()
@@ -136,6 +138,7 @@ export async function exercise({ code, keys, stage, route, reserve }) {
     encryptString: (value) => seal(key, 'document', 'test-profile', Buffer.from(value)),
     decryptString: (bytes) => unseal(key, 'document', 'test-profile', bytes).toString(),
   }
+  let station
   let runner,
     interrupted = false,
     scope,
@@ -204,15 +207,73 @@ export async function exercise({ code, keys, stage, route, reserve }) {
     assert.equal(resumed.setup.reference, attempt.setup.reference)
     assert.equal((await open()({ op: 'start' })).setup?.status, 'complete')
     assert.ok(enrolled && reported >= 2)
+    const workDir = join(dir, 'workstation')
+    let address = '192.168.29.11'
+    let previous = '',
+      changes = 0
+    function startStation() {
+      station?.stop()
+      station = workstation(
+        workDir,
+        profile,
+        JSON.stringify(keys),
+        (status) => {
+          if (status.phase === 'connected' && previous !== 'connected') changes++
+          previous = status.phase
+        },
+        {
+          reachable: (ip) => ip.startsWith('192.168.29.'),
+          discover: async () => [address],
+          pair: async (ip, ...args) => {
+            if (ip !== address) throw Error('Old address')
+            return pair('127.0.0.1', ...args)
+          },
+        },
+      )
+      return activation(
+        'http://localhost',
+        vault(workDir, profile),
+        () => {},
+        false,
+        offlineCache(workDir, profile, JSON.stringify(keys)),
+        undefined,
+        station,
+      )
+    }
+    const wait = async (predicate) => {
+      const start = Date.now()
+      while (!predicate()) {
+        if (Date.now() - start > 20000) throw Error('LAN state timeout ' + previous)
+        await new Promise((r) => setTimeout(r, 100))
+      }
+    }
+    const client = startStation()
+    assert.equal((await client({ op: 'activate', code: await desktopCode() })).page, 'verified')
+    assert.equal((await client({ op: 'continue' })).setup?.mode, 'workstation')
+    await wait(() => changes === 1)
+    const workstationId = (await vault(workDir, profile).load()).deviceId
     offline = true
+    globalThis.fetch = async () => {
+      throw Error('Offline')
+    }
+    await startStation()({ op: 'start' })
+    await wait(() => changes === 2)
+    address = '192.168.29.12'
     runner.signal('restart')
     await runner.until('SIGMA_CONTROL_OFFLINE')
     assert.ok(offlineRequests > 0)
+    await wait(() => changes >= 3)
+    await block(workstationId)
     offline = false
     runner.signal('online')
+    await runner.until('SIGMA_CONTROL_ONLINE')
+    await wait(() => previous === 'denied')
+    station.stop()
+    runner.signal('finish')
     assert.equal(await runner.exit, 0)
     assert.ok(reported >= 3)
   } finally {
+    station?.stop()
     globalThis.fetch = original
     runner?.close()
     endpoint.closeAllConnections()

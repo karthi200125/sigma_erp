@@ -127,6 +127,10 @@ try {
     Stop-Service $name
     Start-Service $name
     Assert-ServiceReady
+    if ($env:SIGMA_CIPHER_CI -eq '1') {
+        Write-Output 'SIGMA_CONTROL_ONLINE'
+        if ([Console]::ReadLine() -ne 'finish') { throw 'Missing authorization acknowledgement' }
+    }
     if ((Get-FileHash $witness).Hash -ne $created) { throw 'Database replaced' }
     if ((Get-FileHash $vault).Hash -ne $before) { throw 'Machine vault replaced' }
 } finally {

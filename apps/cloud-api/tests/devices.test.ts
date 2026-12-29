@@ -224,6 +224,9 @@ it('isolates registration, retries, revocation, competing devices and trial acti
       const { exercise } = await import(harness)
       await exercise({
         code: (await provision('SERVER')).code,
+        desktopCode: async () => (await provision('DESKTOP')).code,
+        block: async (deviceId: string) =>
+          manage('block', { deviceId, reason: 'Controlled LAN denial test' }),
         keys,
         stage,
         route: (path: string, init: RequestInit) => app.request(origin + path, init, envVars),
@@ -237,7 +240,7 @@ it('isolates registration, retries, revocation, competing devices and trial acti
       })
       expect(await stage()).toBe('READY')
       await manage('issue', { kind: 'SERVER' }, 409)
-      await manage('issue', { kind: 'DESKTOP' })
+      await manage('issue', { kind: 'DESKTOP' }, 409)
       return
     }
     const first = { ...(await provision('SERVER')), kind: 'COMPUTER' },
