@@ -29,12 +29,15 @@ const machine: Protector = (op, input) => {
       )
     if (result.status !== 0 || !result.stdout?.length) {
       result.stdout?.fill(0)
+      const status = result.status ?? 1
+      const stage = status >>> 16
+      if (stage >= 10 && stage <= 16) throw Error('VAULT_IO_' + stage + '_' + (status & 65535))
       const reasons: Record<number, string> = {
         2: 'VAULT_FRAME',
         5: 'VAULT_ACCOUNT',
         6: 'VAULT_ACL',
         7: 'VAULT_DPAPI',
-        8: 'VAULT_PIPE',
+        17: 'VAULT_ROOT',
         9: 'VAULT_EOF',
       }
       throw Error(reasons[result.status ?? 1] ?? 'VAULT_FAILURE')

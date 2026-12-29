@@ -85,7 +85,7 @@ try {
       'VAULT_ACCOUNT',
       'VAULT_ACL',
       'VAULT_DPAPI',
-      'VAULT_PIPE',
+      'VAULT_ROOT',
       'VAULT_EOF',
       'VAULT_FAILURE',
       'KEY_PROTECTION',
@@ -100,7 +100,8 @@ try {
       'LOCAL_DISK_REQUIRED',
     ]
     const reason =
-      error instanceof Error && known.includes(error.message)
+      error instanceof Error &&
+      (known.includes(error.message) || /^VAULT_IO_1[0-6]_\d{1,5}$/.test(error.message))
         ? error.message
         : 'SERVICE_START_FAILED'
     try {

@@ -4,7 +4,7 @@ $phase = 'preflight'
 trap {
     if ($data -and (Test-Path "$data\ci-failure.txt")) {
         $reason = Get-Content "$data\ci-failure.txt" -Raw
-        if ($reason -match '^[A-Z_]{1,48}$') { Write-Output "::error::Storage initialization $reason" }
+        if ($reason -match '^[A-Z0-9_]{1,48}$') { Write-Output "::error::Storage initialization $reason" }
     }
     Write-Output "::error::Isolated service verification failed during $phase at line $($_.InvocationInfo.ScriptLineNumber)"
     break
