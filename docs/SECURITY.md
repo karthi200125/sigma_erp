@@ -93,3 +93,7 @@ Sync requires enrolled service credentials and a verified database binding. No d
 ## Phase 2.5.5
 
 The recovery route requires service authentication, signed local authorization, an audited same-branch server replacement and expiry of prior grants. Private files have independent cloud and replacement encryption. Never log file bodies, grants or keys. See [cloud restoration](CLOUD_RESTORATION.md).
+
+## Diagnostic and draft boundaries
+
+Follow [engineering](ENGINEERING.md) for scoped query keys, private session teardown, safe incident references, grant changes and redacted telemetry. Never persist credentials in drafts or search indexes. Treat version tokens, search metadata and notifications as untrusted input.

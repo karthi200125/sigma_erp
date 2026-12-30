@@ -145,7 +145,9 @@ export async function listenLan(
     return { scope, keys: a.keys, ticket: a.lan, now: a.now }
   }
   const sequence = authority.storage.db.$client
-    .prepare('SELECT coalesce(max(sequence),0) AS revision FROM local_outbox')
+    .prepare(
+      'SELECT max(coalesce((select max(sequence) from local_outbox),0),coalesce((select max(sequence) from recovered_events),0))+coalesce((select max(sequence) from sync_inbox),0)+coalesce((select revision from sync_checkpoint limit 1),0) AS revision',
+    )
     .pluck()
   const clients = new Map<
     WebSocket,
@@ -215,12 +217,20 @@ export async function listenLan(
       else if (s.readyState === WebSocket.OPEN) s.send(message)
     }
   }
-  const off = authority.subscribe(() => void notify('changed'))
+  let batch: ReturnType<typeof setTimeout> | undefined
+  const off = authority.subscribe(() => {
+    if (!clients.size || batch) return
+    batch = setTimeout(() => {
+      batch = undefined
+      void notify('changed')
+    }, 12)
+  })
   const heartbeat = setInterval(() => {
     if (clients.size) void notify('alive')
   }, 3000)
   function close() {
     off()
+    clearTimeout(batch)
     clearInterval(heartbeat)
     for (const s of wss.clients) drop(s)
     wss.close()

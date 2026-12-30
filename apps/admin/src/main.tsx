@@ -3,7 +3,8 @@ import './style.css'
 import { createRoot } from 'react-dom/client'
 import { useState, useEffect } from 'react'
 import {
-  BrowserRouter,
+  createBrowserRouter,
+  RouterProvider,
   Routes,
   Route,
   NavLink,
@@ -179,13 +180,20 @@ const client = new QueryClient({ defaultOptions: { queries: { retry: false, stal
 installSigmaIcon()
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={client}>
-    <BrowserRouter>
-      <SessionProvider>
-        <Suspense fallback={<div className="loading">Loading workspace...</div>}>
-          <AppShell />
-        </Suspense>
-      </SessionProvider>
-    </BrowserRouter>
+    <RouterProvider
+      router={createBrowserRouter([
+        {
+          path: '*',
+          element: (
+            <SessionProvider>
+              <Suspense fallback={<div className="loading">Loading workspace...</div>}>
+                <AppShell />
+              </Suspense>
+            </SessionProvider>
+          ),
+        },
+      ])}
+    />
     <Toaster />
   </QueryClientProvider>,
 )

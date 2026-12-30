@@ -1,3 +1,4 @@
+import { backoff, refreshDecision } from '@saree/api-contracts/reliability'
 import { createPrivateKey, generateKeyPairSync, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -27,6 +28,7 @@ export function workstation(
   let profile: z.infer<typeof saved> | undefined,
     installation = '',
     generation = 0
+  let failures = 0
   let link: Link | undefined, retry: ReturnType<typeof setTimeout> | undefined
   let state: LanStatus = { phase: 'waiting' },
     access: Access | undefined,
@@ -138,7 +140,7 @@ export function workstation(
       for (const c of valid) c.connection.socket.terminate()
       if (version !== generation) return
       status({ phase: valid.length ? 'multiple' : denied ? 'denied' : 'unavailable' })
-      if (!valid.length) retry = setTimeout(() => void search(), 5000)
+      if (!valid.length) retry = setTimeout(() => void search(), backoff(failures++))
       return
     }
     const { ip, connection } = valid[0]!
@@ -153,20 +155,24 @@ export function workstation(
       connection.socket.terminate()
       if (generation === version) {
         status({ phase: 'denied' })
-        retry = setTimeout(() => void search(), 5000)
+        retry = setTimeout(() => void search(), backoff(failures++))
       }
       return
     }
     link = connection
+    failures = 0
+    let last: number | undefined
     const changed = (revision: number) => {
-      if (version === generation) status({ phase: 'connected', revision })
+      if (version !== generation || refreshDecision(last, revision) === 'ignore') return
+      last = revision
+      status({ phase: 'connected', revision })
     }
     changed(connection.revision)
     connection.watch(changed)
     connection.socket.once('close', () => {
       if (version !== generation) return
       status({ phase: 'lost' })
-      retry = setTimeout(() => void search(), 1500)
+      retry = setTimeout(() => void search(), backoff(failures++))
     })
   }
   async function accept(data: DesktopWorkspace, id: string, now: number) {

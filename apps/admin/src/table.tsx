@@ -1,3 +1,4 @@
+import { freshness } from '@saree/api-contracts/reliability'
 import { useState, type ReactNode } from 'react'
 import {
   getCoreRowModel,
@@ -69,6 +70,7 @@ export function Status({ value }: { value: string }) {
 }
 export const info = (list: List, q: Partial<Query> = {}) => ({
   queryKey: [list, q],
+  staleTime: list === 'sessions' ? freshness.authorization : freshness.record,
   queryFn: () => adminList(list, q),
 })
 async function download(filters: Partial<Query>, keys: string[]) {
@@ -111,7 +113,7 @@ export function DataTable({ list, fields, scope = {}, actions, view, compact }: 
     page = q.page ?? 1,
     size = q.size ?? 20,
     companies = list === 'companies'
-  const data = useQuery(info(list, q)),
+  const data = useQuery({ ...info(list, q), refetchInterval: freshness.monitor }),
     plans = useQuery({ ...info('plans', { size: 250 }), enabled: companies })
   const keys = fields.split(' ')
   function update(next: Partial<Query>) {

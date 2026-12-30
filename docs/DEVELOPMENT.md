@@ -97,3 +97,7 @@ Use the SQLCipher qualification workflow for a Windows x64 native build, encrypt
 ## Phase 2.5.2B and 2.5.2C
 
 Use the SQLCipher qualification workflow on main for the isolated activation-to-ready exercise. No user credentials, customer database, local administrator installation or external API account is required. See the [controlled setup guide](MAIN_SERVER_SETUP.md#controlled-development).
+
+## Reliability regression checks
+
+Run pnpm --filter @saree/api-client test for contracts, pnpm --filter @saree/cloud-api test for disposable transactional tests and the browser workflow above for draft protection. In two authorized disposable tabs edit the same company. Commit in one and confirm the second rejects stale values while retaining the draft. Decline navigation and check the form. Review [performance qualification](ENGINEERING.md) before recording timings.

@@ -84,3 +84,7 @@ The enrolled Main Server owns one background flight against the transactional Ho
 ## Phase 2.5.5
 
 Main Server readiness fences the old writer, stages a separate encrypted database and resumes from the verified immutable cloud prefix. One-time replacement and service authorization remain separate. See [cloud restoration](CLOUD_RESTORATION.md).
+
+## Shared reliability boundaries
+
+[Engineering](ENGINEERING.md) defines the api-contracts reliability, knowledge and monitoring exports. Clients own presentation and cache lifetime. Domain services own authoritative validation and commits. Notifications only trigger reads. The [feature guide](FEATURES.md) links operational procedures.

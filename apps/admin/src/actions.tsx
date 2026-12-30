@@ -1,3 +1,6 @@
+import { adminProblem } from '@saree/api-client'
+import { refresh } from './refresh'
+import { useDraft } from './draft'
 import { PlanFields } from './plan-fields'
 import { createContext, useContext, useRef, useEffect, useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
@@ -149,8 +152,13 @@ export function Editor({
   const {
     register,
     handleSubmit,
-    formState: { isSubmitting },
+    formState: { isSubmitting, isDirty },
   } = form
+  const draft = useDraft(
+    isDirty || JSON.stringify(selected) !== JSON.stringify(values.branches ?? []),
+    isSubmitting,
+  )
+  const [conflict, setConflict] = useState(false)
   const client = useQueryClient()
   const plans = useQuery({
     queryKey: ['published'],
@@ -248,7 +256,8 @@ export function Editor({
       )
       // A successful invitation can fill the last seat. Refetch on returning to
       // the record so a capacity update cannot unmount the one-time setup link.
-      await client.invalidateQueries({ refetchType: page ? 'none' : 'active' })
+      draft.commit()
+      await refresh(client, action, page)
       task.onSaved?.()
       if (response.token || response.codes) show(response)
       else {
@@ -257,7 +266,10 @@ export function Editor({
       }
     } catch (e) {
       const code = (e as Error).message
-      if (code === 'CONFLICT') await client.invalidateQueries()
+      if (code === 'CONFLICT') {
+        setConflict(true)
+        await refresh(client, action, page)
+      }
       if (code === 'FRESH_MFA_REQUIRED') {
         verify(false)
         fail('Please verify your identity again.')
@@ -271,7 +283,7 @@ export function Editor({
               ? action === 'password.change'
                 ? 'Check your current password and use a different new password.'
                 : 'Try a new authenticator code.'
-              : 'Could not save changes. Check your entries and try again.',
+              : adminProblem(e),
         )
     }
   })
@@ -415,7 +427,7 @@ export function Editor({
     )
   }
   const dismiss = () => {
-    if (!isSubmitting) close()
+    if (!isSubmitting && (page || draft.leave())) close()
   }
   const cancelReview = () => {
     if (!isSubmitting) {
@@ -475,8 +487,17 @@ export function Editor({
         <input required autoComplete="off" {...register('confirm')} />
       </label>
       {error && <p role="alert">{error}</p>}
+      {page && conflict && (
+        <p>
+          Your draft is still here.{' '}
+          <a href={location.pathname} target="_blank" rel="noreferrer">
+            Compare with the latest record
+          </a>{' '}
+          in a new tab. Reapply your changes there if the record changed.
+        </p>
+      )}
       <div className="end">
-        <button type="button" onClick={page ? cancelReview : close} disabled={isSubmitting}>
+        <button type="button" onClick={page ? cancelReview : dismiss} disabled={isSubmitting}>
           Cancel
         </button>
         <button className="primary" disabled={isSubmitting}>

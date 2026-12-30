@@ -121,6 +121,23 @@ export async function verifyRecords(page, registerDesktop) {
   await page.locator('.editor-page').waitFor()
   await checkPage()
   await field('company.city', 'Erode')
+  page.once('dialog', (dialog) => dialog.dismiss())
+  await link('Dashboard')
+  const city = page.locator('main [name="company.city"]')
+  assert.equal(await city.inputValue(), 'Erode')
+  await page.route(
+    '**/admin/command',
+    (route) => route.fulfill({ status: 409, json: { code: 'CONFLICT' } }),
+    { times: 1 },
+  )
+  await click('Review changes')
+  if (await page.locator('[name=auditReason]').count())
+    await field('auditReason', 'Operator verification')
+  await field('confirm', 'company.edit')
+  await click('Confirm')
+  await page.getByText(/Your draft is still here/).waitFor()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  assert.equal(await city.inputValue(), 'Erode')
   await confirm('company.edit')
   await click('Overview')
   await page.getByText('Erode', { exact: true }).waitFor()

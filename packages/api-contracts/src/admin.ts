@@ -85,6 +85,7 @@ const member = {
   branches: z.array(id).min(1).max(250),
   phone: optional,
 }
+const editToken = z.string().regex(/^[0-9]{1,10}(?:[.][0-9]{1,10})?$/)
 const scope = { companyId: id },
   target = { ...scope, id }
 export const command = z.discriminatedUnion('action', [
@@ -102,13 +103,19 @@ export const command = z.discriminatedUnion('action', [
     revision: z.int().nonnegative(),
   }),
   z.strictObject({ action: z.literal('sync.request'), ...scope, id }),
-  z.strictObject({ action: z.literal('company.edit'), ...scope, company }),
+  z.strictObject({ action: z.literal('company.edit'), ...scope, editToken, company }),
   z.strictObject({
     action: z.literal('company.status'),
     ...scope,
     status: z.enum(['ACTIVE', 'INACTIVE', 'ARCHIVED', 'SUSPENDED', 'RESTORE', 'BAN', 'UNBAN']),
   }),
-  z.strictObject({ action: z.literal('branch.save'), ...scope, id: id.optional(), branch }),
+  z.strictObject({
+    action: z.literal('branch.save'),
+    ...scope,
+    id: id.optional(),
+    editToken: editToken.optional(),
+    branch,
+  }),
   z.strictObject({
     action: z.literal('branch.status'),
     ...target,
@@ -121,7 +128,7 @@ export const command = z.discriminatedUnion('action', [
     email: emailSchema.optional(),
     username: usernameSchema.max(128).optional(),
   }),
-  z.strictObject({ action: z.literal('member.edit'), ...target, ...member }),
+  z.strictObject({ action: z.literal('member.edit'), ...target, editToken, ...member }),
   z.strictObject({
     action: z.literal('member.access'),
     ...target,
@@ -193,13 +200,23 @@ export const command = z.discriminatedUnion('action', [
     reference: name,
   }),
   z.strictObject({ action: z.literal('platform.invite'), ...owner }),
-  z.strictObject({ action: z.literal('platform.edit'), id, fullName: name, phone: optional }),
+  z.strictObject({
+    action: z.literal('platform.edit'),
+    id,
+    editToken,
+    fullName: name,
+    phone: optional,
+  }),
   z.strictObject({
     action: z.literal('platform.access'),
     id,
     operation: z.enum(['ACTIVE', 'INACTIVE', 'REVOKE']),
   }),
-  z.strictObject({ action: z.literal('settings.save'), value: preferences }),
+  z.strictObject({
+    action: z.literal('settings.save'),
+    editToken: editToken.nullable(),
+    value: preferences,
+  }),
   z.strictObject({ action: z.literal('session.revoke'), id }),
   z.strictObject({ action: z.literal('password.change'), ...changePasswordSchema.shape }),
   z.strictObject({ action: z.literal('recovery.replace') }),

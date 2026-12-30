@@ -1,3 +1,4 @@
+import { refresh } from './refresh'
 import { useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -140,11 +141,11 @@ export function DeviceAction({
         toast.success('Device access updated')
         close()
       }
-      void client.invalidateQueries()
+      void refresh(client, 'device')
     } catch (e) {
       const message = (e as Error).message
       if (message === 'FRESH_MFA_REQUIRED') verify(false)
-      if (message === 'CONFLICT') void client.invalidateQueries()
+      if (message === 'CONFLICT') void refresh(client, 'device')
       fail(
         message === 'CONFLICT'
           ? 'Registration or capacity changed. Close and review the latest records.'

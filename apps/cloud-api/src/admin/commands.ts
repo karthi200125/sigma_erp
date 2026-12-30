@@ -74,10 +74,15 @@ export async function execute(
     case 'company.create':
       return provision(db, actor, requestId, x, derive)
     case 'company.edit':
-      await db
-        .update(s.companies)
-        .set({ ...x.company, updatedAt: now })
-        .where(eq(s.companies.id, x.companyId))
+      requireRow(
+        (
+          await db
+            .update(s.companies)
+            .set({ ...x.company, updatedAt: now })
+            .where(and(eq(s.companies.id, x.companyId), sql`xmin::text=${x.editToken}`))
+            .returning({ id: s.companies.id })
+        )[0],
+      )
       break
     case 'company.status':
       if (x.status === 'ACTIVE' && !(await usage(db, x.companyId)).active) throw new Conflict()
@@ -119,6 +124,7 @@ export async function execute(
                   eq(s.branches.companyId, x.companyId),
                   eq(s.branches.id, x.id),
                   eq(s.branches.archived, false),
+                  sql`xmin::text=${x.editToken ?? ''}`,
                   eq(s.branches.deploymentMode, x.branch.deploymentMode),
                 ),
               )
@@ -199,13 +205,26 @@ export async function execute(
       break
     }
     case 'settings.save':
-      await db
-        .insert(s.settings)
-        .values({ key: 'general', value: x.value })
-        .onConflictDoUpdate({
-          target: s.settings.key,
-          set: { value: sql`${s.settings.value} || excluded.value` },
-        })
+      if (x.editToken === null)
+        requireRow(
+          (
+            await db
+              .insert(s.settings)
+              .values({ key: 'general', value: x.value })
+              .onConflictDoNothing()
+              .returning()
+          )[0],
+        )
+      else
+        requireRow(
+          (
+            await db
+              .update(s.settings)
+              .set({ value: sql`${s.settings.value} || ${JSON.stringify(x.value)}::jsonb` })
+              .where(and(eq(s.settings.key, 'general'), sql`xmin::text=${x.editToken}`))
+              .returning()
+          )[0],
+        )
       break
     case 'platform.invite': {
       const id = requestId
@@ -222,10 +241,15 @@ export async function execute(
     }
     case 'platform.edit':
       if (!(await isAdmin(db, x.id))) throw new Conflict()
-      await db
-        .update(s.users)
-        .set({ fullName: x.fullName, phone: x.phone, updatedAt: now })
-        .where(eq(s.users.id, x.id))
+      requireRow(
+        (
+          await db
+            .update(s.users)
+            .set({ fullName: x.fullName, phone: x.phone, updatedAt: now })
+            .where(and(eq(s.users.id, x.id), sql`xmin::text=${x.editToken}`))
+            .returning({ id: s.users.id })
+        )[0],
+      )
       break
     case 'platform.access':
       await db.execute(sql`lock table platform_user_roles in share row exclusive mode`)

@@ -8,6 +8,9 @@
     "./path": "./src/path.ts",
     "./devices": "./src/devices.ts",
     "./recovery": "./src/recovery.ts",
+    "./reliability": "./src/reliability.ts",
+    "./monitoring": "./src/monitoring.ts",
+    "./knowledge": "./src/knowledge.ts",
     "./sync": "./src/sync.ts",
     "./admin": "./src/admin.ts"
   },

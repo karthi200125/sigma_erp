@@ -16,6 +16,7 @@ export function Details({ row }: { row: Row }) {
         .filter(
           (k) =>
             ![
+              'editToken',
               'otherOwner',
               'enrolled',
               'sharedAccount',
@@ -273,7 +274,7 @@ export function RecordBody({
                 act({
                   title: 'Edit ' + name,
                   action: 'platform.edit',
-                  base: { id },
+                  base: { id, editToken: row?.editToken },
                   values: profile,
                 })
               }

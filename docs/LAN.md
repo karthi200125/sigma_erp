@@ -51,3 +51,7 @@ Use a separately authorized disposable multi-PC installation once a trusted inst
 3. Suppress multicast on the test network. Enter the server's private IPv4 address on a workstation and verify pairing. Try an unrelated private host and public address. Neither may grant access.
 4. Disconnect internet while retaining LAN. Restart the apps and service, change the server's DHCP address, restore multicast and confirm reconnection. Interrupt one workstation during controlled test commits. Verify its revision catches up without duplicate commits.
 5. Reconnect the cloud, block one workstation and verify loss of access after refresh. Verify expiry while disconnected and that a different workstation remains unaffected. Record latency, firewall behavior and adapter details before release.
+
+## Change delivery
+
+[Engineering](ENGINEERING.md) covers post-commit coalescing, duplicate suppression and reconciliation. Verify an interrupted link rereads current state even if the revision matches. A hint cannot grant access or acknowledge synchronization.

@@ -1,3 +1,6 @@
+import { refresh } from './refresh'
+import { freshness } from '@saree/api-contracts/reliability'
+import { metric } from '@saree/api-contracts/monitoring'
 import { Features } from './plan-fields'
 import { useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
@@ -98,7 +101,7 @@ function Settings() {
       const response = await startRegistration({ optionsJSON })
       await adminRequest('register', done, { challenge: optionsJSON.challenge, response })
       toast.success('Passkey saved')
-      await client.invalidateQueries()
+      await refresh(client, 'passkey')
     } catch {
       toast.error('Passkey registration failed. Sign in again for fresh MFA and retry.')
     }
@@ -163,12 +166,34 @@ function Settings() {
 function Health() {
   const health = useQuery({
     queryKey: ['health'],
-    queryFn: () => createClient(location.origin).health(),
+    refetchInterval: freshness.monitor,
+    queryFn: async () => {
+      const start = performance.now()
+      const data = await createClient(location.origin).health()
+      const latency = metric.parse({
+        version: 1,
+        scope: { kind: 'platform' },
+        source: 'measured',
+        service: 'worker',
+        unit: 'ms',
+        category: 'api',
+        value: Math.round(performance.now() - start),
+        delivery: 'observed',
+        observedAt: new Date().toISOString(),
+      })
+      return {
+        ...data,
+        roundTrip: latency.value + ' ms',
+        checked: new Date(latency.observedAt).toLocaleString(),
+      }
+    },
   })
   return (
     <Card className="block">
       <h2>Cloud API liveness</h2>
-      {health.data ? (
+      {health.isError ? (
+        <p role="alert">API check failed. Check your connection and retry.</p>
+      ) : health.data ? (
         <Details row={{ ...health.data }} />
       ) : (
         <p>{health.isPending ? 'Checking…' : 'API unavailable'}</p>

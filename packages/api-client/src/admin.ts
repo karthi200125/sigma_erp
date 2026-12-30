@@ -1,10 +1,13 @@
+import { errorCode, incidentId, presentProblem, problem } from '@saree/api-contracts/reliability'
 import { adminPath, result, type List, type Query } from '@saree/api-contracts/admin'
 export class AdminError extends Error {
   constructor(
     public status: number,
-    code: string,
+    code: unknown,
+    public incident?: string,
   ) {
-    super(code)
+    super(errorCode.safeParse(code).data ?? 'UNAVAILABLE')
+    this.incident = incidentId.safeParse(incident).data
   }
 }
 async function send(path: string, data: unknown) {
@@ -13,13 +16,17 @@ async function send(path: string, data: unknown) {
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json', 'X-Sigma-Admin': '1' },
     body: JSON.stringify(data),
+  }).catch(() => {
+    throw new AdminError(0, 'OFFLINE')
   })
-  const body: unknown = await response.json()
+  const body: unknown = await response.json().catch(() => null)
   if (!response.ok)
     throw new AdminError(
       response.status,
-      String((body as { code?: unknown }).code ?? 'UNAVAILABLE'),
+      (body as { code?: unknown } | null)?.code,
+      response.headers?.get('X-Sigma-Incident') ?? undefined,
     )
+  if (body === null) throw new AdminError(response.status, 'UNAVAILABLE')
   return body
 }
 let refresh: Promise<unknown> | undefined
@@ -51,4 +58,16 @@ export async function adminRequest<T>(
 }
 export function adminList(path: List, filters: Partial<Query>) {
   return adminRequest(path, result, filters)
+}
+
+export function adminProblem(error: unknown, operation: 'read' | 'write' = 'write') {
+  return presentProblem(
+    error instanceof AdminError
+      ? problem(error.message, operation, error.incident)
+      : problem('UNAVAILABLE', operation),
+  )
+}
+
+export function transientReadFailure(error: unknown) {
+  return error instanceof AdminError && (error.status === 0 || error.status >= 500)
 }

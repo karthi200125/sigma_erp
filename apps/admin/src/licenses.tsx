@@ -162,7 +162,7 @@ function Registry({ company, view }: { company: Row; view: View }) {
   const records = useQuery({
     queryKey: ['devices', command],
     queryFn: () => adminRequest('devices', rows, { command }),
-    refetchInterval: view === 'codes' ? 30000 : false,
+    refetchInterval: 30000,
   })
   const sites = branches.data ?? []
   const eligible =

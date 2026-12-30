@@ -1,12 +1,6 @@
 import type { SyncStatus } from '@saree/api-contracts/sync'
 const time = (v: number | null) => (v ? new Date(v).toLocaleString() : 'Never')
-const help = {
-  CONFLICT: 'Ask an administrator to review conflicting versions.',
-  INVALID: 'Check for an application update.',
-  OFFLINE: 'Check internet connectivity.',
-  FILE: 'Check storage and connectivity. The file is queued.',
-  RESTRICTED: 'Ask an administrator to check sync access.',
-}
+import { problem, presentProblem } from '@saree/api-contracts/reliability'
 export function SyncPanel({
   state,
   request,
@@ -36,7 +30,8 @@ export function SyncPanel({
       </dl>
       {state.issue && (
         <p className="warning">
-          {help[state.issue]} {state.retry && 'Next check ' + time(state.retry)}
+          {presentProblem(problem(state.issue, 'queued'))}{' '}
+          {state.retry && 'Next check ' + time(state.retry)}
         </p>
       )}
       <button

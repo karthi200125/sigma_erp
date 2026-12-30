@@ -108,3 +108,7 @@ Use the permanent restrictive feature hierarchy for optional ERP capabilities. A
 ## Phase 2.5.5
 
 Approved recovery requires audited Super Admin server replacement, a completed sync with no known backlog, and expiry of previous signed server grants. Only disposable development may use a separate Worker AES-GCM key for new recoverable attachments. Legacy ciphertext without a recoverable copy blocks recovery. See [cloud restoration](CLOUD_RESTORATION.md).
+
+## Phase 2.6.0 engineering decisions
+
+Use short-lived PostgreSQL edit tokens for unversioned portal records and retain durable domain revisions where present. Use existing TanStack Query, local authority and durable synchronization. Search is deterministic and permission filtered. Cloud socket hibernation remains a proposal. See [engineering](ENGINEERING.md) for limits and recovery rules. No billing or entitlement rules change.

@@ -255,6 +255,25 @@ export async function manageMember(
       }
       return {}
     }
+    const [membershipVersion, userVersion] = x.editToken.split('.')
+    requireRow(
+      (
+        await db
+          .select({ id: u.id })
+          .from(u)
+          .where(and(eq(u.id, userId), sql`xmin::text=${userVersion ?? ''}`))
+          .for('update')
+      )[0],
+    )
+    requireRow(
+      (
+        await db
+          .update(m)
+          .set({ updatedAt: now })
+          .where(and(scoped, sql`xmin::text=${membershipVersion}`))
+          .returning({ id: m.id })
+      )[0],
+    )
     if (owner !== (x.role === 'COMPANY_OWNER')) throw new Conflict()
     if (!shared)
       await db

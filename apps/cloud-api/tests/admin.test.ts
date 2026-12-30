@@ -142,8 +142,15 @@ it('migrates a disposable database and enforces platform boundaries across the f
     await call('setup', { token: invite.token, password })
     await call('setup', { token: invite.token, password }, 401)
     await call('login', { email: owner.email, password }, 401)
-    await command('company.edit', { companyId, company: { name: 'Updated', code: 'TC' } })
+    const editToken = (await call('companies', { recordId: companyId })).rows[0].editToken
+    await command('company.edit', { companyId, company: creation.company }, 400)
+    await command('company.edit', {
+      editToken,
+      companyId,
+      company: { name: 'Updated', code: 'TC' },
+    })
     expect((await call('companies', { search: 'owner' })).rows[0].name).toBe('Updated')
+    await command('company.edit', { editToken, companyId, company: creation.company }, 409)
     const ownerId = (await call('members', { companyId })).rows[0].id
     await command('member.access', { companyId, id: ownerId, operation: 'INACTIVE' }, 409)
     await command('member.access', { companyId, id: ownerId, operation: 'BAN' }, 409)
@@ -164,14 +171,22 @@ it('migrates a disposable database and enforces platform boundaries across the f
     await command('company.status', { companyId, status: 'ACTIVE' })
     const branchId = id()
     await command('branch.save', { companyId, branch: { ...branch, code: 'BR' } }, 200, branchId)
+    const branchToken = (await call('branches', { companyId, recordId: branchId })).rows[0]
+      .editToken
     await command('branch.save', {
+      editToken: branchToken,
       companyId,
       id: branchId,
       branch: { ...branch, name: 'Updated branch', code: 'BR' },
     })
     await command(
       'branch.save',
-      { companyId, id: branchId, branch: { ...branch, code: 'BR', deploymentMode: 'LOCAL' } },
+      {
+        editToken: branchToken,
+        companyId,
+        id: branchId,
+        branch: { ...branch, code: 'BR', deploymentMode: 'LOCAL' },
+      },
       409,
     )
     await command('branch.save', { companyId, branch: { ...branch, code: 'EXTRA' } }, 409)
@@ -206,7 +221,7 @@ it('migrates a disposable database and enforces platform boundaries across the f
         suspended: status === 'SUSPENDED' ? 1 : 0,
       })
       if (status === 'ARCHIVED')
-        await command('company.edit', { companyId, company: creation.company }, 409)
+        await command('company.edit', { editToken, companyId, company: creation.company }, 409)
     }
     const payment = {
       amount: '25.10',
@@ -275,13 +290,29 @@ it('migrates a disposable database and enforces platform boundaries across the f
       renewalDays: 12,
       timezone: 'Asia/Kolkata',
     }
-    await command('settings.save', { value: settings })
+    await command('settings.save', {
+      editToken: (await call('settings')).rows[0]?.editToken ?? null,
+      value: settings,
+    })
     expect((await call('settings')).rows[0].value).toEqual(settings)
     for (const offlineDays of [0, 8, 1.5])
-      await command('settings.save', { value: { ...settings, offlineDays } }, 400)
-    await command('settings.save', { value: { ...settings, offlineDays: 2 } })
+      await command(
+        'settings.save',
+        {
+          editToken: (await call('settings')).rows[0]?.editToken ?? null,
+          value: { ...settings, offlineDays },
+        },
+        400,
+      )
+    await command('settings.save', {
+      editToken: (await call('settings')).rows[0]?.editToken ?? null,
+      value: { ...settings, offlineDays: 2 },
+    })
     // Older clients omit the field and cannot reset a tighter policy.
-    await command('settings.save', { value: settings })
+    await command('settings.save', {
+      editToken: (await call('settings')).rows[0]?.editToken ?? null,
+      value: settings,
+    })
     expect((await call('settings')).rows[0].value).toEqual({ ...settings, offlineDays: 2 })
     const other = id()
     const invitation = await command(
@@ -317,6 +348,7 @@ it('migrates a disposable database and enforces platform boundaries across the f
     await command('member.create', { ...staff, companyId: next }, 409)
     expect((await call('members', { companyId: next })).total).toBe(1)
     await command('member.edit', {
+      editToken: (await call('members', { companyId, recordId: member.id })).rows[0].editToken,
       companyId,
       id: member.id,
       role: 'COMPANY_ADMIN',
@@ -333,7 +365,11 @@ it('migrates a disposable database and enforces platform boundaries across the f
       .update(s.sessions)
       .set({ mfaAt: new Date(0) })
       .where(eq(s.sessions.userId, userId))
-    await command('settings.save', { value: settings }, 403)
+    await command(
+      'settings.save',
+      { editToken: (await call('settings')).rows[0]?.editToken ?? null, value: settings },
+      403,
+    )
     await call('reauth', { code: result.codes[1] })
     const sessionId = (await call('me')).sid
     await call('login', { email, password })

@@ -1,3 +1,4 @@
+import { transientReadFailure } from '@saree/api-client'
 import { useQuery } from '@tanstack/react-query'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
@@ -23,8 +24,9 @@ function pick(row: Row, fields: string) {
 }
 
 export default function Management({ section }: { section: string }) {
+  const { pathname } = useLocation()
   if (!(section in sections)) return <Navigate to="/dashboard" replace />
-  return <Page section={section as Section} />
+  return <Page key={pathname} section={section as Section} />
 }
 
 function Page({ section }: { section: Section }) {
@@ -36,20 +38,30 @@ function Page({ section }: { section: Section }) {
     detail = base + '/' + id
   const company = section === 'companies',
     branch = tab === 'branches'
+  const editing =
+    pathname.endsWith('/edit') || pathname.endsWith('/revision') || pathname.endsWith('/new')
   const nested = company && (!!child || (pathname.endsWith('/new') && !!id))
   const valid =
     (!id || z.uuid().safeParse(id).success) && (!child || z.uuid().safeParse(child).success)
   const record = useQuery({
     ...info(section, { recordId: id! }),
     enabled: valid && !!id,
-    refetchOnWindowFocus: !nested,
-    refetchOnReconnect: !nested,
+    refetchOnWindowFocus: !editing,
+    refetchInterval: editing ? false : 30000,
+    refetchOnReconnect: !editing,
   })
   const related = useQuery({
     ...info(branch ? 'branches' : 'members', { companyId: id!, recordId: child! }),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     enabled: valid && nested && !!child && (branch || tab === 'users'),
   })
-  const settings = useQuery({ ...info('settings'), enabled: !id && section !== 'companies' })
+  const settings = useQuery({
+    ...info('settings'),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    enabled: !id && section !== 'companies',
+  })
   const row = record.data?.rows[0],
     sub = child ? related.data?.rows[0] : undefined,
     prefs = settings.data?.rows[0]?.value as Row | undefined
@@ -91,7 +103,9 @@ function Page({ section }: { section: Section }) {
     ...(id ? [record] : section === 'companies' ? [] : [settings]),
     ...(child ? [related] : []),
   ]
-  const failed = requests.find((q) => q.isError)
+  const failed = requests.find(
+    (q) => q.isError && !(editing && q.data && transientReadFailure(q.error)),
+  )
   if (failed)
     return frame('Unable to load details', <button onClick={() => failed.refetch()}>Retry</button>)
   if (requests.some((q) => q.isLoading)) return <div className="loading">Loading details…</div>
@@ -110,6 +124,7 @@ function Page({ section }: { section: Section }) {
         {
           title: 'Platform preferences',
           action: 'settings.save',
+          base: { editToken: settings.data?.rows[0]?.editToken ?? null },
           values: {
             value: {
               name: 'Sigma ERP',
@@ -147,7 +162,7 @@ function Page({ section }: { section: Section }) {
         {
           title: 'Edit company information',
           action: 'company.edit',
-          base: scope,
+          base: { ...scope, editToken: row.editToken },
           values: {
             company: pick(
               row,
@@ -187,7 +202,7 @@ function Page({ section }: { section: Section }) {
           {
             title: sub ? 'Edit ' + sub.name : 'Add branch',
             action: 'branch.save',
-            base: child ? { ...scope, id: child } : scope,
+            base: child ? { ...scope, id: child, editToken: sub?.editToken } : scope,
             values: sub
               ? { branch: pick(sub, 'name code phone email address isHeadOffice deploymentMode') }
               : {},
@@ -199,7 +214,7 @@ function Page({ section }: { section: Section }) {
           ? {
               title: 'Edit ' + sub.fullName,
               action: 'member.edit',
-              base: { ...scope, id: child },
+              base: { ...scope, id: child, editToken: sub?.editToken },
               values: {
                 fullName: sub.fullName,
                 phone: sub.phone ?? '',

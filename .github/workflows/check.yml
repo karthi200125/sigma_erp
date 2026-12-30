@@ -18,6 +18,9 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
+      - name: Verify isolated Super Admin workflows
+        working-directory: apps/cloud-api
+        run: ../../packages/db-postgres/node_modules/.bin/tsx.cmd tests/portal.mjs
       - run: pnpm smoke
       - run: pnpm e2e
       - name: Verify isolated Windows service

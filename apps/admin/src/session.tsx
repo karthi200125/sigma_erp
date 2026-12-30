@@ -1,5 +1,6 @@
 import { useState, createContext, useContext, useEffect, type ReactNode } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { adminProblem, transientReadFailure } from '@saree/api-client'
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { Eye, EyeOff, KeyRound, ShieldCheck } from 'lucide-react'
 import { SigmaLogo, Card } from '@saree/ui-desktop'
@@ -97,8 +98,8 @@ function Login({ ready }: { ready: () => void }) {
         setError(
           code === 'RATE_LIMITED'
             ? 'Too many attempts. Try again later.'
-            : code === 'UNAVAILABLE'
-              ? 'Admin service unavailable. Check your connection or service configuration.'
+            : code === 'UNAVAILABLE' || code === 'OFFLINE'
+              ? adminProblem(e, 'read')
               : invitation
                 ? 'Setup failed. Check your link and password.'
                 : 'Sign-in failed. Check your credentials and try again.',
@@ -219,6 +220,13 @@ function Login({ ready }: { ready: () => void }) {
     </main>
   )
 }
+function PrivateCache({ children }: { children: ReactNode }) {
+  const [store] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 15000 } } }),
+  )
+  useEffect(() => () => store.clear(), [store])
+  return <QueryClientProvider client={store}>{children}</QueryClientProvider>
+}
 export function SessionProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient()
   const [signedOut, set] = useState(!!invitation)
@@ -243,7 +251,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer)
     }
   }, [client, session.data])
-  if (signedOut || session.isError)
+  const interrupted = session.isError && !!session.data && transientReadFailure(session.error)
+  if (signedOut || (session.isError && !interrupted))
     return (
       <Login
         ready={() => {
@@ -254,7 +263,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       />
     )
   if (!session.data) return <div className="loading">Checking session…</div>
-  return <Context.Provider value={session.data}>{children}</Context.Provider>
+  return (
+    <Context.Provider value={session.data}>
+      <PrivateCache key={session.data.user.id}>{children}</PrivateCache>
+      {interrupted && (
+        <dialog
+          ref={(node) => {
+            if (node && !node.open) node.showModal()
+          }}
+          onCancel={(e) => e.preventDefault()}
+        >
+          <p role="alert">
+            Session check interrupted. Reconnect to continue before your session expires.
+          </p>
+          <button disabled={session.isFetching} onClick={() => void session.refetch()}>
+            Try again
+          </button>
+        </dialog>
+      )}
+    </Context.Provider>
+  )
 }
 export async function logout() {
   try {

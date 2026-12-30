@@ -84,3 +84,9 @@ Controlled automatic and manual synchronization includes durable branch delivery
 ## Phase 2.5.5
 
 Controlled checkpoint reconstruction, interrupted resume, scoped attachment recovery, authority transfer and progress reporting are implemented. Real deployment, module validation and customer release remain blocked. See [cloud restoration](CLOUD_RESTORATION.md).
+
+## Phase 2.6.0 - Engineering foundation
+
+Shared error, cache, refresh, knowledge and telemetry contracts, admin draft protection and conditional edits, LAN hint batching and the [definition of done](../AGENTS.md) are in place. See [engineering](ENGINEERING.md) and the [feature index](FEATURES.md).
+
+Future feature phases must supply domain-specific checks, help, search handlers, targeted updates and offline tests. The future Command Center, mobile persistence and cloud push require their own implementation phases. Operations and production qualification must cover provider collection, expense and alert management, measured workload budgets and all earlier release blockers. No restricted staging capability is enabled by this work.
