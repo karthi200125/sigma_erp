@@ -329,7 +329,8 @@ export async function replacementStore(binding, keys, enrolled, credential, send
   const { reconstruct } = await import('../../local-server/src/restore.ts')
   const root = mkdtempSync(join(tmpdir(), 'replacement-'))
   const key = randomBytes(32),
-    provider = cipherProvider(key)
+    provider = process.env.SIGMA_CIPHER_CI === '1' ? cipherProvider(key) : undefined
+  if (process.env.SIGMA_SETUP_CI === '1') assert.ok(provider)
   const storage = openStorage(root, binding, provider)
   const a = createAuthority(storage, keys)
   await a.acceptOnline(enrolled.offlineLicense, enrolled.serverTime)
@@ -352,7 +353,7 @@ export async function replacementStore(binding, keys, enrolled, credential, send
         )
       } finally {
         storage.close()
-        provider.destroy()
+        provider?.destroy()
         key.fill(0)
         rmSync(root, { recursive: true, force: true })
       }

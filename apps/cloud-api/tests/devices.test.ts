@@ -431,7 +431,7 @@ async function verifyLifecycle(recoveryTest: boolean) {
       expect(enrolled.restore).toBe(true)
       let databaseId = id()
       let controlledRestore
-      if (env.SIGMA_SETUP_CI === '1') {
+      if (env.SIGMA_SETUP_CI === '1' || env.SIGMA_RESTORE_TEST === '1') {
         const harness = './controlled.mjs'
         controlledRestore = await (
           await import(harness)
@@ -481,6 +481,10 @@ async function verifyLifecycle(recoveryTest: boolean) {
       await fetchPage(1, {}, 409)
       bucket.set(name, object!)
       expect((await fetchPage(1)).data.file).toMatchObject(item)
+      expect((await fetchPage(2)).data).toMatchObject({
+        done: false,
+        manifest: result.data.manifest,
+      })
       await fetchPage(2, { verified: '0'.repeat(64) }, 409)
       const verified = (result.data.manifest as { checksum: string }).checksum
       if (controlledRestore) await controlledRestore.run()

@@ -32,13 +32,15 @@ Use a clean development checkout with Node 24 and the frozen workspace dependenc
 
 ```powershell
 Remove-Item Env:SAREE_TEST_DATABASE_URL -ErrorAction SilentlyContinue
+$env:SIGMA_RESTORE_TEST = '1'
 pnpm --filter @saree/cloud-api exec vitest run tests/devices.test.ts --maxWorkers=1
+Remove-Item Env:SIGMA_RESTORE_TEST
 pnpm --filter @saree/local-server exec vitest run src/foundation.test.ts --maxWorkers=1 --reporter=verbose
 pnpm --filter @saree/desktop exec vitest run src/main/setup.test.ts
 pnpm e2e
 ```
 
-Leave CI-only variables unset. The process override removal selects in-memory PGlite. The API test exercises competing replacements, waiting, tampered files and subsequent sync. The local fixture interrupts 512 records, reopens the store, verifies duplicate prevention and commits sequence 513. Its ordinary local run uses disposable SQLite. GitHub's SQLCipher job runs the same exercise with encrypted storage, tests a disposable Windows service, and uses the Hono test application to reconstruct into another encrypted store. Look for SIGMA_RESTORE in the job notices. Do not install the service on a personal computer for this test.
+Leave CI-only variables unset. SIGMA_RESTORE_TEST connects the local disposable SQLite consumer directly to the in-memory API. The process override removal selects in-memory PGlite. The API test exercises competing replacements, waiting, tampered files and subsequent sync. The local fixture interrupts 512 records, reopens the store, verifies duplicate prevention and commits sequence 513. Its ordinary local run uses disposable SQLite. GitHub's SQLCipher job runs the same exercise with encrypted storage, tests a disposable Windows service, and uses the Hono test application to reconstruct into another encrypted store. Look for SIGMA_RESTORE in the job notices. Do not install the service on a personal computer for this test.
 
 On staging open Companies, choose the company and open Features & Sync. Expect disabled status. In a disposable enabled stack use Devices, select the Main Server and choose Replace. Confirm the reason and MFA. A replacement code retires the old server on redemption. Check the local branch in Features & Sync for waiting, progress or completion. Resume interrupted setup on the same replacement. Stop on missing data and preserve both stores. No customer installer or live cutover is authorized.
 

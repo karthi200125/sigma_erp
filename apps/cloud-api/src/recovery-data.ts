@@ -159,7 +159,7 @@ export async function readPage(
       file: env ? { ...file, body: await download(env, s, file.digest, file.checksum) } : file,
     }
   }
-  if (offset) throw new Conflict()
+  if (offset !== p.files) throw new Conflict()
   return {}
 }
 export async function sealPoint(db: Tx, x: Exchange, completed: Date) {
