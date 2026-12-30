@@ -136,7 +136,7 @@ function Settings() {
                 act({
                   title: 'Edit profile',
                   action: 'platform.edit',
-                  base: { id: profile.id },
+                  base: { id: profile.id, editToken: profile.editToken },
                   values: { fullName: profile.fullName, phone: profile.phone ?? '' },
                 })
               }
