@@ -112,3 +112,9 @@ Approved recovery requires audited Super Admin server replacement, a completed s
 ## Phase 2.6.0 engineering decisions
 
 Use short-lived PostgreSQL edit tokens for unversioned portal records and retain durable domain revisions where present. Use existing TanStack Query, local authority and durable synchronization. Search is deterministic and permission filtered. Cloud socket hibernation remains a proposal. See [engineering](ENGINEERING.md) for limits and recovery rules. No billing or entitlement rules change.
+
+## Phase 2.6.0B - Business foundations
+
+Keep one transaction per authority and use durable, reconciled handoffs between authorities. Reuse existing Decimal.js with an operand-sized context for exact additive totals. This avoids silent precision loss without changing approved plan or payment validation. Higher precision costs memory, so bound inputs at each module. A small directory export can reject obvious page drift without retaining a long database transaction. Financial and large exports require a stable snapshot.
+
+[Business contracts](ARCHITECTURE.md#business-foundations-for-module-authors) and [storage invariants](DATABASE.md#business-records-and-posting-requirements) define constraints for future work. No shared workflow engine, statutory series, accounting convention or new settings are enabled. Obtain explicit decisions before implementing formulas, scales, rounding, unit conversions, fiscal calendars, cutoffs, approval matrices, exceptions, negative stock, valuation, statutory numbering, support consent, data retention, release compatibility windows or recovery objectives. Record the scope, effective version, migration implications and acceptance cases here. The [delivery register](PROJECT_PLAN.md#delivery-register) tracks triggers.

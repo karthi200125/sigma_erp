@@ -16,7 +16,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
-import { adminList } from '@saree/api-client'
+import { adminList, directoryCsv } from '@saree/api-client'
 import type { List, Query, Row } from '@saree/api-contracts/admin'
 import { Card } from '@saree/ui-desktop'
 import { label } from './actions'
@@ -74,16 +74,14 @@ export const info = (list: List, q: Partial<Query> = {}) => ({
   queryFn: () => adminList(list, q),
 })
 async function download(filters: Partial<Query>, keys: string[]) {
-  const csv = (v: string) =>
-    '"' + (/^[\s]*[=+@-]/.test(v) ? "'" : '') + v.replaceAll('"', '""') + '"'
-  const lines = [keys.map((k) => csv(label(k))).join(',')]
-  for (let page = 1; ; page++) {
-    const { rows, total } = await adminList('companies', { ...filters, page, size: 250 })
-    lines.push(...rows.map((r) => keys.map((k) => csv(display(r, k))).join(',')))
-    if (page * 250 >= total) break
-  }
+  const csv = await directoryCsv(
+    keys.map(label),
+    250,
+    (page, size) => adminList('companies', { ...filters, page, size }),
+    (row) => keys.map((k) => display(row, k)),
+  )
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv' }))
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
   a.download = 'Sigma-companies.csv'
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
@@ -287,8 +285,12 @@ export function DataTable({ list, fields, scope = {}, actions, view, compact }: 
                 busy(true)
                 try {
                   await download(q, [...keys, 'code', 'contact', 'email', 'phone'])
-                } catch {
-                  toast.error('Export failed')
+                } catch (error) {
+                  toast.error(
+                    error instanceof Error && error.message === 'CONFLICT'
+                      ? 'Company list changed. Refresh and export again.'
+                      : 'Export failed',
+                  )
                 } finally {
                   busy(false)
                 }

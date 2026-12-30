@@ -18,3 +18,5 @@ export function createClient(origin: string, request = fetch) {
 
 export * from './admin'
 export * from './devices'
+
+export { directoryCsv } from './csv'

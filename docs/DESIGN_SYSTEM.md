@@ -19,3 +19,9 @@ Show capacity beside the action it controls. When a limit prevents adding a bran
 ## [Desktop activation](DESKTOP_ACTIVATION.md)
 
 Use a compact centered panel with the shared wordmark, Inter, tokenized controls and keyboard focus. Show real network progress, support guidance and a labelled summary before setup.
+
+## Future master selection
+
+Use one keyboard-accessible, permission-filtered selector per master contract. Search by visible code, name and approved aliases with bounded pages and scope-aware cache keys. Store the stable ID separately. Show branch, archive status and freshness where relevant. Revalidate eligibility on submit.
+
+Quick View opens authorized read-only context. Quick Create and Quick Edit reuse the full feature's validators, duplicate checks, version protection, approvals and audit. Preserve the parent draft, selection and focus on cancel, denial or conflict. Use routed pages for complex forms. Return and invalidate affected queries only after commit. Select a new record only if eligible in the original scope. Test keyboard-only use, Tamil and English labels, stale results, duplicate creation, revoked grants and offline authority loss.

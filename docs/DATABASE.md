@@ -102,3 +102,46 @@ PostgreSQL 0009_sync adds company policies, reports and the scoped journal. 0010
 ## Phase 2.5.5
 
 Disposable PostgreSQL migration 0011_recovery adds recovery_points, recovery_files and recoveries. SQLite 0005_recovery adds restoration state, recovered event IDs, encrypted file storage and queue identity. Older bound databases remain subject to upgrade review. See [cloud restoration](CLOUD_RESTORATION.md).
+
+## Business records and posting requirements
+
+Phase 2.6.0B defines future storage contracts. No accounting tables, posting endpoints, new company settings or migrations are enabled. Apply [the write protocol](ENGINEERING.md#write-and-recovery-protocol) and [branch ownership rules](MULTI_BRANCH_ACCESS.md) first.
+
+### Atomic boundary
+
+A logical posting has one authority. Require a scoped command ID, authenticated actor and device, expected document revision, business date, current authorization, effective configuration and payload fingerprint. Uniquely constrain the operation under the owning company, branch and command kind. Under transaction locks verify the stored outcome on retry. Reject reuse with a different semantic payload. Recheck permission before returning an earlier result.
+
+In one Drizzle transaction persist all related document lines, allocations, approvals consumed, movements, journals, balance projections, number claim, operation receipt, audit and required outbox events. Check affected row counts and all invariants before commit. Use the existing single SQLite writer or PostgreSQL transactions with consistent lock ordering. No network call or irreversible effect belongs inside this transaction. Roll back the entire unit on any failure. After an ambiguous commit read the receipt before retry. Publish change hints after commit only.
+
+For a future material issue that also incurs a charge, failure of the journal, audit or outbox must also undo the issue and balance delta. Test injected failures at every write, two simultaneous attempts, permission loss, a dropped reply and replay after restart. Reconciliation reports a discrepancy if durable evidence is missing. Never reconstruct a posting from a client success message.
+
+### Money, units and reproducibility
+
+- Transport canonical decimal strings using the existing sync-core exactDecimal grammar. Validate unit, sign, magnitude, precision, scale and allowed input length in the owning schema before calculation. Use exact numeric storage with explicit bounds in PostgreSQL and canonical text or checked scaled integers in SQLite. Reject storage coercion and overflow. Avoid SQLite REAL, implicit numeric affinity and JSON numbers for exact values.
+- Use domain decimal for Decimal.js arithmetic. Derive sufficient precision from bounded operands in a private context. Use exactTotal for validated same-unit additive terms. It returns an unformatted decimal string and cannot choose a scale or infer completeness. An empty sum of zero cannot prove a missing branch has no activity. Keep existing exact integer plan comparison and storage conversion.
+- Only plan prices and manual payments have the approved two-place input limit. Reject extra digits there. Before implementing other currency, weight, yarn count, length in metres, material quantity, percentage, wage, tax or TDS operations, approve each unit and basis, intermediate precision, conversion direction, rounding mode, rounding point, remainder allocation, display scale and database limits. Block ambiguous conversions and inexact division without an approved rule. Never sum unlike units, currencies or bases.
+- Persist the source master version, rate, currency, unit, conversion factor and direction, effective interval, resolved rule version, input values, intermediate bases, applied rounding and final result with the completed lines. Preserve the evaluator version or a reproducible specification with golden tests. Editing a master creates a new applicable version. Replaying a prior period must return identical results without consulting today's rate. Test date boundaries, ties, tiny quantities, cancellations, maximum totals and reversals.
+
+### Financial years and periods
+
+Identify company calendar, year, period and authorized scope separately from document identity. Use a business date under an approved timezone and calendar and a separate immutable authority UTC timestamp for each actual action. Resolve exactly one applicable period. Prevent overlaps and reject gaps. Never infer fiscal start, posting cutoff, backdating window or exchange-rate policy from the workstation clock.
+
+Lock period state against concurrent posting and closing. Backdated entries require current authorization, an allowed date and an open period. Reopening requires separately authorized scope, reason, approval evidence and an audit event. Invalidate dependent closes and reports for reviewed recalculation while preserving prior versions. Disconnected authorities need a verified close barrier covering pending branch work. Block final close if a writer remains unfenced or evidence is incomplete.
+
+Opening entries reference an independently reconciled migration or the previous approved close. Require unique carry-forward references. Verify opening plus signed activity equals closing per dimension. Double-entry postings require valid accounts, linked source and balanced debits and credits in the applicable accounting basis. Define foreign currency treatment before use. Deny unbalanced postings. A reversal links an authorized compensating entry to the original in an allowed period. Preserve both and prevent double reversal. Reports record period, cutoff, ledger revision, included branches and completeness.
+
+### Inventory and branch custody
+
+An immutable movement references its source document and line, operation, material, owner, source and destination, business date, UTC instant, signed quantity, unit and conversion snapshot. Carry lot, batch, location and custody where applicable. Enforce scoped foreign keys. Maintain on-hand and reservation projections transactionally per stock key. Rebuild expected balances from the opening and posted movements for comparison. Reservations have identifiable holds, consumption and release. Do not count a hold twice as a movement.
+
+Lock affected keys in stable order and evaluate approved negative-stock and availability rules against the resulting balances. Missing policy cannot imply permission. Returns link original lines and remaining returnable quantities. Adjustments require counted evidence, approved variance and a reason. Keep valuation layers, costing policy and effective versions traceable once approved. No default costing method is selected.
+
+An inter-branch transfer uses separately committed source dispatch and destination acceptance linked by transfer and line IDs. Only the source can release its stock. Track in-transit quantities until verified receipt, return or reviewed discrepancy. Deduplicate receipts and check cumulative quantities. No disconnected branch may edit another's projection or consume unconfirmed incoming stock. Reconcile both ledgers and in-transit totals after replay. Test concurrent reservations, duplicate receipt, partial delivery and offline reversal conflicts.
+
+### Masters and numbering
+
+Keep stable UUIDs across renames, imports, replicas and archival. Visible codes have explicit scope, normalization and uniqueness rules enforced in storage. Offer duplicate candidates without merging automatically. Preserve dependencies with scoped keys and restrict deletion. Check active dependencies and uniqueness before archive or restore. Sensitive changes require permission, version check, reason, approval as applicable and immutable history. Controlled merges preserve aliases, source IDs, mapping, references and historical snapshots. Audit any approved relinking. Version custom field definitions and validate type, constraints, visibility and requiredness at the authority. Opening balances enter through approved postings.
+
+Document numbering uses a separate internal UUID. Define an effective scheme version, company, branch authority, document kind, optional fiscal year, prefix, formatting and approved allocation point. Claim the next counter under a locked row or local single-writer transaction with a unique rendered number in the approved collision scope. Retain the operation-to-number mapping for retry. Manual assignment requires explicit permission, collision checks against automatic and reserved ranges, reason and history. Never use row count or max plus one.
+
+Independent offline writers need disjoint approved series or durable non-overlapping allocations. Fence replaced writers and reconcile issued ranges before reuse of authority. If an exclusive series cannot be proven, defer final numbering. Preserve issued numbers on cancellation. Record voids, gaps and exhausted ranges. Sync carries the original identity, series and claim. Quarantine collisions without silent renumbering. Never promise global ordering or gaplessness offline. Require jurisdiction-specific review for tax invoices, credit and debit notes, delivery challans and other regulated documents before enabling their numbering. Test simultaneous claims, manual collisions, year rollover, restart and split authority.

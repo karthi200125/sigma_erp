@@ -101,3 +101,7 @@ Use the SQLCipher qualification workflow on main for the isolated activation-to-
 ## Reliability regression checks
 
 Run pnpm --filter @saree/api-client test for contracts, pnpm --filter @saree/cloud-api test for disposable transactional tests and the browser workflow above for draft protection. In two authorized disposable tabs edit the same company. Commit in one and confirm the second rejects stale values while retaining the draft. Decline navigation and check the form. Review [performance qualification](ENGINEERING.md) before recording timings.
+
+## Phase 2.6.0B checks
+
+Run pnpm --filter @saree/domain test and pnpm --filter @saree/api-client test. Verify cancellation of large opposite values preserves small remaining fractions and rejects malformed decimal strings. Check directory export with multiline cells, formula-like prefixes, changed counts, duplicates and incomplete pages. The isolated browser workflow downloads a Companies CSV. For real business reports require [snapshot and job checks](ARCHITECTURE.md#shared-file-and-print-operations). Review the [delivery register](PROJECT_PLAN.md#delivery-register) at the beginning and end of each task.

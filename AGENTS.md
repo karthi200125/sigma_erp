@@ -29,3 +29,10 @@ Follow [engineering standards](docs/ENGINEERING.md) and the [feature guide](docs
 ### Complete before production
 
 - Qualify installation, recovery, security, accessibility, monitoring, provider limits, hardware and realistic multi-user workloads. Preserve unresolved release blockers until verified. Never treat disposable or simulated results as live qualification.
+
+## Requirements review for every development task
+
+- Before implementation read the [delivery register](docs/PROJECT_PLAN.md#delivery-register), [decisions](docs/DECISIONS.md) and relevant owning guides. Identify applicable deferred items, triggers, prerequisites, unresolved approvals and release gates. Inspect existing code, contracts, tests and configuration before adding anything.
+- Implement due requirements in their authorized phase using existing functionality. If a prerequisite or approval is missing, document the exact blocker and retain the requirement. Do not silently defer due work, enable restricted features or start another phase.
+- For business changes apply the [storage invariants](docs/DATABASE.md#business-records-and-posting-requirements), [workflow contracts](docs/ARCHITECTURE.md#business-foundations-for-module-authors), reconciliation, privacy and upgrade checks. Require explicit approval for unknown calculations, rounding, numbering, thresholds and significant architecture changes.
+- Before closing update the register and owning guides with changes, decision references, verification evidence, remaining gaps and next trigger. Preserve older obligations until acceptance is demonstrated or an explicit superseding decision is recorded. Distinguish documented contracts, controlled implementations and production qualification.

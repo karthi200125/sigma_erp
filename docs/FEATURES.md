@@ -31,3 +31,9 @@ All portal actions require online access and authorized platform membership. Cri
 Extend the existing owning guide and link it here. Use plain English first. Include purpose and supported actions, a worked example and expected result, approved rules and calculation boundaries, defaults and setting precedence, permissions and restrictions, connected and offline behavior, error codes with causes and recovery, dependencies, limitations and repeatable tests. Mark inapplicable items explicitly in new guides. Link technical contracts instead of copying them.
 
 The version 1 catalogue in packages/api-contracts/src/knowledge.ts covers primary admin destinations and selected actions. Register new applicable features and their supported actions with tests in the same change. Check route resolution, help paths, English and Tamil searches, permission denial and controlled availability. A help reference never enables a restricted capability.
+
+## Company directory export
+
+In Super Admin open Companies, filter the directory and choose Export CSV. For example, filter by active status before exporting. The online export uses the existing platform read authorization, current filters and selected directory fields including contact details. Keep the downloaded file private. It contains text values, with no financial calculation or configurable rounding. If the count changes, a row repeats or a page is incomplete, refresh and retry. A connection failure requires a fresh authorized read. Separate pages can still include edits made during download. Never treat this as an accounting snapshot. Verify with the API client CSV tests and the isolated portal workflow.
+
+For future business features use the [approval and file contracts](ARCHITECTURE.md#business-foundations-for-module-authors), [storage rules](DATABASE.md#business-records-and-posting-requirements) and [master selection guide](DESIGN_SYSTEM.md#future-master-selection).
