@@ -80,6 +80,7 @@ export function deviceRouter(run: Run = transaction) {
           options?.client === 'desktop',
           check.data,
           c.env.OFFLINE_SIGNING_KEY,
+          c.env.SERVER_ENROLLMENT_ENABLED === 'true',
         ))
       if (result) return c.json(result)
       if (

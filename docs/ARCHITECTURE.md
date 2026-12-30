@@ -72,3 +72,7 @@ The Node service owns a dedicated SQLCipher native addon. Electron shares neithe
 ## Phase 2.5.2B and 2.5.2C
 
 The authorized development path connects desktop activation and checkpoints to the isolated SCM installer. The service owns SQLCipher, a separate machine identity, the verified grant cache and readiness reporting. The desktop never receives the machine credential. Future cloud reconstruction uses a fresh local key and synchronized Neon records. Old-key recovery is deferred. See the [controlled setup guide](MAIN_SERVER_SETUP.md#controlled-development).
+
+## Phase 2.5.3
+
+The Node-only @saree/lan workspace shares discovery, TLS channel binding and WebSocket pairing between Electron main and the authoritative Windows service. Hono serves a scoped revision endpoint. The management API remains loopback-only. See [LAN security and verification](LAN.md).

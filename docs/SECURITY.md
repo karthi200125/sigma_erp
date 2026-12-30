@@ -81,3 +81,7 @@ The isolated service binds machine DPAPI to its virtual account with restrictive
 ## Phase 2.5.2B and 2.5.2C
 
 A trusted CI provisioner delivers a one-use bootstrap via an inherited pipe and a machine DPAPI envelope under a restricted ACL. Only an isolated service uses the envelope. The service persists its own encrypted credential before exchange, authenticates the disposable TLS endpoint, independently verifies the signed grant and rechecks local integrity before reporting. A confirmed denial invalidates durable authority. The local readiness route alone cannot authorize operations. No renderer-controlled installer, trust pins or service credentials are accepted. See the [controlled setup guide](MAIN_SERVER_SETUP.md#controlled-development).
+
+## Phase 2.5.3
+
+Pair only after verifying a signed server certificate binding and proving possession of the workstation key on the same TLS connection. Keep secrets in the main process and service. Device transport grants no employee permissions. Enforce known restrictions on reads and notifications and recheck offline expiry. See [LAN security and verification](LAN.md).

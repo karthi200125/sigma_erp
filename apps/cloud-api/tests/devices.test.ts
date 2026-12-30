@@ -488,6 +488,35 @@ it('isolates registration, retries, revocation, competing devices and trial acti
       401,
     )
     const deviceId = current.workspace.deviceId
+    const peerKey = encode64(crypto.getRandomValues(new Uint8Array(32)))
+    const checkLan = async () => {
+      const identity = { companyId, installationId: accepted.installationId, deviceId }
+      const response = (
+        await call(
+          paths.workspace,
+          { ...identity, client: 'desktop', offlineVersion: 1, lanKey: peerKey },
+          'Device ' + current.credential,
+        )
+      ).data
+      return (
+        await verifyLicense(
+          response.offlineLicense,
+          keys,
+          {
+            ...identity,
+            branchId,
+            licenseId: current.workspace.licenseId,
+            kind: 'DESKTOP',
+            deploymentMode: 'LOCAL',
+          },
+          Number(response.serverTime),
+        )
+      )?.lan
+    }
+    envVars.SERVER_ENROLLMENT_ENABLED = 'false'
+    expect(await checkLan()).toBeUndefined()
+    envVars.SERVER_ENROLLMENT_ENABLED = 'true'
+    expect(await checkLan()).toBeDefined()
     await manage('revoke', { branchId: cloud, deviceId, reason: 'Wrong branch' }, 409)
     const replacement = await manage('replace', { deviceId, reason: 'New installation' })
     await workspace(current.credential)

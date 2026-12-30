@@ -63,7 +63,7 @@ Implemented the development [loopback storage and authorization foundation](LOCA
 
 ## Phase 2.5.2
 
-Partial delivery. Deployment-aware setup and service verification are in development. Close only after SQLCipher, cloud reconstruction, machine enrollment, signed installation and end-to-end readiness pass. LAN pairing has not started. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).
+Partial delivery. Deployment-aware setup and service verification are in development. Close only after SQLCipher, cloud reconstruction, machine enrollment, signed installation and end-to-end readiness pass. Controlled LAN pairing is tracked below. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).
 
 ## Phase 2.5.2A
 
@@ -72,3 +72,7 @@ SQLCipher integration is isolated to qualification. The original recovery requir
 ## Phase 2.5.2B and 2.5.2C
 
 Controlled development uses encrypted automatic setup on a disposable Windows runner. Customer release remains blocked by signed installation, trusted production bootstrap, real reboot qualification, synchronization and tested reconstruction with a new key. Old-key and backup-file recovery are deferred. LAN, synchronization, restoration and owner authentication remain outside this implementation. See the [controlled setup guide](MAIN_SERVER_SETUP.md#controlled-development).
+
+## Phase 2.5.3
+
+Controlled workstation connectivity includes discovery, pairing, private-subnet firewall configuration and post-commit revision refresh. Actual multi-PC LAN performance, active Private-profile firewall behavior, reboot qualification and customer installation remain open. No synchronization, restoration or user authentication work is included. See [LAN security and verification](LAN.md).

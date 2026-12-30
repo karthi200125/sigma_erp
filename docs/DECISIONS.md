@@ -96,3 +96,7 @@ Use the approved SQLCipher Community provider through the existing better-sqlite
 ## Phase 2.5.2B and 2.5.2C
 
 The approved initial recovery path reconstructs synchronized Neon records into a new SQLCipher store with a new locally generated key after authorized replacement. This supersedes the earlier independent key requirement. Old key recovery, encrypted backup-file restoration, historical snapshots and external SSD backups are deferred. The existing DPAPI-protected store must never be overwritten or silently replaced. Controlled development is authorized only through the isolated Windows CI installer, disposable PostgreSQL, a separate service bootstrap and an offline-entitled local Main Server with a valid signed grant. Production awaits verified synchronization, cloud reconstruction and trusted installation. See the [controlled setup guide](MAIN_SERVER_SETUP.md#controlled-development).
+
+## Phase 2.5.3
+
+Approved one online key-bound grant before offline reconnection. Bind each device to the assigned server and verified branch. Use multicast-dns for DNS-SD packet handling and ws for Node WebSockets. Node crypto generates keys and performs signing and verification. node-forge constructs the self-signed service certificate. These packages avoid custom DNS encoders, WebSocket framing and X.509 construction. The controlled installation uses IPv4 private subnets and existing signed grant validity. See [LAN security and verification](LAN.md).

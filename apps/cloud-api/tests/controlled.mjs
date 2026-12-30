@@ -209,6 +209,7 @@ export async function exercise({ code, keys, stage, route, reserve, desktopCode,
     assert.ok(enrolled && reported >= 2)
     const workDir = join(dir, 'workstation')
     let address = '192.168.29.11'
+    let multicast = false
     let previous = '',
       changes = 0
     function startStation() {
@@ -223,7 +224,7 @@ export async function exercise({ code, keys, stage, route, reserve, desktopCode,
         },
         {
           reachable: (ip) => ip.startsWith('192.168.29.'),
-          discover: async () => [address],
+          discover: async () => (multicast ? [address] : []),
           pair: async (ip, ...args) => {
             if (ip !== address) throw Error('Old address')
             return pair('127.0.0.1', ...args)
@@ -250,7 +251,12 @@ export async function exercise({ code, keys, stage, route, reserve, desktopCode,
     const client = startStation()
     assert.equal((await client({ op: 'activate', code: await desktopCode() })).page, 'verified')
     assert.equal((await client({ op: 'continue' })).setup?.mode, 'workstation')
+    await wait(() => previous === 'unavailable')
+    await station.manual('203.0.113.9')
+    assert.equal(previous, 'invalid')
+    await station.manual(address)
     await wait(() => changes === 1)
+    multicast = true
     const workstationId = (await vault(workDir, profile).load()).deviceId
     offline = true
     globalThis.fetch = async () => {

@@ -17,6 +17,7 @@ import { Conflict, requireRow, type Tx } from '../admin/core'
 import { activateTrial, settle } from '../admin/subscriptions'
 import { active, eligibility, waiting } from './policy'
 import { agreement, lock, record, server, scoped, type Scope } from './scope'
+import { ready } from './setup'
 import { issueOffline } from './offline'
 import { retire } from './management'
 
@@ -64,6 +65,7 @@ export async function resolve(
   desktop = false,
   check?: DesktopCheck,
   signingKey?: string,
+  allowLan = false,
 ) {
   const device = await lookup(db, token)
   if (!device || (desktop && device.kind === 'MOBILE')) return
@@ -113,7 +115,13 @@ export async function resolve(
             workspace,
             device.installationId,
             sub,
-            device.kind === 'DESKTOP' ? check.lanKey : undefined,
+            allowLan &&
+              device.kind === 'DESKTOP' &&
+              check.lanKey &&
+              workspace.serverId &&
+              (await ready(db, scope))
+              ? check.lanKey
+              : undefined,
           ),
         }
       : {}),

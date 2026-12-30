@@ -51,3 +51,7 @@ The launch commands above run online. Set DESKTOP_OFFLINE_PUBLIC_KEYS before lau
 ## Phase 2.5.2
 
 Continue Setup saves progress in encrypted registration state. Cloud setup leads to a login placeholder. Workstations await pairing. Main Server setup stops safely before customer provisioning. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).
+
+## Phase 2.5.3
+
+Continue Setup searches for the registered Main Server. A valid signed LAN grant requires an online refresh before first use. The same protected profile can reconnect offline while authorized. Use the private address field if multicast discovery fails. See [LAN security and verification](LAN.md).

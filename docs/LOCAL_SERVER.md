@@ -2,7 +2,7 @@
 
 ## Operating model
 
-A local branch has one registered Main Server and one authoritative database. On a single PC the desktop still calls the service. Additional PCs must eventually use the paired, authenticated service API. Never share SQLite files, mount a network database or let a renderer open the database. Cloud-only branches use the cloud directly. This release binds only 127.0.0.1. LAN pairing and the installer are deferred.
+A local branch has one registered Main Server and one authoritative database. On a single PC the desktop still calls the service. Additional PCs use the paired, authenticated service API. Never share SQLite files, mount a network database or let a renderer open the database. Cloud-only branches use the cloud directly. The ordinary server binds only 127.0.0.1. Only the controlled installer enables LAN pairing.
 
 ## Windows development check
 
@@ -57,3 +57,7 @@ The ordinary development command stays isolated. Only the qualification bundle l
 ## Phase 2.5.2B and 2.5.2C
 
 The isolated service verifies its registration, database anchor, protected machine state and signed grant. It can start offline after verified completion while the cached grant is valid. Normal development commands cannot install the service. Preserve the whole installation for review after missing or mismatched storage. See the [controlled setup guide](MAIN_SERVER_SETUP.md#controlled-development).
+
+## Phase 2.5.3
+
+Authenticated WSS and HTTPS on TCP 3199 expose only branch revision state. Workstations never create a local writer. Approved adapters advertise through UDP 5353. Production remains locked. See [LAN security and verification](LAN.md).
