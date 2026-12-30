@@ -81,16 +81,56 @@ export async function listenLan(
     throw Error('PRIVATE_INTERFACE_REQUIRED')
   const fingerprint = pin(new X509Certificate(tls.cert).raw)
   const app = new Hono()
-  app.get(lanPath, (c) => c.json({ code: 'PAIRING_REQUIRED' }, 401))
-  // Expose only the pairing socket. Never mount the loopback management API here.
+  const statePath = lanPath + '/revision'
+  app.get(statePath, async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const token = /^Bearer ([a-f0-9]{64})$/.exec(c.req.header('authorization') ?? '')?.[1]
+    const match =
+      token &&
+      [...clients].find(([, p]) => p.token === token && p.address === c.req.header('x-peer'))
+    if (!match) return c.json({ code: 'PAIRING_REQUIRED' }, 401)
+    const [socket, peer] = match
+    const a = await access().catch(() => null)
+    if (
+      !a ||
+      socket.readyState !== WebSocket.OPEN ||
+      !clients.has(socket) ||
+      denied(peer.peer) ||
+      peer.expiresAt <= a.now
+    )
+      return c.json({ code: 'FORBIDDEN' }, 403)
+    return c.json({ revision: sequence.get() })
+  })
+  // Expose only the pairing socket and session-bound revision endpoint. Never mount the loopback management API here.
   const server = createServer(
     { ...tls, minVersion: 'TLSv1.3', handshakeTimeout: 4000 },
     (req, res) => {
+      if (
+        req.method !== 'GET' ||
+        req.url !== statePath ||
+        req.headers.origin ||
+        req.headers['sec-fetch-site']
+      ) {
+        res.writeHead(403).end()
+        return
+      }
       void Promise.resolve(
-        app.request('http://localhost' + (req.url === lanPath ? lanPath : '/'), { method: 'GET' }),
-      ).then(async (r) => {
-        res.writeHead(r.status).end(await r.text())
-      })
+        app.request('https://localhost' + statePath, {
+          headers: {
+            authorization: req.headers.authorization ?? '',
+            'x-peer': req.socket.remoteAddress ?? '',
+          },
+        }),
+      )
+        .then(async (r) => {
+          res
+            .writeHead(r.status, {
+              'Content-Type': 'application/json',
+              'Cache-Control': 'no-store',
+            })
+            .end(await r.text())
+        })
+        .catch(() => res.destroy())
     },
   )
   server.maxConnections = 128
@@ -107,7 +147,10 @@ export async function listenLan(
   const sequence = authority.storage.db.$client
     .prepare('SELECT coalesce(max(sequence),0) AS revision FROM local_outbox')
     .pluck()
-  const clients = new Map<WebSocket, { peer: string; expiresAt: number }>()
+  const clients = new Map<
+    WebSocket,
+    { peer: string; expiresAt: number; token: string; address: string }
+  >()
   const drop = (s: WebSocket) => {
     clients.delete(s)
     s.terminate()
@@ -144,11 +187,16 @@ export async function listenLan(
               proof,
             )
             if (denied(client.peer) || s.readyState !== WebSocket.OPEN) throw Error()
-            clients.set(s, client)
+            clients.set(s, { ...client, token: randomBytes(32).toString('hex'), address: remote })
             clearTimeout(timeout)
           } else if (raw.toString() !== 'refresh' || denied(peer.peer) || peer.expiresAt <= a.now)
             throw Error()
-          s.send(JSON.stringify({ revision: sequence.get() }))
+          s.send(
+            JSON.stringify({
+              revision: sequence.get(),
+              ...(!peer ? { token: clients.get(s)!.token } : {}),
+            }),
+          )
         } catch {
           drop(s)
         } finally {

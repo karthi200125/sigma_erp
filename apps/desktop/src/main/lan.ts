@@ -79,7 +79,8 @@ export function workstation(
     status({ phase: 'waiting' })
   }
   async function search(manual?: string) {
-    if (!access || !profile) return
+    if (!access || !profile || (manual !== undefined && link?.socket.readyState === WebSocket.OPEN))
+      return
     if (manual !== undefined && !network.reachable(manual)) {
       status({ phase: 'invalid' })
       return
@@ -142,10 +143,18 @@ export function workstation(
     }
     const { ip, connection } = valid[0]!
     try {
+      connection.revision = await connection.read()
+      if (generation !== version) {
+        connection.socket.terminate()
+        return
+      }
       save({ ...local, scope: auth.scope, pin: connection.fingerprint, ip })
     } catch {
       connection.socket.terminate()
-      status({ phase: 'denied' })
+      if (generation === version) {
+        status({ phase: 'denied' })
+        retry = setTimeout(() => void search(), 5000)
+      }
       return
     }
     link = connection

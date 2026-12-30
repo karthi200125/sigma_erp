@@ -444,6 +444,7 @@ it('pairs three workstations offline and refreshes committed revisions over TLS'
     const t = performance.now()
     links.push(...(await Promise.all(keys.map((k) => pair(ip, access(k), k)))))
     const connected = performance.now() - t
+    expect(await links[0]!.read()).toBe(0)
     const latest = [-1, -1, -1]
     links.forEach((l, i) =>
       l.watch((v) => {
@@ -479,7 +480,10 @@ it('pairs three workstations offline and refreshes committed revisions over TLS'
     const reconnected = await pair(ip, valid, key, serverPin)
     links.push(reconnected)
     expect(reconnected.revision).toBe(31)
+    expect(await reconnected.read()).toBe(31)
+    await expect(links[0]!.read()).rejects.toThrow('DISCONNECTED')
     blocked = true
+    await expect(reconnected.read()).rejects.toThrow('LAN_DENIED')
     await commitEvent(a, f.event(), () => {})
     await wait(() => reconnected.socket.readyState === WebSocket.CLOSED)
     samples.sort((x, y) => x - y)

@@ -205,6 +205,11 @@ const lanText = {
 }
 function LanPanel({ status }: { status: LanStatus }) {
   const [ip, setIp] = useState('')
+  const [showManual, setShowManual] = useState(false)
+  useEffect(() => {
+    if (['unavailable', 'lost', 'multiple', 'invalid', 'denied'].includes(status.phase))
+      setShowManual(true)
+  }, [status.phase])
   if (status.phase === 'connected')
     return <p role="status">Branch connection active - Revision {status.revision}</p>
   const manual = ['unavailable', 'lost', 'multiple', 'invalid', 'denied'].includes(status.phase)
@@ -214,12 +219,12 @@ function LanPanel({ status }: { status: LanStatus }) {
         {status.phase === 'denied'
           ? 'Check your registration and offline authorization with your administrator.'
           : status.phase === 'multiple'
-            ? 'Enter the address shown on your Main Server.'
+            ? 'Enter the private IPv4 address of your Main Server.'
             : manual
               ? 'Check that both computers are on the same private network. Sigma ERP will retry automatically.'
               : 'Keep this computer on the branch network.'}
       </p>
-      {manual && (
+      {showManual && (
         <form
           onSubmit={(e) => {
             e.preventDefault()

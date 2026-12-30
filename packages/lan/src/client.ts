@@ -1,5 +1,6 @@
 import type { TLSSocket } from 'node:tls'
-import type { KeyObject } from 'node:crypto'
+import { X509Certificate, type KeyObject } from 'node:crypto'
+import { get } from 'node:https'
 import { verifyTicket, signedLicense } from '@saree/api-contracts/devices'
 import { z } from 'zod'
 import { WebSocket, lanPort, lanPath, pin, prove, revision, publicKey, type Access } from './index'
@@ -7,6 +8,7 @@ export type Link = {
   fingerprint: string
   socket: WebSocket
   revision: number
+  read: () => Promise<number>
   watch: (fn: (revision: number) => void) => void
 }
 export async function pair(
@@ -91,15 +93,63 @@ export async function pair(
           return
         }
         if (phase !== 'pairing' && phase !== 'connected') throw Error()
-        const result = z.strictObject({ revision }).parse(JSON.parse(text))
+        const result = z
+          .strictObject({
+            revision,
+            token: z
+              .string()
+              .regex(/^[a-f0-9]{64}$/)
+              .optional(),
+          })
+          .parse(JSON.parse(text))
         last = performance.now()
         pending = false
         if (phase === 'pairing') {
+          if (!result.token) throw Error()
+          const ca = new X509Certificate(tls.getPeerCertificate().raw).toString()
+          const bearer = 'Bearer ' + result.token
           phase = 'connected'
           const link: Link = {
             socket: ws,
             fingerprint,
             revision: result.revision,
+            async read() {
+              if (ws.readyState !== WebSocket.OPEN) throw Error('DISCONNECTED')
+              return new Promise<number>((resolveRead, rejectRead) => {
+                get(
+                  {
+                    hostname: ip,
+                    port: lanPort,
+                    path: lanPath + '/revision',
+                    headers: { authorization: bearer },
+                    agent: false,
+                    ca,
+                    minVersion: 'TLSv1.3',
+                    rejectUnauthorized: true,
+                    checkServerIdentity: (_, cert) =>
+                      pin(cert.raw) === fingerprint ? undefined : Error('LAN_DENIED'),
+                    signal: AbortSignal.timeout(4000),
+                  },
+                  (res) => {
+                    let body = ''
+                    res.on('data', (part) => {
+                      body += part
+                      if (body.length > 512) res.destroy(Error('INVALID_RESPONSE'))
+                    })
+                    res.on('error', rejectRead)
+                    res.on('end', () => {
+                      try {
+                        if (res.statusCode !== 200 || ws.readyState !== WebSocket.OPEN)
+                          throw Error('LAN_DENIED')
+                        resolveRead(z.strictObject({ revision }).parse(JSON.parse(body)).revision)
+                      } catch {
+                        rejectRead(Error('LAN_DENIED'))
+                      }
+                    })
+                  },
+                ).on('error', rejectRead)
+              })
+            },
             watch(fn) {
               update = fn
               refresh()

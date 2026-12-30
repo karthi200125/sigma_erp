@@ -80,12 +80,13 @@ try {
         if ($LASTEXITCODE) { throw 'Reservation isolation failed' }
         $phase = 'private subnet firewall'
         $interfaces = @(Get-NetConnectionProfile | Where-Object NetworkCategory -eq 'Private' | Select-Object -ExpandProperty InterfaceAlias)
-        if ($interfaces.Count) {
-            foreach ($entry in @(@{Protocol='TCP';LocalPort=3199},@{Protocol='UDP';LocalPort=5353;LocalAddress='224.0.0.251'})) {
-                $rule = New-NetFirewallRule -DisplayName ("Sigma ERP isolated " + $entry.Protocol) -Direction Inbound -Action Allow -Profile Private -InterfaceAlias $interfaces -RemoteAddress LocalSubnet -EdgeTraversalPolicy Block -Program (Join-Path $root 'node.exe') @entry
+        # Without private adapters, exercise creation and cleanup with disabled rules.
+        $filters = @{ Enabled='False' }
+        if ($interfaces.Count) { $filters = @{ Enabled='True'; InterfaceAlias=$interfaces } }
+        foreach ($entry in @(@{Protocol='TCP';LocalPort=3199},@{Protocol='UDP';LocalPort=5353;LocalAddress='224.0.0.251'})) {
+                $rule = New-NetFirewallRule -DisplayName ("Sigma ERP isolated " + $entry.Protocol) -Direction Inbound -Action Allow -Profile Private @filters -RemoteAddress LocalSubnet -EdgeTraversalPolicy Block -Program (Join-Path $root 'node.exe') @entry
                 $firewall += $rule
-                if ($rule.Profile -ne 'Private' -or $rule.Direction -ne 'Inbound') { throw 'Unexpected rule' }
-            }
+                if ($rule.Profile -ne 'Private' -or $rule.Direction -ne 'Inbound' -or $rule.Enabled.ToString() -ne $filters.Enabled) { throw 'Unexpected rule' }
         }
         Write-Output ("SIGMA_PRIVATE_INTERFACES_" + $interfaces.Count)
         $config.manifest | Add-Member -NotePropertyName lan -NotePropertyValue $interfaces
