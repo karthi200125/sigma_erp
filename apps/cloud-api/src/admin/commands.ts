@@ -1,3 +1,4 @@
+import { configure } from '../sync-policy'
 import { updatePlan } from './plans'
 import { and, eq, gt, sql, isNull } from 'drizzle-orm'
 import * as s from '@saree/db-postgres'
@@ -67,6 +68,9 @@ export async function execute(
   }
   if ('companyId' in x) await settle(db, x.companyId, actor)
   switch (x.action) {
+    case 'sync.configure':
+    case 'sync.request':
+      return configure(db, x, requestId)
     case 'company.create':
       return provision(db, actor, requestId, x, derive)
     case 'company.edit':

@@ -1,3 +1,5 @@
+import { registerSync } from '../sync'
+import type { Adapters } from '@saree/sync-core'
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { devicePaths, activateRequest, desktopCheck } from '@saree/api-contracts/devices'
@@ -24,8 +26,9 @@ export async function managementResponse(
   return c.json(result)
 }
 
-export function deviceRouter(run: Run = transaction) {
+export function deviceRouter(run: Run = transaction, adapters: Adapters = new Map()) {
   const app = new Hono<Env>()
+  registerSync(app, run, adapters)
   app.use(
     '/api/v1/devices/*',
     async (c, next) => {

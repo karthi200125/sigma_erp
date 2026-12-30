@@ -79,7 +79,7 @@ jobs:
           pnpm exec vitest run src/cipher.test.ts src/foundation.test.ts src/artifacts.test.ts --maxWorkers=1 --reporter=verbose *> "$env:RUNNER_TEMP/cipher.log"
           $code = $LASTEXITCODE
           Get-Content "$env:RUNNER_TEMP/cipher.log" | ForEach-Object {
-            if ($_ -match 'SIGMA_(MEASURE|LAN) .*') { Write-Output "::notice::$($Matches[0])" }
+            if ($_ -match 'SIGMA_(MEASURE|LAN|SYNC) .*') { Write-Output "::notice::$($Matches[0])" }
             if ($code -and $_ -cmatch 'Error:|FAIL |src/.*test.ts:[0-9]+') { Write-Output "::error::$_" }
           }
           exit $code

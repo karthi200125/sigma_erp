@@ -42,3 +42,7 @@ See the [Windows local server guide](docs/LOCAL_SERVER.md) for isolated SQLite s
 ## Phase 2.5.2
 
 Automatic setup is in development. Customer Main Server provisioning stays locked. See the [Main Server setup guide](docs/MAIN_SERVER_SETUP.md).
+
+## Phase 2.5.4
+
+Controlled cloud sync and company feature settings are available for disposable verification. Staging and customer enrollment stay disabled. See [sync policy and verification](docs/SYNC_STRATEGY.md).

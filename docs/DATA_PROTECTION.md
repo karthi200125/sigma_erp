@@ -11,7 +11,7 @@ Phase 2.5.1 provides local transaction and snapshot primitives. The following co
 
 ## Recovery
 
-The approved first recovery path is future reconstruction from synchronized Neon records. Require explicit authorization, fence the former writer and verify company, branch and replacement authority. Build a distinct encrypted store with a fresh key. Verify completeness, integrity, transaction IDs and financial balances before enabling writes. Preserve old evidence and reconcile late transactions separately. No synchronization or reconstruction exists yet. Missing synchronized history cannot be recovered from Neon. Never treat an empty store as a restore. Old-key recovery, encrypted backup restoration, historical snapshots and SSD backup are deferred.
+The approved first recovery path is future reconstruction from synchronized Neon records. Require explicit authorization, fence the former writer and verify company, branch and replacement authority. Build a distinct encrypted store with a fresh key. Verify completeness, integrity, transaction IDs and financial balances before enabling writes. Preserve old evidence and reconcile late transactions separately. Controlled event synchronization exists. Customer synchronization and reconstruction are unavailable. Missing synchronized history cannot be recovered from Neon. Never treat an empty store as a restore. Old-key recovery, encrypted backup restoration, historical snapshots and SSD backup are deferred.
 
 ## Windows protection
 

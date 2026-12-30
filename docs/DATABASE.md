@@ -94,3 +94,7 @@ The SQLCipher adapter reuses the existing SQLite migration journal, schema, excl
 ## Phase 2.5.2B and 2.5.2C
 
 Migration 0008 creates a device foreign key, unique bootstrap and service digests and unique database and completion IDs. An expiring reservation is consumed under the existing registration locks. The controlled workflow uses in-memory PGlite with the actual Drizzle migration chain. No schema change or live migration is required for this qualification. Replacing a lost database requires a separately authorized reconstruction from synchronized records. See the [controlled setup guide](MAIN_SERVER_SETUP.md#controlled-development).
+
+## Phase 2.5.4
+
+PostgreSQL 0009_sync adds company policies, reports and the scoped journal. 0010_projections adds the ordered cloud feed. SQLite 0003_sync adds the service checkpoint and encrypted file queue. 0004_projections adds the transactional inbox. Disposable migrations only. Older bound stores still require upgrade review. Do not delete or reinitialize them. See [sync policy and verification](SYNC_STRATEGY.md).

@@ -1,3 +1,4 @@
+import { switches } from './sync'
 import { planPrice, storageInput, megabytesPerGB } from './plan-values'
 export { annualComparison, features, megabytesPerGB } from './plan-values'
 import { z } from 'zod'
@@ -94,6 +95,13 @@ export const command = z.discriminatedUnion('action', [
     branch,
     ...assignment,
   }),
+  z.strictObject({
+    action: z.literal('sync.configure'),
+    ...scope,
+    settings: switches,
+    revision: z.int().nonnegative(),
+  }),
+  z.strictObject({ action: z.literal('sync.request'), ...scope, id }),
   z.strictObject({ action: z.literal('company.edit'), ...scope, company }),
   z.strictObject({
     action: z.literal('company.status'),
@@ -199,6 +207,8 @@ export const command = z.discriminatedUnion('action', [
 export type Command = z.infer<typeof command>
 export const needsReason = (action: Command['action']) =>
   [
+    'sync.configure',
+    'sync.request',
     'company.status',
     'branch.status',
     'member.access',

@@ -126,6 +126,9 @@ importers:
       '@saree/permissions':
         specifier: workspace:*
         version: link:../../packages/permissions
+      '@saree/sync-core':
+        specifier: workspace:*
+        version: link:../../packages/sync-core
       '@saree/validation':
         specifier: workspace:*
         version: link:../../packages/validation

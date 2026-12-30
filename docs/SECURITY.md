@@ -85,3 +85,7 @@ A trusted CI provisioner delivers a one-use bootstrap via an inherited pipe and 
 ## Phase 2.5.3
 
 Pair only after verifying a signed server certificate binding and proving possession of the workstation key on the same TLS connection. Keep secrets in the main process and service. Device transport grants no employee permissions. Enforce known restrictions on reads and notifications and recheck offline expiry. See [LAN security and verification](LAN.md).
+
+## Phase 2.5.4
+
+Sync requires enrolled service credentials and a verified database binding. No desktop token, employee login or admin cookie authenticates a branch. Company changes and requests require Super Admin, fresh MFA, confirmation, reason and audit. Never log payloads, credentials or file contents. See [sync policy and verification](SYNC_STRATEGY.md).

@@ -61,3 +61,7 @@ The isolated service verifies its registration, database anchor, protected machi
 ## Phase 2.5.3
 
 Authenticated WSS and HTTPS on TCP 3199 expose only branch revision state. Workstations never create a local writer. Approved adapters advertise through UDP 5353. Production remains locked. See [LAN security and verification](LAN.md).
+
+## Phase 2.5.4
+
+The controlled encrypted service runs the background synchronizer after verified setup. It uses the existing credential, authority, immutable outbox and LAN notification path. Workstations never run an independent writer. See [sync policy and verification](SYNC_STRATEGY.md).

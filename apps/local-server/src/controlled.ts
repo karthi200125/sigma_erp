@@ -1,3 +1,4 @@
+import { syncPath } from '@saree/api-contracts/sync'
 import { request } from 'node:https'
 import { z } from 'zod'
 import { offlineBinding, devicePaths } from '@saree/api-contracts/devices'
@@ -15,7 +16,7 @@ export function transport({ port, ca }: z.infer<typeof manifest>) {
   const origin = 'https://127.0.0.1:' + port
   const send: typeof fetch = async (url, init) => {
     if (
-      url !== origin + devicePaths.service ||
+      (url !== origin + devicePaths.service && url !== origin + syncPath) ||
       init?.method !== 'POST' ||
       typeof init.body !== 'string'
     )

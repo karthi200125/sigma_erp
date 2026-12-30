@@ -64,6 +64,20 @@
       "when": 1798510708209,
       "tag": "0008_server_enrollment",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798597678631,
+      "tag": "0009_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798598145217,
+      "tag": "0010_projections",
+      "breakpoints": true
     }
   ]
 }

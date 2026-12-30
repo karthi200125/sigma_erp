@@ -1,3 +1,4 @@
+import { synchronizer } from './sync'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -91,6 +92,7 @@ export function machineSession(
     request,
     lanKey,
   )
+  const sync = synchronizer(authority, origin, state.credential, request)
   let started = false
   async function connect(verify: () => Promise<boolean>) {
     if (started) throw Error('ALREADY_STARTED')
@@ -118,6 +120,7 @@ export function machineSession(
       state.ready = true
       save()
     }
+    sync.start()
     client.start(online ? 900000 : 30000)
     return true
   }
@@ -126,6 +129,7 @@ export function machineSession(
     denied: (peer: string) => !!state.denied?.includes(peer),
     connect,
     stop() {
+      sync.stop()
       client.stop()
       key.fill(0)
     },

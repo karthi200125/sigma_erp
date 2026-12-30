@@ -509,3 +509,149 @@ it('discovers a DNS-SD advertisement over isolated multicast loopback', async ()
     stop()
   }
 }, 15000)
+
+import { synchronizer, queueAttachment } from './sync'
+import { defaults, availability, features } from '@saree/api-contracts/sync'
+import { exchange } from '@saree/sync-core'
+it('applies restrictive feature layers and keeps manual sync independent', () => {
+  for (let i = 0; i < 6; i++) {
+    const flags = [true, true, true, true, true, true] as const
+    expect(
+      availability(
+        ...(flags.map((_, n) => n !== i) as [boolean, boolean, boolean, boolean, boolean, boolean]),
+      ).effective,
+    ).toBe(false)
+  }
+  expect(features(true, true, true, { ...defaults, automatic: false }).sync.effective).toBe(true)
+  expect(features(true, true, false, defaults).files.effective).toBe(false)
+})
+it('recovers durable sync, batches, paused manual work and interrupted encrypted files', async () => {
+  const provider = process.env.SIGMA_CIPHER_CI === '1' ? cipherProvider(randomBytes(32)) : undefined
+  const f = fixture(provider),
+    a = f.start(),
+    grant = f.issue()
+  await a.acceptOnline(grant, f.now)
+  let down = true,
+    head = 0,
+    revision = 0,
+    automatic = true,
+    fail = true,
+    fileFail = true,
+    batches = 0
+  const uploads = new Set<string>()
+  const send: typeof fetch = async (_, init) => {
+    if (down) throw Error('offline')
+    const x = exchange.parse(JSON.parse(String(init!.body)))
+    if (x.events.length) {
+      batches++
+      expect(x.mode === 'manual' || automatic).toBe(true)
+      for (const e of x.events) {
+        expect(e.sequence).toBeLessThanOrEqual(head + 1)
+        head = Math.max(head, e.sequence)
+      }
+      if (fail) {
+        fail = false
+        throw Error('interrupted')
+      }
+    }
+    if (x.file) {
+      expect(Buffer.from(x.file.body, 'base64').includes(Buffer.from('private'))).toBe(false)
+      uploads.add(x.file.digest)
+      if (fileFail) {
+        fileFail = false
+        throw Error('lost')
+      }
+    }
+    return Response.json({
+      revision,
+      changes:
+        x.finish && !x.cursor
+          ? [
+              {
+                companyId: x.companyId,
+                branchId: x.branchId,
+                sequence: 1,
+                revision: 1,
+                version: 1,
+                key: 'test',
+                payload: { name: 'Example' },
+              },
+            ]
+          : [],
+      settings: { ...defaults, automatic },
+      storage: true,
+      head,
+      requestId: null,
+      success: x.finish ? new Date().toISOString() : null,
+    })
+  }
+  let applied = 0
+  const start = (service: typeof a) =>
+    synchronizer(
+      service,
+      'https://example.org',
+      randomBytes(32).toString('hex'),
+      send,
+      new Map([
+        [
+          'test',
+          () => {
+            applied++
+          },
+        ],
+      ]),
+      new Map([['test.saved', () => 'test']]),
+    )
+  const client = start(a)
+  const before = performance.now()
+  for (let i = 0; i < 512; i++)
+    await commitEvent(a, f.event(), (db) => {
+      if (!i) queueAttachment(db, randomBytes(32), id(), Buffer.from('private'))
+    })
+  const committed = performance.now()
+  await client.run()
+  expect(client.status()).toMatchObject({ pending: 512, online: false, files: 1 })
+  down = false
+  await Promise.all([client.run(), client.run()])
+  expect(head).toBe(64)
+  expect(client.status().pending).toBe(512)
+  client.stop()
+  a.storage.close()
+  const opened = f.start()
+  opened.resumeOffline(grant)
+  const resumed = start(opened)
+  const begin = performance.now()
+  await resumed.run()
+  expect(resumed.status()).toMatchObject({ pending: 0, files: 1, issue: 'FILE' })
+  expect(batches).toBe(9)
+  console.log(
+    'SIGMA_SYNC records=512 commitMs=' +
+      Math.round(committed - before) +
+      ' replayDrainMs=' +
+      Math.round(performance.now() - begin) +
+      ' batches=' +
+      batches +
+      ' mockTransport=true',
+  )
+  await resumed.run()
+  expect(uploads.size).toBe(1)
+  expect(resumed.status().success).toBeTruthy()
+  automatic = false
+  revision++
+  await commitEvent(opened, f.event(), () => {})
+  await resumed.run()
+  expect(resumed.status().pending).toBe(1)
+  await Promise.all([resumed.run(true), resumed.run(true)])
+  expect(head).toBe(513)
+  await commitEvent(opened, f.event(), () => {})
+  automatic = true
+  revision++
+  await resumed.run()
+  expect(applied).toBe(1)
+  expect(head).toBe(514)
+  opened.deny()
+  await resumed.run()
+  expect(resumed.status().issue).toBe('RESTRICTED')
+  resumed.stop()
+  provider?.destroy()
+}, 120000)

@@ -76,3 +76,7 @@ The authorized development path connects desktop activation and checkpoints to t
 ## Phase 2.5.3
 
 The Node-only @saree/lan workspace shares discovery, TLS channel binding and WebSocket pairing between Electron main and the authoritative Windows service. Hono serves a scoped revision endpoint. The management API remains loopback-only. See [LAN security and verification](LAN.md).
+
+## Phase 2.5.4
+
+The enrolled Main Server owns one background flight against the transactional Hono API. Branch-owned events append to PostgreSQL. Only scoped cloud-owned projections flow back. Apply the centralized restrictive policy for every future optional feature. See [sync policy and verification](SYNC_STRATEGY.md).

@@ -4,7 +4,7 @@ import { ChevronRight } from 'lucide-react'
 import { z } from 'zod'
 import type { Row } from '@saree/api-contracts/admin'
 import { Editor, useAction, type Task } from './actions'
-import { CompanyPage, RecordBody, tabs } from './resources'
+import { CompanyPage, RecordBody, tabs, companyTab } from './resources'
 import { PlanDetails } from './plan-details'
 import { blocked } from './company-overview'
 import { get, info } from './table'
@@ -158,7 +158,7 @@ function Page({ section }: { section: Section }) {
         detail + '/settings',
       )
     }
-    const title = tabs.find((t) => t.toLowerCase() === tab)
+    const title = tabs.find((t) => companyTab(t) === tab)
     if (!title) return unavailable()
     if (nested) {
       if (

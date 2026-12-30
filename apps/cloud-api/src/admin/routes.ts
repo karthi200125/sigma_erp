@@ -1,3 +1,4 @@
+import { enabled, summary } from '../sync-policy'
 import { passwordDerivation } from '../password-service'
 import { managementResponse } from '../devices/routes'
 import { Hono } from 'hono'
@@ -243,6 +244,11 @@ export function admin(run: Run = transaction) {
           return c.json({ ok: true })
         }
         stage = 'admin.request'
+        if (op === 'sync') {
+          const q = query.safeParse(body)
+          if (!q.success || !q.data.companyId) return invalid()
+          return c.json(await summary(db, c.env, q.data.companyId))
+        }
         const list = listName.safeParse(op)
         if (list.success) {
           const filter = query.safeParse(body)
@@ -321,6 +327,7 @@ export function admin(run: Run = transaction) {
           ].includes(command.action)
             ? requestId
             : (companyId ?? userId))
+        if (command.action.startsWith('sync.') && !enabled(c.env)) return fail(c, 'FORBIDDEN', 403)
         if (confirm !== command.action) return invalid()
         if ((await db.select().from(authEvents).where(eq(authEvents.id, requestId))).length)
           throw new Conflict()

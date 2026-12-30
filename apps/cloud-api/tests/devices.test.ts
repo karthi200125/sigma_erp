@@ -1,3 +1,5 @@
+import { publishProjection } from '../src/projections'
+import { configureOwner } from '../src/sync-policy'
 import { redeem } from '../src/admin/members'
 import { Hono } from 'hono'
 import { admin } from '../src/admin/routes'
@@ -113,7 +115,23 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     expect((await sub()).status).toBe('PENDING')
     expect((await sub()).starts).toBeNull()
     const tx: Run = (_, work) => db.transaction(work)
-    const app = new Hono<Env>().route('/api/v1/admin', admin(tx)).route('/', deviceRouter(tx))
+    const app = new Hono<Env>()
+      .route('/api/v1/admin', admin(tx))
+      .route(
+        '/',
+        deviceRouter(
+          tx,
+          new Map([
+            [
+              'test.saved',
+              (e) =>
+                Object.keys(e.payload).length === 1 && typeof e.payload.value === 'string'
+                  ? 'test'
+                  : undefined,
+            ],
+          ]),
+        ),
+      )
     const origin = 'http://localhost'
     const pair = (await crypto.subtle.generateKey({ name: 'Ed25519' }, true, [
       'sign',
@@ -128,6 +146,7 @@ it('isolates registration, retries, revocation, competing devices and trial acti
       test: await encodedKey('raw', pair.publicKey),
     }
     const envVars = {
+      SYNC_ENABLED: env.SIGMA_SETUP_CI === '1' ? 'true' : 'false',
       SERVER_ENROLLMENT_ENABLED: 'false',
       REQUIRE_MAIN_SERVER_READY: 'false',
       OFFLINE_SIGNING_KEY: JSON.stringify({
@@ -150,7 +169,7 @@ it('isolates registration, retries, revocation, competing devices and trial acti
             'Content-Type': 'application/json',
             'X-Sigma-Admin': '1',
             Authorization: auth,
-            cookie: path === paths.admin ? 'sigma-access=' + tokens.accessToken : '',
+            cookie: path.startsWith('/api/v1/admin/') ? 'sigma-access=' + tokens.accessToken : '',
           },
           body: JSON.stringify(body),
         },
@@ -304,6 +323,160 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     envVars.OFFLINE_SIGNING_KEY = signing
     await report()
     await report()
+
+    const syncBody = {
+      ...identityFields,
+      databaseId: complete.databaseId,
+      mode: 'automatic',
+      revision: 0,
+      pending: 1,
+      files: 0,
+      events: [],
+      finish: false,
+      issue: null,
+      requestId: null,
+      checkpoint: 0,
+    }
+    const syncCall = (patch: object = {}, status = 200) =>
+      call('/api/v1/sync', { ...syncBody, ...patch }, 'Service ' + machine, status)
+    await syncCall({}, 403)
+    envVars.SYNC_ENABLED = 'true'
+    await syncCall({ branchId: cloud }, 403)
+    await syncCall({ databaseId: id() }, 403)
+    await syncCall({ companyId: other }, 403)
+    await call('/api/v1/sync', syncBody, 'Device ' + machine, 401)
+    const sampleEntry = {
+      companyId,
+      branchId,
+      serverId,
+      eventType: 'test.saved',
+      expectedRevision: 0,
+      sequence: 1,
+      version: 1,
+      eventId: id(),
+      transactionId: id(),
+      createdAt: Date.now(),
+      idempotencyKey: id(),
+      payload: { value: '9007199254740993.12' },
+    }
+    await syncCall({ events: [{ ...sampleEntry, version: 2 }] }, 400)
+    await syncCall({ events: [{ ...sampleEntry, sequence: 2 }] }, 409)
+    await syncCall({ events: [{ ...sampleEntry, branchId: cloud }] }, 409)
+    await syncCall({ events: [{ ...sampleEntry, eventType: 'unsupported' }] }, 409)
+    await syncCall({ events: [sampleEntry, { ...sampleEntry, sequence: 2 }] }, 409)
+    expect((await syncCall()).data.head).toBe(0)
+    await Promise.all([syncCall({ events: [sampleEntry] }), syncCall({ events: [sampleEntry] })])
+    await syncCall({ events: [{ ...sampleEntry, payload: { value: '0' } }] }, 409)
+    expect(
+      await db.select().from(s.syncJournal).where(eq(s.syncJournal.companyId, companyId)),
+    ).toHaveLength(1)
+    const settings = {
+      allowed: true,
+      automatic: false,
+      background: true,
+      filesAllowed: true,
+      ownerControl: false,
+    }
+    const adminSync = {
+      requestId: id(),
+      confirm: 'sync.configure',
+      command: { action: 'sync.configure', companyId, revision: 0, settings },
+    }
+    await call('/api/v1/admin/command', adminSync, '', 400)
+    await call('/api/v1/admin/command', { ...adminSync, reason: 'Controlled test' })
+    const summary = await call('/api/v1/admin/sync', { companyId })
+    expect(summary.data).toMatchObject({ enabled: true, revision: 1, settings })
+    expect(JSON.stringify(summary.data)).not.toContain(sampleEntry.payload.value)
+    await deny('sync.configure', { companyId, revision: 0, settings })
+    await syncCall({ revision: 1 }, 403)
+    await run('sync.request', { companyId, id: branchId })
+    const requestedSync = (await syncCall({ mode: 'poll' })).data.requestId
+    expect(requestedSync).toBeTruthy()
+    await db.transaction((tx) =>
+      publishProjection(tx, { companyId, branchId }, 'test', 1, () => ({ name: 'Example' }), {}),
+    )
+    await expect(
+      db.transaction((tx) =>
+        publishProjection(tx, { companyId, branchId }, 'test', 3, () => ({}), {}),
+      ),
+    ).rejects.toBeInstanceOf(Conflict)
+    const finish = {
+      mode: 'requested',
+      requestId: requestedSync,
+      revision: 1,
+      pending: 0,
+      checkpoint: 1,
+      finish: true,
+    }
+    const response = await syncCall(finish)
+    expect(response.data.changes).toMatchObject([{ companyId, branchId, key: 'test', sequence: 1 }])
+    expect(response.data.requestId).toBe(requestedSync)
+    await syncCall({ ...finish, cursor: 2 }, 409)
+    await expect(
+      db.transaction((tx) =>
+        configureOwner(tx, envVars, principal, {
+          companyId,
+          branchId,
+          automatic: true,
+          background: true,
+          revision: 1,
+        }),
+      ),
+    ).rejects.toBeInstanceOf(Conflict)
+    const bytes = new Uint8Array(64)
+    bytes.set(new TextEncoder().encode('SGM1'))
+    const hash = await crypto.subtle.digest('SHA-256', bytes)
+    const file = {
+      digest: Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, '0')).join(''),
+      body: encode64(bytes),
+    }
+    const upload = { mode: 'manual', revision: 1, file }
+    await syncCall(upload, 403)
+    const objects = new Set<string>()
+    Object.assign(envVars, {
+      FILES: {
+        put: async (k: string, _bytes: Uint8Array, opts: R2PutOptions) => {
+          if (
+            opts.onlyIf &&
+            'etagDoesNotMatch' in opts.onlyIf &&
+            opts.onlyIf.etagDoesNotMatch === '*' &&
+            objects.has(k)
+          )
+            return null
+          objects.add(k)
+          return {}
+        },
+        head: async () => ({ size: bytes.length, checksums: { sha256: hash } }),
+      },
+    })
+    await syncCall({ ...upload, file: { ...file, digest: '0'.repeat(64) } }, 409)
+    await syncCall(upload)
+    await syncCall(upload)
+    expect([...objects]).toEqual([
+      ['sync', companyId, branchId, complete.databaseId, file.digest].join('/'),
+    ])
+
+    expect(
+      (
+        await syncCall({
+          mode: 'requested',
+          requestId: requestedSync,
+          revision: 1,
+          pending: 0,
+          cursor: 1,
+          checkpoint: 1,
+          finish: true,
+        })
+      ).data.requestId,
+    ).toBeNull()
+    await syncCall({ mode: 'requested', requestId: requestedSync, revision: 1 }, 403)
+    await syncCall({ mode: 'manual', revision: 1 })
+    await run('sync.configure', {
+      companyId,
+      revision: 1,
+      settings: { ...settings, allowed: false },
+    })
+    await syncCall({ mode: 'manual', revision: 2 }, 403)
     await report(401, { databaseId: id() })
     await report(401, { completionId: id() })
     expect(await stage()).toBe('READY')
@@ -418,6 +591,7 @@ it('isolates registration, retries, revocation, competing devices and trial acti
       ).data.code
     const spare = await provision()
     await manage('block', blockedServer)
+    await syncCall({ mode: 'poll' }, 403)
     await report(401)
     expect(await stage()).toBe('BLOCKED')
     await offline(401)
@@ -576,6 +750,7 @@ it('isolates registration, retries, revocation, competing devices and trial acti
         revision: (await sub()).revision,
       })
     await change('SUSPENDED')
+    await syncCall({ mode: 'poll' }, 403)
     await workspace(fresh.credential, 401)
     await change('RESUME')
     const date = (days: number) => new Date(Date.now() + days * 86400000)

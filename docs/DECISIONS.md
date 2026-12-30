@@ -100,3 +100,7 @@ The approved initial recovery path reconstructs synchronized Neon records into a
 ## Phase 2.5.3
 
 Approved one online key-bound grant before offline reconnection. Bind each device to the assigned server and verified branch. Use multicast-dns for DNS-SD packet handling and ws for Node WebSockets. Node crypto generates keys and performs signing and verification. node-forge constructs the self-signed service certificate. These packages avoid custom DNS encoders, WebSocket framing and X.509 construction. The controlled installation uses IPv4 private subnets and existing signed grant validity. See [LAN security and verification](LAN.md).
+
+## Phase 2.5.4
+
+Use the permanent restrictive feature hierarchy for optional ERP capabilities. Approved sync eligibility requires an offline-entitled trial, active or paid grace period and an authorized local Main Server. Automatic transactions default on. Files default on with R2. Super Admin may restrict both and explicitly delegate preferences to owners. No higher restriction may be overridden. See [sync policy and verification](SYNC_STRATEGY.md).

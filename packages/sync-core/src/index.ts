@@ -27,3 +27,32 @@ export function serializePayload(payload: EventInput['payload']) {
     Object.fromEntries(Object.entries(payload).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
   )
 }
+
+const count = z.int().min(0).max(2147483647)
+export const batchSize = 64
+export const exchange = z.strictObject({
+  companyId: z.uuid(),
+  branchId: z.uuid(),
+  deviceId: z.uuid(),
+  licenseId: z.uuid(),
+  installationId: z.uuid(),
+  databaseId: z.uuid(),
+  pending: count,
+  files: count,
+  issue: z.enum(['CONFLICT', 'OFFLINE', 'RESTRICTED', 'INVALID', 'FILE']).nullable(),
+  mode: z.enum(['poll', 'automatic', 'manual', 'requested']),
+  requestId: z.uuid().nullable(),
+  revision: count,
+  events: z.array(envelope).max(batchSize),
+  file: z
+    .strictObject({ digest: z.string().regex(/^[a-f0-9]{64}$/), body: z.base64().max(350000) })
+    .optional(),
+  finish: z.boolean(),
+  cursor: count.default(0),
+  checkpoint: count,
+})
+export type Exchange = z.infer<typeof exchange>
+export type Adapters = ReadonlyMap<string, (event: Envelope) => string | undefined>
+export function canonical(e: Envelope) {
+  return JSON.stringify({ ...envelope.parse(e), payload: serializePayload(e.payload) })
+}

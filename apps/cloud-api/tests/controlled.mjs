@@ -83,10 +83,14 @@ export async function exercise({ code, keys, stage, route, reserve, desktopCode,
     offlineRequests = 0,
     enrolled = false,
     ready = false,
+    synced = false,
     reported = 0
   const endpoint = createServer(tls, async (req, res) => {
     try {
-      if (req.url !== devicePaths.service || req.method !== 'POST') {
+      if (
+        (req.url !== devicePaths.service && req.url !== '/api/v1/sync') ||
+        req.method !== 'POST'
+      ) {
         res.writeHead(404).end()
         return
       }
@@ -115,6 +119,7 @@ export async function exercise({ code, keys, stage, route, reserve, desktopCode,
         res.destroy()
         return
       }
+      if (result.ok && req.url === '/api/v1/sync' && JSON.parse(body).finish) synced = true
       if (result.ok && action === 'ready') {
         reported++
         if (!ready) {
@@ -207,6 +212,9 @@ export async function exercise({ code, keys, stage, route, reserve, desktopCode,
     assert.equal(resumed.setup.reference, attempt.setup.reference)
     assert.equal((await open()({ op: 'start' })).setup?.status, 'complete')
     assert.ok(enrolled && reported >= 2)
+    for (let i = 0; i < 120 && !synced; i++)
+      await new Promise((resolve) => setTimeout(resolve, 250))
+    assert.ok(synced, 'controlled service sync')
     const workDir = join(dir, 'workstation')
     let address = '192.168.29.11'
     let multicast = false

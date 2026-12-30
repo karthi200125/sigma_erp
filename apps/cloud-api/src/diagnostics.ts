@@ -5,6 +5,7 @@ import type { Env } from './auth/middleware'
 
 export type Stage =
   | 'api'
+  | 'sync'
   | 'devices'
   | 'admin.origin'
   | 'admin.mfa_key'

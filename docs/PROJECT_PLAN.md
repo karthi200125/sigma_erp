@@ -76,3 +76,7 @@ Controlled development uses encrypted automatic setup on a disposable Windows ru
 ## Phase 2.5.3
 
 Controlled workstation connectivity includes discovery, pairing, private-subnet firewall configuration and post-commit revision refresh. Actual multi-PC LAN performance, active Private-profile firewall behavior, reboot qualification and customer installation remain open. No synchronization, restoration or user authentication work is included. See [LAN security and verification](LAN.md).
+
+## Phase 2.5.4
+
+Controlled automatic and manual synchronization includes durable branch delivery, versioned cloud projections, encrypted background files and company controls. No business adapters, owner UI, live migrations or restoration. Release remains gated. See [sync policy and verification](SYNC_STRATEGY.md).

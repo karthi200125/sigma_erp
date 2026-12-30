@@ -6,11 +6,12 @@ import { agreement, lock, record, scoped, server } from './scope'
 import { active } from './policy'
 import { issueOffline } from './offline'
 
-export async function serviceRequest(
+export async function authorizeService(
   db: Tx,
-  input: ReturnType<typeof serviceCommand.parse>,
+  input:
+    | ReturnType<typeof serviceCommand.parse>
+    | (import('@saree/sync-core').Exchange & { action: 'sync' }),
   token: string,
-  key?: string,
 ) {
   const { companyId, branchId, deviceId, installationId, licenseId } = input
   const scope = { companyId, branchId }
@@ -62,6 +63,18 @@ export async function serviceRequest(
     return
   const sub = await agreement(db, companyId)
   if (!sub.ends || !['TRIAL', 'ACTIVE', 'GRACE'].includes(sub.status)) return
+  return { scope, row, site, sub: { ...sub, ends: sub.ends } }
+}
+export async function serviceRequest(
+  db: Tx,
+  input: ReturnType<typeof serviceCommand.parse>,
+  token: string,
+  key?: string,
+) {
+  const authorized = await authorizeService(db, input, token)
+  if (!authorized) return
+  const { scope, site, sub, row } = authorized,
+    { deviceId, installationId, licenseId } = input
   const offlineLicense = await issueOffline(
     db,
     key,

@@ -1,3 +1,4 @@
+import { CompanySync } from './company-sync'
 import { Devices } from './licenses'
 import { blocked, Usage, Overview } from './company-overview'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
@@ -344,12 +345,15 @@ export function RecordBody({
     </>
   )
 }
+export const companyTab = (title: string) =>
+  title === 'Features & Sync' ? 'features-sync' : title.toLowerCase()
 export const tabs = [
   'Overview',
   'Branches',
   'Users',
   'Subscription',
   'Devices',
+  'Features & Sync',
   'Usage',
   'Activity',
   'Settings',
@@ -367,11 +371,7 @@ export function CompanyPage({ row, tab }: { row: Row; tab: string }) {
       <h1>{get(row, 'name')}</h1>
       <div className="tabs" role="navigation" aria-label="Company sections">
         {tabs.map((t) => (
-          <NavLink
-            className="button"
-            key={t}
-            to={'/companies/' + companyId + '/' + t.toLowerCase()}
-          >
+          <NavLink className="button" key={t} to={'/companies/' + companyId + '/' + companyTab(t)}>
             {t}
           </NavLink>
         ))}
@@ -461,6 +461,7 @@ export function CompanyPage({ row, tab }: { row: Row; tab: string }) {
           </p>
         </>
       )}
+      {tab === 'Features & Sync' && <CompanySync row={row} />}
       {tab === 'Devices' && <Devices company={row} />}
     </section>
   )
