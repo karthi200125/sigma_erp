@@ -71,66 +71,81 @@ function start() {
       send,
       encrypted.bootstrap,
       tls?.fingerprint,
+      (progress) => {
+        console.log('SIGMA_RESTORE ' + JSON.stringify(progress))
+      },
     )
   }
   const session = connect()
+  let serving = !session
   const app = createLocalApp({
     storage,
     ...(session ? { authority: session.authority } : {}),
     tokenHash: process.env.LOCAL_API_TOKEN_SHA256,
   })
-  const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 3198 }, () => {
-    if (!session) {
-      console.log('SIGMA_LISTENING')
-      return
-    }
-    const verify = async () => {
-      const res = await fetch('http://127.0.0.1:3198/api/v1/ready', {
-        redirect: 'error',
-        signal: AbortSignal.timeout(2000),
-      })
-      return (
-        server.listening &&
-        res.ok &&
-        ((await res.json()) as { status?: string }).status === 'available'
-      )
-    }
-    void session
-      .connect(verify)
-      .catch(() => false)
-      .then(async (ok) => {
-        if (ok) {
-          if (tls && config) {
-            const closeTest = await listenLan(
-              session.authority,
-              tls,
-              session.denied,
-              '127.0.0.1',
-              '255.0.0.0',
-              true,
-            )
-            const closePrivate = publishLan(session.authority, tls, session.denied, config.lan)
-            stopLan = () => {
-              closeTest()
-              closePrivate()
+  const server = serve(
+    {
+      fetch: (req: Request) =>
+        serving || new URL(req.url).pathname === '/api/v1/health'
+          ? app.fetch(req)
+          : new Response(null, { status: 503 }),
+      hostname: '127.0.0.1',
+      port: 3198,
+    },
+    () => {
+      if (!session) {
+        console.log('SIGMA_LISTENING')
+        return
+      }
+      const verify = async () => {
+        const res = await fetch('http://127.0.0.1:3198/api/v1/health', {
+          redirect: 'error',
+          signal: AbortSignal.timeout(2000),
+        })
+        return (
+          server.listening &&
+          res.ok &&
+          ((await res.json()) as { service?: string }).service === 'local'
+        )
+      }
+      void session
+        .connect(verify)
+        .catch(() => false)
+        .then(async (ok) => {
+          if (ok) {
+            serving = true
+            if (tls && config) {
+              const closeTest = await listenLan(
+                session.authority,
+                tls,
+                session.denied,
+                '127.0.0.1',
+                '255.0.0.0',
+                true,
+              )
+              const closePrivate = publishLan(session.authority, tls, session.denied, config.lan)
+              stopLan = () => {
+                closeTest()
+                closePrivate()
+              }
             }
+            console.log('SIGMA_LISTENING')
+            return
           }
-          console.log('SIGMA_LISTENING')
-          return
-        }
-        try {
-          writeFileSync(join(root, 'ci-failure.txt'), 'AUTHORIZATION', { flag: 'wx' })
-        } catch {
-          /* Preserve previous evidence. */
-        }
-        process.exitCode = 1
-        server.close()
-      })
-      .catch(() => {
-        process.exitCode = 1
-        server.close()
-      })
-  })
+          try {
+            writeFileSync(join(root, 'ci-failure.txt'), 'AUTHORIZATION', { flag: 'wx' })
+          } catch {
+            /* Preserve previous evidence. */
+          }
+          process.exitCode = 1
+          server.close()
+        })
+        .catch(() => {
+          process.exitCode = 1
+          server.close()
+        })
+    },
+  )
   const stop = () => server.close()
   server.once('error', () => {
     stopLan?.()

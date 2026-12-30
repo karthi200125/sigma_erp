@@ -1,3 +1,5 @@
+import { registerRestore } from '../restore'
+import { restorationEnabled } from '../recovery-data'
 import { registerSync } from '../sync'
 import type { Adapters } from '@saree/sync-core'
 import { Hono, type Context } from 'hono'
@@ -29,6 +31,7 @@ export async function managementResponse(
 export function deviceRouter(run: Run = transaction, adapters: Adapters = new Map()) {
   const app = new Hono<Env>()
   registerSync(app, run, adapters)
+  registerRestore(app, run)
   app.use(
     '/api/v1/devices/*',
     async (c, next) => {
@@ -55,7 +58,13 @@ export function deviceRouter(run: Run = transaction, adapters: Adapters = new Ma
     const token = /^Service ([a-f0-9]{64})$/.exec(c.req.header('Authorization') ?? '')?.[1]
     if (!input.success || !token) return c.json({ code: 'UNAUTHENTICATED' }, 401)
     return run(c.env, async (db) => {
-      const result = await serviceRequest(db, input.data, token, c.env.OFFLINE_SIGNING_KEY)
+      const result = await serviceRequest(
+        db,
+        input.data,
+        token,
+        c.env.OFFLINE_SIGNING_KEY,
+        restorationEnabled(c.env),
+      )
       return result ? c.json(result) : c.json({ code: 'UNAUTHENTICATED' }, 401)
     })
   })
@@ -107,7 +116,12 @@ export function deviceRouter(run: Run = transaction, adapters: Adapters = new Ma
     const input = activateRequest.safeParse(await c.req.json().catch(() => null))
     if (!input.success) return c.json({ code: 'INVALID_REQUEST' }, 400)
     return run(c.env, async (db) => {
-      const result = await activate(db, input.data, c.env.REQUIRE_MAIN_SERVER_READY === 'true')
+      const result = await activate(
+        db,
+        input.data,
+        c.env.REQUIRE_MAIN_SERVER_READY === 'true',
+        restorationEnabled(c.env),
+      )
       if (result === 'pending') return c.json({ code: 'ACTIVATION_PENDING' }, 409)
       return result ? c.json(result) : c.json({ code: 'ACTIVATION_DENIED' }, 401)
     })

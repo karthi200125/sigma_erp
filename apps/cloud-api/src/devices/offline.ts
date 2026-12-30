@@ -104,6 +104,12 @@ export async function issueOffline(
   await db
     .insert(offlineReports)
     .values({ deviceId, ...dates })
-    .onConflictDoUpdate({ target: offlineReports.deviceId, set: dates })
+    .onConflictDoUpdate({
+      target: offlineReports.deviceId,
+      set:
+        kind === 'SERVER'
+          ? { ...dates, expiresAt: sql`greatest(${offlineReports.expiresAt},excluded.expires_at)` }
+          : dates,
+    })
   return signed
 }

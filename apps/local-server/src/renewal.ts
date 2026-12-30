@@ -27,6 +27,7 @@ export function renewal(
   if (!row) throw Error('UNPROVISIONED')
   const { companyId, branchId, serverId: deviceId, installationId, licenseId, databaseId } = row
   const scope = { lanKey, companyId, branchId, deviceId, installationId, licenseId }
+  let restore = false
   let busy = false,
     stopped = false
   async function deny() {
@@ -59,6 +60,7 @@ export function renewal(
       if (stopped) return false
       try {
         await authority.acceptOnline(result.data.offlineLicense, result.data.serverTime)
+        restore = !!result.data.restore
         await cache(result.data.offlineLicense, result.data.deniedPeers)
         return (command.action !== 'ready' || result.data.ready) && !!(await authority.current())
       } catch {
@@ -79,6 +81,7 @@ export function renewal(
     timer = setTimeout(() => void poll(), initialDelay)
   }
   return {
+    needsRestore: () => restore,
     start,
     refresh,
     stop() {

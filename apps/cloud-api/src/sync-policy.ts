@@ -1,4 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm'
+import { recoveries, recoveryPoints } from '@saree/db-postgres'
+import { proof, total } from '@saree/api-contracts/recovery'
 import { syncPolicies as policies, syncReports as reports, branches } from '@saree/db-postgres'
 import { defaults, switches, ownerSettings, type Settings } from '@saree/api-contracts/sync'
 import type { Command } from '@saree/api-contracts/admin'
@@ -104,5 +106,42 @@ export async function summary(db: Tx, env: Bindings, companyId: string) {
       ),
     )
     .orderBy(branches.name)
-  return { enabled: true, storage: !!env.FILES, ...(await policy(db, companyId)), rows }
+  const recovery = env.RESTORE_ENABLED === 'true'
+  const history = recovery
+    ? await db
+        .select()
+        .from(recoveries)
+        .where(eq(recoveries.companyId, companyId))
+        .orderBy(sql`${recoveries.updated} desc`)
+    : []
+  const checkpoints = recovery
+    ? await db.select().from(recoveryPoints).where(eq(recoveryPoints.companyId, companyId))
+    : []
+  return {
+    enabled: true,
+    recovery,
+    storage: !!env.FILES && (!recovery || !!env.RECOVERY_FILE_KEY),
+    ...(await policy(db, companyId)),
+    rows: rows.map((row) => {
+      const point = checkpoints.find((p) => p.branchId === row.id)
+      return {
+        ...row,
+        checkpoint:
+          point && row.success && point.completed.getTime() === row.success.getTime()
+            ? point.completed
+            : null,
+        history: history
+          .filter((j) => j.branchId === row.id)
+          .map((j) => ({
+            previous: j.previous.slice(-8),
+            replacement: j.deviceId.slice(-8),
+            updated: j.updated,
+            checkpoint: j.checkpoint,
+            status: j.status,
+            received: j.received,
+            total: total(proof.parse(j.proof)),
+          })),
+      }
+    }),
+  }
 }

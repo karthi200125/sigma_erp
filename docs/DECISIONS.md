@@ -104,3 +104,7 @@ Approved one online key-bound grant before offline reconnection. Bind each devic
 ## Phase 2.5.4
 
 Use the permanent restrictive feature hierarchy for optional ERP capabilities. Approved sync eligibility requires an offline-entitled trial, active or paid grace period and an authorized local Main Server. Automatic transactions default on. Files default on with R2. Super Admin may restrict both and explicitly delegate preferences to owners. No higher restriction may be overridden. See [sync policy and verification](SYNC_STRATEGY.md).
+
+## Phase 2.5.5
+
+Approved recovery requires audited Super Admin server replacement, a completed sync with no known backlog, and expiry of previous signed server grants. Only disposable development may use a separate Worker AES-GCM key for new recoverable attachments. Legacy ciphertext without a recoverable copy blocks recovery. See [cloud restoration](CLOUD_RESTORATION.md).

@@ -142,7 +142,13 @@ async function credential(input: ActivateRequest, deviceId: string) {
   )
 }
 
-export async function activate(db: Tx, input: ActivateRequest, requireReady = false) {
+import { sourcePoint, previousServer } from '../restore'
+export async function activate(
+  db: Tx,
+  input: ActivateRequest,
+  requireReady = false,
+  recovery = false,
+) {
   const hash = await digest('activation:' + input.code)
   const [candidate] = await db
     .select({ companyId: codes.companyId, branchId: codes.branchId })
@@ -204,6 +210,10 @@ export async function activate(db: Tx, input: ActivateRequest, requireReady = fa
   const sub = await agreement(db, companyId)
   if (!(await eligibility(db, site, sub, code.kind, code.replaces, requireReady)))
     return reject(candidate, code.id)
+  if (recovery && code.kind === 'SERVER') {
+    if (code.replaces) await sourcePoint(db, candidate, code.replaces)
+    else if (await previousServer(db, { ...candidate, deviceId })) return reject(candidate, code.id)
+  }
   if (code.replaces) await retire(db, candidate, code.replaces, code.id)
   await db.insert(devices).values({
     ...candidate,

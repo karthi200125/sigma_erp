@@ -1,4 +1,4 @@
-import { syncInbox } from '@saree/db-sqlite'
+import { recoveredEvents, syncInbox } from '@saree/db-sqlite'
 import type { Projection } from '@saree/api-contracts/sync'
 import { createHash } from 'node:crypto'
 import { and, count, desc, eq, isNull, isNotNull, lte } from 'drizzle-orm'
@@ -13,7 +13,7 @@ import {
   type SyncStatus,
 } from '@saree/api-contracts/sync'
 import type { Authority } from './authority'
-import { seal } from './artifacts'
+import { seal, unseal } from './artifacts'
 
 // Called inside the authorized domain transaction. Queue ciphertext only, never caller paths.
 export function queueAttachment(
@@ -26,7 +26,7 @@ export function queueAttachment(
   const bytes = seal(master, 'attachment', id, data)
   const digest = createHash('sha256').update(bytes).digest('hex')
   db.insert(syncFiles)
-    .values({ digest, body: bytes.toString('base64') })
+    .values({ identity: id, digest, body: bytes.toString('base64') })
     .run()
   return digest
 }
@@ -45,6 +45,7 @@ export function synchronizer(
     (db: Authority['storage']['db'], value: Projection) => void
   > = new Map(),
   adapters: import('@saree/sync-core').Adapters = new Map(),
+  attachmentKey?: Buffer,
 ) {
   if (new URL(origin).protocol !== 'https:' || new URL(origin).origin !== origin)
     throw Error('CONFIGURATION')
@@ -72,7 +73,14 @@ export function synchronizer(
         .where(isNotNull(outbox.acknowledgedAt))
         .orderBy(desc(outbox.sequence))
         .limit(1)
-        .get()?.n ?? 0,
+        .get()?.n ??
+      db
+        .select({ n: recoveredEvents.sequence })
+        .from(recoveredEvents)
+        .orderBy(desc(recoveredEvents.sequence))
+        .limit(1)
+        .get()?.n ??
+      0,
   })
   let flight: Promise<void> | undefined,
     online = false,
@@ -219,7 +227,20 @@ export function synchronizer(
         const file = rules.files.effective ? db.select().from(syncFiles).limit(1).get() : undefined
         if (file) {
           uploading = true
-          await post({ ...base, ...current, file })
+          const { digest, identity, body } = file
+          if (p.recoverable) {
+            if (!identity || !attachmentKey) throw new Fault('FILE')
+            const data = unseal(attachmentKey, 'attachment', identity, Buffer.from(body, 'base64'))
+            try {
+              await post({
+                ...base,
+                ...current,
+                file: { identity, digest, body: data.toString('base64') },
+              })
+            } finally {
+              data.fill(0)
+            }
+          } else await post({ ...base, ...current, file: { digest, body } })
           db.delete(syncFiles).where(eq(syncFiles.digest, file.digest)).run()
           uploading = false
           continue

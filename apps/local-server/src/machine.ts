@@ -1,3 +1,4 @@
+import { reconstruct } from './restore'
 import { synchronizer } from './sync'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -28,6 +29,7 @@ export function machineSession(
   request: typeof fetch,
   bootstrap: () => string,
   lanKey?: string,
+  progress?: (p: import('@saree/api-contracts/recovery').RecoveryProgress) => void,
 ) {
   const row = storage.db.select().from(identity).get()
   if (!row) throw Error('UNBOUND_DATABASE')
@@ -92,7 +94,7 @@ export function machineSession(
     request,
     lanKey,
   )
-  const sync = synchronizer(authority, origin, state.credential, request)
+  const sync = synchronizer(authority, origin, state.credential, request, undefined, undefined, key)
   let started = false
   async function connect(verify: () => Promise<boolean>) {
     if (started) throw Error('ALREADY_STARTED')
@@ -112,6 +114,11 @@ export function machineSession(
     if (!online) {
       if (!state.ready || !(await authority.current()) || !(await verify())) return false
     } else {
+      if (
+        client.needsRestore() &&
+        !(await reconstruct(authority, key, origin, state.credential, request, undefined, progress))
+      )
+        return false
       if (
         !(await client.complete(state.completionId, verify)) &&
         !(await client.complete(state.completionId, verify))

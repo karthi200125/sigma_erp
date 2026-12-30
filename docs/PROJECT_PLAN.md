@@ -80,3 +80,7 @@ Controlled workstation connectivity includes discovery, pairing, private-subnet 
 ## Phase 2.5.4
 
 Controlled automatic and manual synchronization includes durable branch delivery, versioned cloud projections, encrypted background files and company controls. No business adapters, owner UI, live migrations or restoration. Release remains gated. See [sync policy and verification](SYNC_STRATEGY.md).
+
+## Phase 2.5.5
+
+Controlled checkpoint reconstruction, interrupted resume, scoped attachment recovery, authority transfer and progress reporting are implemented. Real deployment, module validation and customer release remain blocked. See [cloud restoration](CLOUD_RESTORATION.md).

@@ -382,11 +382,34 @@ export function Workspace({
   )
 }
 
+const recoveryLabels = {
+  checking: 'Checking existing company data',
+  records: 'Restoring business records',
+  files: 'Restoring files and documents',
+  verifying: 'Verifying restored data',
+  completed: 'Restoration completed',
+  interrupted: 'Restoration interrupted. Reconnect and retry to resume.',
+  waiting: 'Wait for the previous server offline license to expire, then retry.',
+}
 function SetupStatus({ state, active = false }: { state: Summary; active?: boolean }) {
   const { step, status, issue, reference, mode } = state
   const problem = status === 'running' && !active ? 'interrupted' : issue
   return (
     <>
+      {state.recovery && (
+        <section aria-live="polite">
+          <strong>{recoveryLabels[state.recovery.stage]}</strong>
+          <p>
+            {state.recovery.received} of {state.recovery.total} items restored
+          </p>
+          {state.recovery.checkpoint && (
+            <p>Last verified sync {new Date(state.recovery.checkpoint).toLocaleString()}</p>
+          )}
+          <p className="warning">
+            Changes that never reached the cloud cannot be recovered here. Preserve the old server.
+          </p>
+        </section>
+      )}
       {mode === 'server' && (
         <dl className="checklist">
           {steps.map((item, index) => (

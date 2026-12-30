@@ -30,7 +30,12 @@ import { read } from '../src/admin/read'
 import { authenticate, identity } from '../src/auth/store'
 import { issue } from '../src/auth/sessions'
 
-it('isolates registration, retries, revocation, competing devices and trial activation', async () => {
+it.each(env.SAREE_TEST_DATABASE_URL ? [false] : [false, true])(
+  'isolates registration, retries, revocation, competing devices and trial activation (restore %s)',
+  verifyLifecycle,
+  300000,
+)
+async function verifyLifecycle(recoveryTest: boolean) {
   if (env.SIGMA_SETUP_CI === '1' && env.SAREE_TEST_DATABASE_URL) throw Error('In-memory only')
   const url = env.SAREE_TEST_DATABASE_URL
   if (url && !new URL(url).pathname.startsWith('/saree_test_'))
@@ -146,7 +151,9 @@ it('isolates registration, retries, revocation, competing devices and trial acti
       test: await encodedKey('raw', pair.publicKey),
     }
     const envVars = {
-      SYNC_ENABLED: env.SIGMA_SETUP_CI === '1' ? 'true' : 'false',
+      RESTORE_ENABLED: recoveryTest || env.SIGMA_SETUP_CI === '1' ? 'true' : 'false',
+      RECOVERY_FILE_KEY: btoa(s.randomSecret(16)),
+      SYNC_ENABLED: recoveryTest || env.SIGMA_SETUP_CI === '1' ? 'true' : 'false',
       SERVER_ENROLLMENT_ENABLED: 'false',
       REQUIRE_MAIN_SERVER_READY: 'false',
       OFFLINE_SIGNING_KEY: JSON.stringify({
@@ -235,7 +242,7 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     await manage('revokeCode', { codeId: cancelled.codeId, reason: 'Cancelled' })
     await register(input(cancelled.code, 'SERVER'), 401)
     expect((await sub()).status).toBe('PENDING')
-    if (env.SIGMA_SETUP_CI === '1') {
+    if (!recoveryTest && env.SIGMA_SETUP_CI === '1') {
       if (!pg || env.RUNNER_ENVIRONMENT !== 'github-hosted' || env.RUNNER_OS !== 'Windows')
         throw Error('Disposable Windows required')
       envVars.SERVER_ENROLLMENT_ENABLED = 'true'
@@ -339,7 +346,7 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     }
     const syncCall = (patch: object = {}, status = 200) =>
       call('/api/v1/sync', { ...syncBody, ...patch }, 'Service ' + machine, status)
-    await syncCall({}, 403)
+    if (!recoveryTest) await syncCall({}, 403)
     envVars.SYNC_ENABLED = 'true'
     await syncCall({ branchId: cloud }, 403)
     await syncCall({ databaseId: id() }, 403)
@@ -358,6 +365,143 @@ it('isolates registration, retries, revocation, competing devices and trial acti
       createdAt: Date.now(),
       idempotencyKey: id(),
       payload: { value: '9007199254740993.12' },
+    }
+    if (recoveryTest) {
+      const bucket = new Map<string, Uint8Array>()
+      Object.assign(envVars, {
+        FILES: {
+          put: async (k: string, v: Uint8Array) => {
+            if (bucket.has(k)) return null
+            bucket.set(k, v)
+            return {}
+          },
+          get: async (k: string) => {
+            const b = bucket.get(k)
+            return b ? { size: b.length, arrayBuffer: async () => b.slice().buffer } : null
+          },
+        },
+      })
+      const bytes = new TextEncoder().encode('private document')
+      const item = {
+        identity: 'controlled',
+        digest: await s.digest('controlled file'),
+        body: encode64(bytes),
+      }
+      await syncCall({ file: item })
+      await syncCall({ file: item })
+      const [object] = [...bucket.values()]
+      expect(new TextDecoder().decode(object)).not.toContain('private document')
+      await syncCall({ events: [sampleEntry] })
+      const makeReplacement = () =>
+        manage('replace', { deviceId: serverId, reason: 'Controlled replacement' })
+      const firstCode = await makeReplacement()
+      await register(input(firstCode.code, 'SERVER'), 401)
+      await syncCall({ checkpoint: 1, pending: 0, finish: true })
+      const secondCode = await makeReplacement()
+      const attempts = [input(firstCode.code, 'SERVER'), input(secondCode.code, 'SERVER')]
+      const responses = await Promise.all(attempts.map((x) => register(x, 0)))
+      expect(responses.map((r) => r.status).sort()).toEqual([200, 401])
+      const index = responses.findIndex((r) => r.status === 200)
+      const newId = activationResult.parse(responses[index]!.data).workspace.deviceId
+      await syncCall({ mode: 'poll' }, 403)
+      const replacement = {
+        ...identityFields,
+        deviceId: newId,
+        installationId: attempts[index]!.installationId,
+      }
+      const password = s.randomSecret(),
+        secret = s.randomSecret(),
+        auth = 'Service ' + password
+      await db.insert(s.serverEnrollments).values({
+        deviceId: newId,
+        enrollmentHash: await s.digest('enroll:' + secret),
+        expiresAt: new Date(Date.now() + 600000),
+      })
+      const enrolled = (
+        await call(
+          paths.service,
+          {
+            ...replacement,
+            action: 'enroll',
+            credentialHash: await s.digest('service:' + password),
+          },
+          'Service ' + secret,
+        )
+      ).data
+      expect(enrolled.restore).toBe(true)
+      let databaseId = id()
+      let controlledRestore
+      if (env.SIGMA_SETUP_CI === '1') {
+        const harness = './controlled.mjs'
+        controlledRestore = await (
+          await import(harness)
+        ).replacementStore(
+          { ...replacement, kind: 'SERVER', deploymentMode: 'LOCAL' },
+          keys,
+          enrolled,
+          password,
+          (url: string, init: RequestInit) => app.request(url, init, envVars),
+        )
+        databaseId = controlledRestore.databaseId
+      }
+      const ready = { ...replacement, action: 'ready', databaseId, completionId: id() }
+      const fetchPage = (offset: number, patch = {}, status = 200) =>
+        call('/api/v1/restore', { ...replacement, databaseId, offset, ...patch }, auth, status)
+      await fetchPage(0, { companyId: other }, 403)
+      await fetchPage(0, { branchId: cloud }, 403)
+      await fetchPage(0, {}, 425)
+      await call(paths.service, ready, auth, 409)
+      await db
+        .update(s.offlineReports)
+        .set({ issuedAt: new Date(Date.now() - 5000), expiresAt: new Date(Date.now() - 1000) })
+        .where(eq(s.offlineReports.deviceId, serverId))
+      await fetchPage(2, {}, 409)
+      const [saved] = await db
+        .delete(s.syncJournal)
+        .where(eq(s.syncJournal.companyId, companyId))
+        .returning()
+      await fetchPage(0, {}, 409)
+      await db.insert(s.syncJournal).values({ ...saved!, body: { ...sampleEntry, version: 2 } })
+      await fetchPage(0, {}, 409)
+      await db
+        .update(s.syncJournal)
+        .set({ body: sampleEntry })
+        .where(eq(s.syncJournal.companyId, companyId))
+      const result = await fetchPage(0)
+      expect(result.data.events).toEqual([sampleEntry])
+      expect((await fetchPage(0)).data).toEqual(result.data)
+      await fetchPage(0, { databaseId: id() }, 403)
+      await db.transaction((tx) =>
+        publishProjection(tx, { companyId, branchId }, 'test', 1, () => ({ name: 'late' }), {}),
+      )
+      const name = [...bucket.keys()][0]!
+      bucket.delete(name)
+      await fetchPage(1, {}, 409)
+      bucket.set(name, new Uint8Array(48))
+      await fetchPage(1, {}, 409)
+      bucket.set(name, object!)
+      expect((await fetchPage(1)).data.file).toMatchObject(item)
+      await fetchPage(2, { verified: '0'.repeat(64) }, 409)
+      const verified = (result.data.manifest as { checksum: string }).checksum
+      if (controlledRestore) await controlledRestore.run()
+      else await fetchPage(2, { verified })
+      await call(paths.service, ready, auth)
+      await call(paths.service, ready, auth)
+      await fetchPage(0, {}, 403)
+      const resume = {
+        ...syncBody,
+        ...replacement,
+        databaseId,
+        pending: 0,
+        checkpoint: 1,
+        finish: true,
+      }
+      expect((await call('/api/v1/sync', resume, auth)).data.changes).toMatchObject([
+        { sequence: 1 },
+      ])
+      await call('/api/v1/sync', { ...resume, cursor: 1 }, auth)
+      await syncCall({ mode: 'poll' }, 403)
+      return
     }
     await syncCall({ events: [{ ...sampleEntry, version: 2 }] }, 400)
     await syncCall({ events: [{ ...sampleEntry, sequence: 2 }] }, 409)
@@ -887,4 +1031,4 @@ it('isolates registration, retries, revocation, competing devices and trial acti
     await pg?.close()
     await remote?.$client.end()
   }
-}, 300000)
+}

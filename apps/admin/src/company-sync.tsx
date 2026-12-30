@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 import { adminRequest } from '@saree/api-client'
@@ -8,6 +9,7 @@ const schema = z.discriminatedUnion('enabled', [
   z.object({ enabled: z.literal(false) }),
   z.object({
     enabled: z.literal(true),
+    recovery: z.boolean(),
     revision: z.number(),
     storage: z.boolean(),
     settings: switches,
@@ -17,6 +19,18 @@ const schema = z.discriminatedUnion('enabled', [
         name: z.string(),
         status: z.string(),
         ready: z.boolean(),
+        checkpoint: z.iso.datetime().nullable(),
+        history: z.array(
+          z.object({
+            previous: z.string(),
+            replacement: z.string(),
+            updated: z.iso.datetime(),
+            checkpoint: z.iso.datetime(),
+            status: z.string(),
+            received: z.number(),
+            total: z.number(),
+          }),
+        ),
         requested: z.boolean(),
         reported: z.iso.datetime().nullable(),
         success: z.iso.datetime().nullable(),
@@ -120,6 +134,11 @@ export function CompanySync({ row }: { row: Row }) {
           </section>
           <h2>Local branches</h2>
           <p>
+            {data.recovery
+              ? 'Recovery requires an audited Main Server replacement and a clean checkpoint. The previous offline grant must expire before cutover. Unsynced changes may be lost.'
+              : 'Cloud restoration is disabled.'}
+          </p>
+          <p>
             Last reported information only. Offline servers receive requests on their next
             authorized check.
           </p>
@@ -170,6 +189,31 @@ export function CompanySync({ row }: { row: Row }) {
                     </div>
                   ))}
                 </dl>
+                {data.recovery && (
+                  <>
+                    <h3>Cloud recovery</h3>
+                    <p>
+                      Verified checkpoint {time(b.checkpoint)}. Last successful restoration{' '}
+                      {time(b.history.find((j) => j.status === 'COMPLETE')?.updated ?? null)}.
+                    </p>
+                    {b.history.map((j) => (
+                      <div key={j.replacement}>
+                        <strong>
+                          Server ...{j.previous} to ...{j.replacement}
+                        </strong>
+                        <p>
+                          {j.status.toLowerCase()} &middot; {j.received} of {j.total} items &middot;{' '}
+                          {time(j.updated)}
+                        </p>
+                        <small>Source sync {time(j.checkpoint)}</small>
+                      </div>
+                    ))}
+                    {!b.history.length && <p>No restoration history.</p>}
+                    <Link className="button" to={'/companies/' + companyId + '/devices?view=list'}>
+                      Manage Main Server replacement
+                    </Link>
+                  </>
+                )}
               </section>
             )
           })}

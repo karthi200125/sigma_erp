@@ -20,3 +20,7 @@ Monitor antivirus and firewall health, including Microsoft Defender and supporte
 ## Phase 2.5.2A
 
 Local encrypted snapshots retain the database key. Portable artifact protection separates purposes and authenticates identity. Recovery envelopes and portable file restoration are deferred. See [SQLCipher implementation and verification](SQLCIPHER.md).
+
+## Phase 2.5.5
+
+The approved reconstruction path now has a disposable implementation. Preserve all old installations and unsynchronized evidence. There is no recovery of records that never reached the cloud. See [cloud restoration](CLOUD_RESTORATION.md).

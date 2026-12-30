@@ -98,3 +98,7 @@ Migration 0008 creates a device foreign key, unique bootstrap and service digest
 ## Phase 2.5.4
 
 PostgreSQL 0009_sync adds company policies, reports and the scoped journal. 0010_projections adds the ordered cloud feed. SQLite 0003_sync adds the service checkpoint and encrypted file queue. 0004_projections adds the transactional inbox. Disposable migrations only. Older bound stores still require upgrade review. Do not delete or reinitialize them. See [sync policy and verification](SYNC_STRATEGY.md).
+
+## Phase 2.5.5
+
+Disposable PostgreSQL migration 0011_recovery adds recovery_points, recovery_files and recoveries. SQLite 0005_recovery adds restoration state, recovered event IDs, encrypted file storage and queue identity. Older bound databases remain subject to upgrade review. See [cloud restoration](CLOUD_RESTORATION.md).

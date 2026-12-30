@@ -1,3 +1,4 @@
+import { finalize, previousServer } from '../restore'
 import { and, eq, sql, isNull, or, isNotNull } from 'drizzle-orm'
 import { digest, serverEnrollments as enroll, devices } from '@saree/db-postgres'
 import { lanDigest, serviceResponse, type serviceCommand } from '@saree/api-contracts/devices'
@@ -10,6 +11,7 @@ export async function authorizeService(
   db: Tx,
   input:
     | ReturnType<typeof serviceCommand.parse>
+    | (import('@saree/api-contracts/recovery').RestoreRequest & { action: 'restore' })
     | (import('@saree/sync-core').Exchange & { action: 'sync' }),
   token: string,
 ) {
@@ -70,11 +72,14 @@ export async function serviceRequest(
   input: ReturnType<typeof serviceCommand.parse>,
   token: string,
   key?: string,
+  recovery = false,
 ) {
   const authorized = await authorizeService(db, input, token)
   if (!authorized) return
   const { scope, site, sub, row } = authorized,
     { deviceId, installationId, licenseId } = input
+  const restore = !row.assignment.completedAt && (await previousServer(db, input))
+  if (restore && !recovery) return
   const offlineLicense = await issueOffline(
     db,
     key,
@@ -108,6 +113,7 @@ export async function serviceRequest(
   }
   if (input.action === 'ready') {
     if (!row.assignment.completedAt) {
+      if (recovery) await finalize(db, input)
       await db
         .update(enroll)
         .set({
@@ -132,6 +138,7 @@ export async function serviceRequest(
         )
     : []
   return serviceResponse.parse({
+    restore: restore && input.action !== 'ready',
     deniedPeers: input.lanKey
       ? await Promise.all(denied.map((item) => lanDigest(item.id)))
       : undefined,

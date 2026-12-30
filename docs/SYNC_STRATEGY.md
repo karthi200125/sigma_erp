@@ -54,3 +54,7 @@ The Node service has a local session verifier interface and a fail-closed branch
 ## Multi-branch operations
 
 The [ownership and offline requirements](MULTI_BRANCH_ACCESS.md#ownership-and-offline-behavior) apply even when the desktop is connected to a different branch. Keep one writer per branch. Replicate only permitted slices, display per-branch freshness and incomplete totals, and validate both device restrictions and user grants before serving cached data. Remote queueing and partial transaction recovery remain open decisions.
+
+## Phase 2.5.5
+
+Controlled recovery captures completed journal and feed prefixes. New recoverable uploads use separate Worker encryption. A verified replacement carries the existing checkpoint and idempotency history forward. No production recovery is enabled. See [cloud restoration](CLOUD_RESTORATION.md).

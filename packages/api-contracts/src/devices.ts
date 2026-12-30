@@ -39,6 +39,7 @@ export const serviceCommand = z.discriminatedUnion('action', [
   }),
 ])
 export const serviceResponse = z.strictObject({
+  restore: z.boolean().optional(),
   ready: z.boolean(),
   deniedPeers: z.array(lanKey).optional(),
   serverTime: z.int().positive(),

@@ -13,6 +13,7 @@ export const syncCheckpoint = sqliteTable('sync_checkpoint', {
   manual: integer('manual').notNull().default(0),
 })
 export const syncFiles = sqliteTable('sync_files', {
+  identity: text('identity'),
   digest: text('digest').primaryKey(),
   body: text('body').notNull(),
 })

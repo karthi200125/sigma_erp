@@ -85,10 +85,13 @@ export async function exercise({ code, keys, stage, route, reserve, desktopCode,
     ready = false,
     synced = false,
     reported = 0
+  let reportRecovery
   const endpoint = createServer(tls, async (req, res) => {
     try {
       if (
-        (req.url !== devicePaths.service && req.url !== '/api/v1/sync') ||
+        (req.url !== devicePaths.service &&
+          req.url !== '/api/v1/sync' &&
+          req.url !== '/api/v1/restore') ||
         req.method !== 'POST'
       ) {
         res.writeHead(404).end()
@@ -102,7 +105,7 @@ export async function exercise({ code, keys, stage, route, reserve, desktopCode,
       let body = ''
       for await (const part of req) {
         body += part
-        if (body.length > 8192) throw Error()
+        if (body.length > 524288) throw Error()
       }
       const action = JSON.parse(body).action
       const result = await route(req.url, {
@@ -113,6 +116,27 @@ export async function exercise({ code, keys, stage, route, reserve, desktopCode,
         },
         body,
       })
+      if (req.url === '/api/v1/restore' && reportRecovery) {
+        const page = await result.clone().json()
+        const p = page.manifest
+        reportRecovery({
+          stage:
+            result.status === 425
+              ? 'waiting'
+              : !result.ok
+                ? 'interrupted'
+                : page.done
+                  ? 'completed'
+                  : page.file
+                    ? 'files'
+                    : page.events || page.changes
+                      ? 'records'
+                      : 'verifying',
+          received: JSON.parse(body).offset,
+          total: p ? p.events + p.changes + p.files : 0,
+          checkpoint: p?.checkpoint,
+        })
+      }
       // Interrupt after the transaction committed, before delivering its response.
       if (result.ok && action === 'enroll' && !enrolled) {
         enrolled = true
@@ -148,7 +172,8 @@ export async function exercise({ code, keys, stage, route, reserve, desktopCode,
     interrupted = false,
     scope,
     installFailed = false
-  const controlled = (data, installationId) => async (step) => {
+  const controlled = (data, installationId) => async (step, notify) => {
+    if (step === 'storage') reportRecovery = notify
     if (
       data.kind !== 'SERVER' ||
       !data.entitlements.offline ||
@@ -294,5 +319,43 @@ export async function exercise({ code, keys, stage, route, reserve, desktopCode,
     endpoint.close()
     key.fill(0)
     rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+export async function replacementStore(binding, keys, enrolled, credential, send) {
+  const { cipherProvider } = await import('../../local-server/src/cipher.ts')
+  const { openStorage } = await import('../../local-server/src/storage.ts')
+  const { createAuthority } = await import('../../local-server/src/authority.ts')
+  const { reconstruct } = await import('../../local-server/src/restore.ts')
+  const root = mkdtempSync(join(tmpdir(), 'replacement-'))
+  const key = randomBytes(32),
+    provider = cipherProvider(key)
+  const storage = openStorage(root, binding, provider)
+  const a = createAuthority(storage, keys)
+  await a.acceptOnline(enrolled.offlineLicense, enrolled.serverTime)
+  const databaseId = storage.db.$client
+    .prepare('select database_id from local_authority')
+    .get().database_id
+  return {
+    databaseId,
+    async run() {
+      try {
+        const ok = await reconstruct(a, key, 'https://controlled.invalid', credential, send, {
+          event: (_, e) => assert.equal(e.eventType, 'test.saved'),
+          projection: () => assert.fail('late projection crossed checkpoint'),
+          validate: (_, m) => assert.equal(m.events, 1),
+        })
+        assert.ok(ok)
+        assert.equal(
+          storage.db.$client.prepare('select count(*) as n from recovered_files').get().n,
+          1,
+        )
+      } finally {
+        storage.close()
+        provider.destroy()
+        key.fill(0)
+        rmSync(root, { recursive: true, force: true })
+      }
+    },
   }
 }

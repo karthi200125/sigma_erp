@@ -1,3 +1,4 @@
+import { restorePath } from '@saree/api-contracts/recovery'
 import { syncPath } from '@saree/api-contracts/sync'
 import { request } from 'node:https'
 import { z } from 'zod'
@@ -16,7 +17,9 @@ export function transport({ port, ca }: z.infer<typeof manifest>) {
   const origin = 'https://127.0.0.1:' + port
   const send: typeof fetch = async (url, init) => {
     if (
-      (url !== origin + devicePaths.service && url !== origin + syncPath) ||
+      (url !== origin + devicePaths.service &&
+        url !== origin + syncPath &&
+        url !== origin + restorePath) ||
       init?.method !== 'POST' ||
       typeof init.body !== 'string'
     )
@@ -38,7 +41,8 @@ export function transport({ port, ca }: z.infer<typeof manifest>) {
           let count = 0
           res.on('data', (chunk: Buffer) => {
             count += chunk.length
-            if (count > 32768) res.destroy(Error('INVALID_RESPONSE'))
+            if (count > (url === origin + restorePath ? 8388608 : 32768))
+              res.destroy(Error('INVALID_RESPONSE'))
             else chunks.push(chunk)
           })
           res.on('error', reject)

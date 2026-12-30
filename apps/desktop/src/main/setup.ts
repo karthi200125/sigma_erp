@@ -3,7 +3,11 @@ import type { DesktopWorkspace } from '@saree/api-contracts/devices'
 import { steps, summary, type Checkpoint, type Issue, type Operation, type Summary } from '../setup'
 import { preflight } from './preflight'
 
-type RunStep = (step: Operation) => Promise<Issue | undefined>
+import { recoveryProgress, type RecoveryProgress } from '@saree/api-contracts/recovery'
+type RunStep = (
+  step: Operation,
+  notify: (value: RecoveryProgress) => void,
+) => Promise<Issue | undefined>
 // Fail closed until the customer installer and cloud reconstruction are qualified.
 const installed: RunStep = async (step) => (step === 'check' ? preflight() : 'protected')
 export async function configure(
@@ -18,8 +22,9 @@ export async function configure(
     data.kind === 'SERVER' ? 'server' : data.deploymentMode === 'LOCAL' ? 'workstation' : 'cloud'
   const reference = prior?.reference ?? randomBytes(6).toString('hex').toUpperCase()
   const base = { branchId, licenseId, reference, mode } as const
+  let recovery = prior?.recovery
   async function save(step: Operation, status: Checkpoint['status'], issue?: Issue) {
-    const state = { ...base, step, status, issue }
+    const state = { ...base, step, status, issue, recovery }
     await persist(state)
     progress(summary(state))
     return state
@@ -41,7 +46,10 @@ export async function configure(
       await save(step, 'running')
       let error: Issue | undefined
       try {
-        error = await run(step)
+        error = await run(step, (value) => {
+          recovery = recoveryProgress.parse(value)
+          progress(summary({ ...base, step, status: 'running', recovery }))
+        })
       } catch {
         error = 'failed'
       }
@@ -53,6 +61,7 @@ export async function configure(
         )
     }
   }
+  if (recovery && recovery.stage !== 'completed') return save('report', 'failed', 'interrupted')
   await save('workspace', 'running')
   return save('workspace', mode === 'workstation' ? 'waiting' : 'complete')
 }

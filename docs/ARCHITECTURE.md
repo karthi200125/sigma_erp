@@ -80,3 +80,7 @@ The Node-only @saree/lan workspace shares discovery, TLS channel binding and Web
 ## Phase 2.5.4
 
 The enrolled Main Server owns one background flight against the transactional Hono API. Branch-owned events append to PostgreSQL. Only scoped cloud-owned projections flow back. Apply the centralized restrictive policy for every future optional feature. See [sync policy and verification](SYNC_STRATEGY.md).
+
+## Phase 2.5.5
+
+Main Server readiness fences the old writer, stages a separate encrypted database and resumes from the verified immutable cloud prefix. One-time replacement and service authorization remain separate. See [cloud restoration](CLOUD_RESTORATION.md).

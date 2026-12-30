@@ -89,3 +89,7 @@ Pair only after verifying a signed server certificate binding and proving posses
 ## Phase 2.5.4
 
 Sync requires enrolled service credentials and a verified database binding. No desktop token, employee login or admin cookie authenticates a branch. Company changes and requests require Super Admin, fresh MFA, confirmation, reason and audit. Never log payloads, credentials or file contents. See [sync policy and verification](SYNC_STRATEGY.md).
+
+## Phase 2.5.5
+
+The recovery route requires service authentication, signed local authorization, an audited same-branch server replacement and expiry of prior grants. Private files have independent cloud and replacement encryption. Never log file bodies, grants or keys. See [cloud restoration](CLOUD_RESTORATION.md).

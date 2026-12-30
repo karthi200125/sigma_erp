@@ -56,6 +56,7 @@ export const projection = z.strictObject({
 })
 export type Projection = z.infer<typeof projection>
 export const syncResponse = z.strictObject({
+  recoverable: z.boolean().optional(),
   changes: z.array(projection).max(16).default([]),
   revision: z.int().nonnegative(),
   settings: switches,

@@ -45,7 +45,11 @@ export const exchange = z.strictObject({
   revision: count,
   events: z.array(envelope).max(batchSize),
   file: z
-    .strictObject({ digest: z.string().regex(/^[a-f0-9]{64}$/), body: z.base64().max(350000) })
+    .strictObject({
+      identity: z.string().min(1).max(256).optional(),
+      digest: z.string().regex(/^[a-f0-9]{64}$/),
+      body: z.base64().max(350000),
+    })
     .optional(),
   finish: z.boolean(),
   cursor: count.default(0),

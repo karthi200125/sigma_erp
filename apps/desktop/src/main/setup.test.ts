@@ -79,3 +79,25 @@ it('detects storage, permission and real loopback conflicts', async () => {
     socket.close()
   }
 })
+
+it('keeps partial replacements out of login and resumes with checkpoint progress', async () => {
+  const persist = vi.fn(),
+    progress = vi.fn()
+  const run = async (stage: 'interrupted' | 'completed', prior?: Checkpoint) =>
+    configure(workspace, prior, persist, progress, async (step, notify) => {
+      if (step === 'storage')
+        notify({
+          stage,
+          received: stage === 'completed' ? 8 : 4,
+          total: 8,
+          checkpoint: new Date().toISOString(),
+        })
+      return undefined
+    })
+  const failed = await run('interrupted')
+  expect(failed.status).toBe('failed')
+  const finished = await run('completed', failed)
+  expect(finished.status).toBe('complete')
+  expect(finished.reference).toBe(failed.reference)
+  expect(finished.recovery?.received).toBe(8)
+})

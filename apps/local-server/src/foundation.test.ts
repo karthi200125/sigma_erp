@@ -655,3 +655,131 @@ it('recovers durable sync, batches, paused manual work and interrupted encrypted
   resumed.stop()
   provider?.destroy()
 }, 120000)
+
+import { reconstruct, type Rebuilder } from './restore'
+import { extendChecksum, checksum, restoreRequest } from '@saree/api-contracts/recovery'
+import { recoveredEvents, recoveredFiles } from '@saree/db-sqlite'
+it('reconstructs a separate encrypted workspace from verified pages and resumes at the next sequence', async () => {
+  const oldKey = randomBytes(32),
+    newKey = randomBytes(32)
+  const encrypted = process.env.SIGMA_CIPHER_CI === '1'
+  const oldProvider = encrypted ? cipherProvider(oldKey) : undefined,
+    newProvider = encrypted ? cipherProvider(newKey) : undefined
+  const original = fixture(oldProvider),
+    old = original.start()
+  await old.acceptOnline(original.issue(), original.now)
+  const first = await commitEvent(old, original.event(), () => {})
+  const f = fixture(newProvider)
+  Object.assign(f.binding, { companyId: first.companyId, branchId: first.branchId })
+  Object.assign(f.scope, { companyId: first.companyId, branchId: first.branchId })
+  const grant = f.issue()
+  let a = f.start()
+  await a.acceptOnline(grant, f.now)
+  const records = Array.from({ length: 512 }, (_, i) =>
+    i === 0
+      ? first
+      : {
+          ...first,
+          sequence: i + 1,
+          expectedRevision: i,
+          eventId: id(),
+          transactionId: id(),
+          idempotencyKey: id(),
+        },
+  )
+  let hash = ''
+  for (const e of records) hash = await extendChecksum(hash, 'events', e)
+  const body = Buffer.from('Verified attachment')
+  const meta = {
+    sequence: 1,
+    identity: id(),
+    digest: await checksum(randomBytes(16)),
+    checksum: await checksum(body),
+  }
+  const root = await extendChecksum(hash, 'file', meta)
+  let stop = true,
+    broken = true,
+    wrong = true
+  const send: typeof fetch = async (_, init) => {
+    const x = restoreRequest.parse(JSON.parse(String(init!.body)))
+    if (x.failed) return Response.json({}, { status: 409 })
+    if (x.offset === 128 && stop) {
+      stop = false
+      throw Error('disconnected')
+    }
+    const manifest = {
+      version: 1,
+      companyId: x.companyId,
+      branchId: x.branchId,
+      databaseId: x.databaseId,
+      deviceId: x.deviceId,
+      events: records.length,
+      changes: 0,
+      files: 1,
+      checkpoint: new Date(f.now).toISOString(),
+      checksum: root,
+    }
+    return Response.json({
+      manifest,
+      events:
+        x.offset === 0 && wrong
+          ? [{ ...first, companyId: id() }]
+          : records.slice(x.offset, x.offset + 16),
+      file:
+        x.offset === records.length
+          ? { ...meta, body: broken ? 'AA==' : body.toString('base64') }
+          : undefined,
+      done: x.verified === root,
+    })
+  }
+  const handlers: Rebuilder = {
+    event: (_, e) => {
+      if (e.expectedRevision !== e.sequence - 1) throw Error()
+    },
+    projection: () => {
+      throw Error()
+    },
+    validate: (_, m) => {
+      if (m.events !== records.length) throw Error()
+    },
+  }
+  const run = () => reconstruct(a, newKey, 'https://example.org', 'test', send, handlers)
+  expect(await run()).toBe(false)
+  expect(a.storage.db.select().from(recoveredEvents).all()).toHaveLength(0)
+  wrong = false
+  const start = performance.now()
+  expect(await run()).toBe(false)
+  expect(a.storage.db.select().from(recoveredEvents).all()).toHaveLength(128)
+  a.storage.close()
+  a = f.start()
+  a.resumeOffline(grant)
+  expect(await run()).toBe(false)
+  expect(a.storage.db.select().from(recoveredFiles).all()).toHaveLength(0)
+  broken = false
+  expect(await run()).toBe(true)
+  console.log(
+    'SIGMA_RESTORE records=512 interruptedMs=' +
+      Math.round(performance.now() - start) +
+      ' encrypted=' +
+      encrypted +
+      ' mockTransport=true',
+  )
+  expect(await run()).toBe(true)
+  const file = a.storage.db.select().from(recoveredFiles).get()!
+  const bytes = Buffer.from(file.ciphertext, 'base64')
+  expect(unseal(newKey, 'attachment', meta.identity, bytes)).toEqual(body)
+  expect(() => unseal(oldKey, 'attachment', meta.identity, bytes)).toThrow()
+  expect(
+    (
+      await commitEvent(a, { ...f.event(), idempotencyKey: first.idempotencyKey }, () => {
+        throw Error()
+      })
+    ).eventId,
+  ).toBe(first.eventId)
+  expect((await commitEvent(a, f.event(), () => {})).sequence).toBe(513)
+  expect(old.storage.db.select().from(outbox).all()).toHaveLength(1)
+  a.storage.close()
+  old.storage.close()
+  oldProvider?.destroy()
+  newProvider?.destroy()
+}, 120000)

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
-import { outbox } from '@saree/db-sqlite'
+import { outbox, recoveredEvents } from '@saree/db-sqlite'
 import { eventInput, envelope, serializePayload, type EventInput } from '@saree/sync-core'
 import type { Authority } from './authority'
 import { checkSpace, type Storage } from './storage'
@@ -16,6 +16,21 @@ export async function commitEvent(
   const { db, root } = service.storage
   let inserted = false
   const committed = await service.withWrite(event, () => {
+    const replay = db
+      .select()
+      .from(recoveredEvents)
+      .where(eq(recoveredEvents.idempotencyKey, event.idempotencyKey))
+      .get()
+    if (replay) {
+      const prior = envelope.parse(JSON.parse(replay.body))
+      if (
+        prior.eventType !== event.eventType ||
+        prior.expectedRevision !== event.expectedRevision ||
+        serializePayload(prior.payload) !== payload
+      )
+        throw Error('IDEMPOTENCY_CONFLICT')
+      return prior
+    }
     const found = db
       .select()
       .from(outbox)

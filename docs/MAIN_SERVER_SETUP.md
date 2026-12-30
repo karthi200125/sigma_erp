@@ -86,3 +86,7 @@ Phase 2.5.2B and 2.5.2C exercise only a disposable Windows installation. The ord
 ### Reboot acceptance still required
 
 SCM automatic start, crash recovery and stop/start verify process lifecycle. A complete Windows boot needs a separately approved disposable environment that preserves its OS disk while an independent test controller survives the reboot. Retain the same isolated cloud fixture, registration, service SID, vault, signed grant and database witness. Restart Windows, confirm automatic startup without interactive sign-in, verify the original database and single cloud enrollment, and repeat disconnected within the grant lifetime. Confirm denial after grant expiry. Do not run this test on a customer or developer PC.
+
+## Phase 2.5.5
+
+Controlled replacement setup reports recovery counts, errors and verified source time. Interrupted runs resume using the same installation. Stale grants and missing checkpoints prevent cutover. See [cloud restoration](CLOUD_RESTORATION.md).

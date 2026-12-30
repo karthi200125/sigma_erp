@@ -46,3 +46,7 @@ Automatic setup is in development. Customer Main Server provisioning stays locke
 ## Phase 2.5.4
 
 Controlled cloud sync and company feature settings are available for disposable verification. Staging and customer enrollment stay disabled. See [sync policy and verification](docs/SYNC_STRATEGY.md).
+
+## Phase 2.5.5
+
+Automatic cloud recovery is limited to disposable verification. Staging and production provisioning remain locked. See [cloud restoration](docs/CLOUD_RESTORATION.md).

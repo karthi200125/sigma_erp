@@ -1,3 +1,4 @@
+import { restorationEnabled, sealPoint, storeFile } from './recovery-data'
 import { pull } from './projections'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { syncJournal as journal, syncReports as reports } from '@saree/db-postgres'
@@ -127,7 +128,7 @@ export function registerSync(app: Hono<Env>, run: Run, adapters: Adapters) {
         )
           return c.json({ code: 'DENIED' }, 403)
         const p = await policy(db, x.companyId),
-          storage = !!c.env.FILES,
+          storage = !!c.env.FILES && (!restorationEnabled(c.env) || !!c.env.RECOVERY_FILE_KEY),
           f = features(true, storage, true, p.settings)
         const [last] = await db
           .select()
@@ -149,7 +150,11 @@ export function registerSync(app: Hono<Env>, run: Run, adapters: Adapters) {
           if (x.file) {
             if (!f.files.effective || !c.env.FILES || x.events.length || x.finish)
               return c.json({ code: 'RESTRICTED' }, 403)
-            await upload(c.env.FILES, x)
+            if (restorationEnabled(c.env)) await storeFile(db, c.env, x)
+            else {
+              if (x.file.identity) throw new Conflict()
+              await upload(c.env.FILES, x)
+            }
           }
           if (
             x.finish &&
@@ -178,7 +183,10 @@ export function registerSync(app: Hono<Env>, run: Run, adapters: Adapters) {
           .insert(reports)
           .values({ ...a.scope, ...update })
           .onConflictDoUpdate({ target: [reports.companyId, reports.branchId], set: update })
+        if (complete && restorationEnabled(c.env) && !x.files)
+          await sealPoint(db, x, update.success!)
         return c.json({
+          recoverable: restorationEnabled(c.env),
           changes,
           ...p,
           storage,

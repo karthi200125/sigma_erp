@@ -65,3 +65,7 @@ Authenticated WSS and HTTPS on TCP 3199 expose only branch revision state. Works
 ## Phase 2.5.4
 
 The controlled encrypted service runs the background synchronizer after verified setup. It uses the existing credential, authority, immutable outbox and LAN notification path. Workstations never run an independent writer. See [sync policy and verification](SYNC_STRATEGY.md).
+
+## Phase 2.5.5
+
+The isolated service exposes health only until verified setup and uses the existing protected storage and grant. Keep the old machine intact and restore only onto a separate installation. See [cloud restoration](CLOUD_RESTORATION.md).

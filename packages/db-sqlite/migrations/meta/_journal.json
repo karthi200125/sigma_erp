@@ -36,6 +36,13 @@
       "when": 1798598160434,
       "tag": "0004_projections",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798599514813,
+      "tag": "0005_recovery",
+      "breakpoints": true
     }
   ]
 }

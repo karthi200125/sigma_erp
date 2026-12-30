@@ -1,8 +1,9 @@
+import { recoveryProgress } from '@saree/api-contracts/recovery'
 import { z } from 'zod'
 
 export const operations = {
-  check: 'Check computer requirements',
-  storage: 'Provision protected storage',
+  check: 'Check computer and existing company data',
+  storage: 'Prepare secure local storage',
   database: 'Verify database and branch identity',
   service: 'Start the Main Server service',
   authorize: 'Verify service authorization',
@@ -33,10 +34,11 @@ export const checkpoint = z.strictObject({
   reference: z.string().regex(/^[A-F0-9]{12}$/),
   step: z.enum(steps),
   status: z.enum(['running', 'failed', 'repair', 'restricted', 'waiting', 'complete']),
+  recovery: recoveryProgress.optional(),
   issue: z.enum(Object.keys(issues) as Issue[]).optional(),
 })
 export type Checkpoint = z.infer<typeof checkpoint>
 export type Summary = Omit<Checkpoint, 'branchId' | 'licenseId'>
-export function summary({ mode, reference, step, status, issue }: Checkpoint): Summary {
-  return { mode, reference, step, status, issue }
+export function summary({ mode, reference, step, status, issue, recovery }: Checkpoint): Summary {
+  return { mode, reference, step, status, issue, recovery }
 }
