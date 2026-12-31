@@ -1,3 +1,5 @@
+import { labInstaller } from './lab'
+declare const __SIGMA_LAB__: boolean
 import { clearForChange } from './release'
 import { ownerSetup } from './owner'
 import {
@@ -126,7 +128,7 @@ else {
       },
       app.isPackaged,
       cache,
-      undefined,
+      __SIGMA_LAB__ && !app.isPackaged ? labInstaller(origin, app.getPath('userData')) : undefined,
       lan,
       {
         clear: async (id) =>

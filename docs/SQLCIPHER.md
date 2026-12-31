@@ -78,3 +78,7 @@ Initialization included keyed open and excluded provider construction, service s
 ## Distribution notices
 
 [Zetetic permits commercial closed-source distribution](https://www.zetetic.net/sqlcipher/community/) under its BSD-style conditions. Reproduce the complete [SQLCipher copyright](SQLCipher-LICENSE.txt), conditions and disclaimer prominently in customer-accessible application notices and accompanying documentation. Preserve the SQLite public-domain notice, the better-sqlite3 MIT notice and [OpenSSL Apache 2.0 license](https://openssl-library.org/source/license/), applicable notices and change information. The build collects these texts in the native licenses directory. The final distribution must also include Node and other bundled dependency notices. No customer package is released here.
+
+## Developer laptop
+
+The [lab](LOCAL_LAB.md) consumes the tested Windows qualification artifact with its license notices, checks the pinned ABI and provider, reuses the encrypted provisioning and integrity checks and supplies a current-user DPAPI protector. Keep native artifacts in the ignored development cache. Customer distribution still requires packaging, provenance and service-account review.

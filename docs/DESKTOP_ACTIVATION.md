@@ -105,3 +105,7 @@ pnpm --filter @saree/desktop exec electron-vite dev -- "--user-data-dir=$profile
 ```
 
 Keep the printed path. Reuse the last command in the same PowerShell session for restart tests. For another isolated test generate a separate directory. Only unpackaged Electron accepts this development workflow. The ordinary desktop command still uses your original profile. Remove the temporary shell override with Remove-Item Env:DESKTOP_API_ORIGIN when done.
+
+## Test a LOCAL Main Server on one computer
+
+Use the [isolated lab guide](LOCAL_LAB.md) for a working developer setup with a separate activation code. Ordinary desktop dev sessions and hosted codes retain the customer installation lock.

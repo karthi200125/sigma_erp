@@ -54,3 +54,5 @@ Automatic cloud recovery is limited to disposable verification. Staging and prod
 ## Engineering reference
 
 Use the [feature guide](docs/FEATURES.md) for operating examples and the [reliability standard](docs/ENGINEERING.md) for implementation and release checks.
+
+For an isolated, encrypted LOCAL Main Server on a Windows development computer follow the [laptop provisioning guide](docs/LOCAL_LAB.md).

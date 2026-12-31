@@ -1,6 +1,6 @@
 import ts from 'typescript-eslint'
 export default ts.config(
-  { ignores: ['**/dist/**', '**/release/**', '**/out/**', '**/.expo/**', '**/.wrangler/**'] },
+  { ignores: ['**/.data/lab/**', '**/dist/**', '**/release/**', '**/out/**', '**/.expo/**', '**/.wrangler/**'] },
   ...ts.configs.recommended,
   {
     files: [

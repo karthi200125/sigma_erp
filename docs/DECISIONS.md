@@ -128,3 +128,7 @@ Approved multiple-owner behavior defaults to login when any active enrolled owne
 ## Phase 2.6.1A - Changing an unused registration
 
 Approved prerequisite is audited Super Admin revocation with fresh MFA and a reason. Keep the installation anchor and registration history. Confirm online, retain an idempotent release reference in the protected activation state and require a new code. Same-scope reactivation remains separate. Uncertain storage or authority blocks a change. No customer installation or data removal is authorized.
+
+## LOCAL development provisioning
+
+Phase 2.6.1B authorizes an explicit [developer-only launcher](LOCAL_LAB.md) for disposable companies. Use the existing PGlite adapter persisted per profile, real Hono admin and device routes, Ed25519 grants, desktop state machine and SQLCipher provider. Windows user DPAPI protects development keys. A managed Node host uses an independent machine credential and a one-use enrollment reservation. No customer configuration selects this path. All customer installer and recovery gates remain in force. This extends the previous CI-only development boundary solely to isolated laptop testing.

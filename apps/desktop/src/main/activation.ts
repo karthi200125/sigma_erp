@@ -19,6 +19,7 @@ export function activation(
   controlled?: (
     workspace: DesktopWorkspace,
     installationId: string,
+    credential: string,
   ) => Parameters<typeof configure>[4],
   lan?: Workstation,
   release?: { clear: (id: string) => Promise<boolean>; forget: (id: string) => Promise<void> },
@@ -232,7 +233,7 @@ export function activation(
             await store.save({ ...registration, continued: true, setup: checkpoint })
           },
           progress,
-          installer?.(data, registration.installationId),
+          installer?.(data, registration.installationId, registration.credential),
         )
       }
       if (setup?.mode === 'workstation' && lan)

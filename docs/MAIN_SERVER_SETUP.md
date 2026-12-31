@@ -90,3 +90,7 @@ SCM automatic start, crash recovery and stop/start verify process lifecycle. A c
 ## Phase 2.5.5
 
 Controlled replacement setup reports recovery counts, errors and verified source time. Interrupted runs resume using the same installation. Stale grants and missing checkpoints prevent cutover. See [cloud restoration](CLOUD_RESTORATION.md).
+
+## Isolated laptop exception
+
+For Phase 2.6.1B use the [LOCAL development lab](LOCAL_LAB.md) with a fresh branch and lab-issued code. This is a separate build with a managed user process. It does not provision the normal desktop, install SCM, open firewall ports or qualify customer recovery. The earlier CI-only restriction on the Windows service still applies.

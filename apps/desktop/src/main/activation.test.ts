@@ -72,3 +72,51 @@ it('fails closed when secure storage is unavailable', async () => {
   )
   expect(await run(activate)).toEqual({ page: 'unavailable', error: 'storage' })
 })
+
+it('never hands packaged setup or unsigned development workspaces to the lab installer', async () => {
+  const saved = {
+    version: 1,
+    origin,
+    phase: 'registered',
+    installationId: randomUUID(),
+    companyId: randomUUID(),
+    deviceId: randomUUID(),
+    credential: code,
+    continued: false,
+  } as const
+  const world = {
+    companyId: saved.companyId,
+    deviceId: saved.deviceId,
+    serverId: saved.deviceId,
+    branchId: randomUUID(),
+    licenseId: randomUUID(),
+    company: 'Mill',
+    branch: 'Main',
+    companyCode: 'LAB',
+    plan: 'Test',
+    kind: 'SERVER',
+    deploymentMode: 'LOCAL',
+    subscription: 'ACTIVE',
+    ends: new Date(Date.now() + 86400000).toISOString(),
+    readOnly: false,
+    entitlements: {
+      maxBranches: 1,
+      maxEmployees: 2,
+      maxDevices: 1,
+      mobile: false,
+      offline: true,
+      modules: '',
+      storageMB: 1,
+    },
+  }
+  for (const packaged of [true, false]) {
+    const { store, request } = setup(saved)
+    const installer = vi.fn()
+    request.mockResolvedValueOnce(Response.json(world))
+    const run = activation(origin, store, () => {}, packaged, undefined, installer)
+    const screen = await run({ op: 'continue' })
+    if (packaged) expect(screen).toMatchObject({ page: 'pending', setup: { status: 'failed' } })
+    else expect(screen).toMatchObject({ page: 'unavailable', error: 'restricted' })
+    expect(installer).not.toHaveBeenCalled()
+  }
+})

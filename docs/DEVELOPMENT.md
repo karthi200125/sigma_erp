@@ -109,3 +109,7 @@ Run pnpm --filter @saree/domain test and pnpm --filter @saree/api-client test. V
 ## Desktop development startup
 
 Run pnpm --filter @saree/desktop dev from the workspace root. After changing Electron main-process build settings, stop the previous development process and restart it. Confirm the Sigma ERP window opens in development as well as in the built Electron tests. The desktop main bundle uses the built-in and JavaScript WebSocket paths. Keep the optional bufferutil and utf-8-validate imports out of Vite's development bundle. They require no separate installation.
+
+## LOCAL desktop lab
+
+Use [the Windows lab](LOCAL_LAB.md) to exercise a complete local branch setup. The first launch uses `.\scripts\local-lab.ps1 -Name mill -Build` from the repository root. The regular Electron command still uses the ordinary activation profile.

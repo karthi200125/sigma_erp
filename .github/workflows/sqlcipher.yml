@@ -6,6 +6,10 @@ on:
     paths:
       - 'apps/local-server/**'
       - 'apps/desktop/src/main/**'
+      - 'apps/cloud-api/dev/**'
+      - 'scripts/local-lab.ps1'
+      - 'scripts/lab-driver.mjs'
+      - 'apps/desktop/electron*.ts'
       - 'apps/cloud-api/tests/controlled.mjs'
       - 'apps/cloud-api/tests/devices.test.ts'
       - 'apps/cloud-api/src/devices/**'
@@ -99,6 +103,14 @@ jobs:
           $env:SIGMA_SETUP_CI='1'
           pnpm exec vitest run tests/devices.test.ts --maxWorkers=1 --reporter=verbose
           exit $LASTEXITCODE
+      - name: Verify isolated desktop provisioning and recovery
+        shell: pwsh
+        run: |
+          ./scripts/local-lab.ps1 -Action verify -Build
+          if ($LASTEXITCODE) { exit 1 }
+          pnpm --filter @saree/desktop build
+          if ($LASTEXITCODE) { exit 1 }
+          if (Select-String -Path apps/desktop/out/main/*.js -Pattern 'SIGMA_LAB_|sigma-lab-') { throw 'Development adapter in normal build' }
       - name: Retain tested Windows development driver and notices
         if: success() && github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: actions/upload-artifact@v4

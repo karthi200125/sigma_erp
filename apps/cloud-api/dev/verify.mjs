@@ -1,0 +1,155 @@
+import { devices, serverEnrollments } from '@saree/db-postgres'
+import { createConnection } from 'node:net'
+import { once } from 'node:events'
+import { TOTP } from 'otpauth'
+import { randomUUID as id } from 'node:crypto'
+import { secret } from './profile.mjs'
+import { strict as assert } from 'node:assert'
+
+export async function exercise({ backend, credentials, service, args, env, play, restart }) {
+  const socket = createConnection('\\\\.\\pipe\\sigma-lab-' + service.nonce)
+  const reply = once(socket, 'data')
+  socket.write(JSON.stringify({ capability: secret(), step: 'storage' }) + '\n')
+  assert.equal((await reply)[0].toString(), 'restricted')
+  socket.destroy()
+  const jar = new Map()
+  async function api(op, body, expected = 200) {
+    const res = await fetch(backend.origin + '/api/v1/admin/' + op, {
+      method: 'POST',
+      redirect: 'error',
+      headers: {
+        Origin: backend.origin,
+        'X-Sigma-Admin': '1',
+        'Content-Type': 'application/json',
+        Cookie: [...jar].map(([k, v]) => k + '=' + v).join('; '),
+      },
+      body: JSON.stringify(body),
+    })
+    for (const entry of res.headers.getSetCookie()) {
+      const [k, v] = entry.split(';')[0].split('=')
+      jar.set(k, v)
+    }
+    if (res.status !== expected) {
+      console.error(op, res.status)
+      throw Error('LAB_API')
+    }
+    return res.json()
+  }
+  const challenge = await api('login', { email: backend.email, ...credentials })
+  await api('verify', { code: new TOTP({ secret: challenge.secret }).generate() })
+  const command = (action, fields, requestId = id()) =>
+    api('command', {
+      command: { action, ...fields },
+      confirm: action,
+      requestId,
+      reason: 'Disposable development verification',
+    })
+  const planId = id(),
+    companyId = id()
+  await command(
+    'plan.save',
+    {
+      name: 'Local lab',
+      terms: {
+        monthly: '10',
+        yearly: '100',
+        currency: 'INR',
+        trialDays: 14,
+        maxBranches: 2,
+        maxEmployees: 3,
+        maxDevices: 2,
+        storageMB: 100,
+        offline: true,
+        mobile: false,
+      },
+    },
+    planId,
+  )
+  await command('plan.status', { id: planId, status: 'PUBLISHED' })
+  const invite = await command(
+    'company.create',
+    {
+      company: { code: 'LAB', name: 'Disposable Mill' },
+      branch: { name: 'Main', code: 'MAIN', deploymentMode: 'LOCAL', isHeadOffice: true },
+      planId,
+      owner: { email: 'owner@example.org', fullName: 'Test Owner' },
+      status: 'TRIAL',
+      pendingTrial: true,
+    },
+    companyId,
+  )
+  const branchId = (await api('branches', { companyId })).rows[0].id
+  const manage = (action, fields, status) =>
+    api(
+      'devices',
+      {
+        requestId: id(),
+        confirm: action,
+        command: { action, companyId, branchId, reason: 'Disposable test', ...fields },
+      },
+      status,
+    )
+  const { code } = await manage('issue', { kind: 'SERVER' })
+  console.log('Verified administrator MFA and LOCAL code issuance')
+  let app, page
+  async function launch() {
+    await app?.close()
+    app = await play._electron.launch({ args, env, timeout: 90000 })
+    page = await app.firstWindow()
+    page.setDefaultTimeout(90000)
+  }
+  try {
+    await launch()
+    await page.getByLabel('Activation code').fill(code)
+    await page.getByText('Activate Software').click()
+    await page.getByText('Continue Setup').waitFor()
+    await manage('issue', { kind: 'SERVER' }, 409)
+    await page.getByText('Continue Setup').click()
+    await page.getByText('Resume Setup').waitFor()
+    await app.close()
+    app = undefined
+    ;({ service, backend } = await restart())
+    await launch()
+    await page.getByText('Resume Setup').click()
+    await page.getByLabel('Private invitation link').fill(invite.token)
+    assert(await service.check())
+    await page.getByText('Verify invitation').click()
+    const password = secret()
+    await page.getByLabel('New password').fill(password)
+    await page.getByLabel('Confirm password').fill(password)
+    await page.getByText('Save password').click()
+    await page.getByRole('heading', { name: 'Owner login' }).waitFor()
+    const readId = async () =>
+      (await backend.db.select({ id: serverEnrollments.databaseId }).from(serverEnrollments))[0].id
+    const original = await readId()
+    assert(original)
+    await app.close()
+    app = undefined
+    ;({ service, backend } = await restart())
+    await launch()
+    await page.getByRole('heading', { name: 'Owner login' }).waitFor()
+    assert.equal(await readId(), original)
+    assert(await service.check())
+    const [{ deviceId }] = await backend.db.select({ deviceId: devices.id }).from(devices)
+    await manage('revoke', { deviceId })
+    assert.equal(await service.check(), false)
+    await page.reload()
+    await page.getByText('Enter New Activation Code').waitFor()
+    console.log(
+      'Verified encrypted setup, interruption, duplicate prevention, owner setup, full restart and revocation',
+    )
+  } catch (error) {
+    console.log(
+      'Failure stage',
+      error.name,
+      await page
+        ?.getByRole('heading')
+        .first()
+        .innerText({ timeout: 1000 })
+        .catch(() => ''),
+    )
+    throw error
+  } finally {
+    await app?.close()
+  }
+}

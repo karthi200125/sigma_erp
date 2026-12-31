@@ -120,14 +120,24 @@ export function provision(root: string, binding: OfflineBinding, mode: 'customer
     throw Error('RECOVERY_REQUIRED')
   if (root !== join(process.env.ProgramData, 'SigmaERPIsolatedCI-Encrypted') || !existsSync(root))
     throw Error('KEY_ACCESS')
-  const dir = prepareRoot(root)
   const anchor = join(process.env.ProgramData, 'SigmaERPIsolatedCI', 'database.anchor')
+  return provisionEncrypted(root, binding, anchor, machine)
+}
+
+// Both trusted hosts use the same encrypted store, marker and recovery checks.
+export function provisionEncrypted(
+  root: string,
+  binding: OfflineBinding,
+  anchor: string,
+  protect: Protector,
+) {
+  const dir = prepareRoot(root)
   if (
     existsSync(anchor) &&
     ['master.dpapi', 'branch.sqlite', 'provisioned'].some((name) => !existsSync(join(dir, name)))
   )
     throw Error('RECOVERY_REQUIRED')
-  return withMaster(dir, binding, machine, (key) => {
+  return withMaster(dir, binding, protect, (key) => {
     const provider = cipherProvider(key)
     try {
       const marker = join(dir, 'provisioned')
@@ -155,9 +165,9 @@ export function provision(root: string, binding: OfflineBinding, mode: 'customer
         return {
           ...storage,
           machineKey: () =>
-            withMaster(dir, binding, machine, (master) => derive(master, 'machine')),
+            withMaster(dir, binding, protect, (master) => derive(master, 'machine')),
           bootstrap() {
-            const bytes = machine(
+            const bytes = protect(
               'open',
               readFileSync(join(dir + '-Enrollment', 'bootstrap.dpapi')),
             )

@@ -55,3 +55,7 @@ Use a separately authorized disposable multi-PC installation once a trusted inst
 ## Change delivery
 
 [Engineering](ENGINEERING.md) covers post-commit coalescing, duplicate suppression and reconciliation. Verify an interrupted link rereads current state even if the revision matches. A hint cannot grant access or acknowledge synchronization.
+
+## Single laptop boundary
+
+The [development lab](LOCAL_LAB.md) limits HTTP to loopback and provisions no firewall rule. Use the existing isolated Windows harness for authenticated multi-client tests. A separate laptop lab does not share the first lab's cloud or trust roots. Physical multi-PC testing requires a separately reviewed LAN-enabled host and authorization for network changes.
