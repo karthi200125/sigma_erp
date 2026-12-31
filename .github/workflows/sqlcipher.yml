@@ -99,3 +99,14 @@ jobs:
           $env:SIGMA_SETUP_CI='1'
           pnpm exec vitest run tests/devices.test.ts --maxWorkers=1 --reporter=verbose
           exit $LASTEXITCODE
+      - name: Retain tested Windows development driver and notices
+        if: success() && github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sigma-dev-win32-x64-137
+          path: |
+            .turbo/sqlcipher/native/sigma_sqlcipher.node
+            .turbo/sqlcipher/native/sigma_sqlcipher.sha256
+            .turbo/sqlcipher/native/licenses/
+          if-no-files-found: error
+          retention-days: 7
