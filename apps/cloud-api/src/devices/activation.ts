@@ -3,6 +3,7 @@ import {
   activationResult,
   desktopWorkspaceResult,
   workspaceResult,
+  type ActivationIssue,
   type ActivateRequest,
   type DesktopCheck,
 } from '@saree/api-contracts/devices'
@@ -17,6 +18,7 @@ import { Conflict, requireRow, type Tx } from '../admin/core'
 import { activateTrial, settle } from '../admin/subscriptions'
 import { active, eligibility, waiting } from './policy'
 import { agreement, lock, record, server, scoped, type Scope } from './scope'
+import { checkRelease } from './release'
 import { ready } from './setup'
 import { issueOffline } from './offline'
 import { retire } from './management'
@@ -148,6 +150,8 @@ export async function activate(
   input: ActivateRequest,
   requireReady = false,
   recovery = false,
+  explain?: (reason: ActivationIssue) => void,
+  requireEnrollment = false,
 ) {
   const hash = await digest('activation:' + input.code)
   const [candidate] = await db
@@ -158,7 +162,10 @@ export async function activate(
     await record(db, scope, 'rejected', id, undefined, undefined, undefined, true)
     return undefined
   }
-  if (!candidate) return reject()
+  if (!candidate) {
+    explain?.('invalidCode')
+    return reject()
+  }
   const site = await lock(db, candidate)
   const valid = and(
     scoped(codes, candidate),
@@ -170,7 +177,17 @@ export async function activate(
     sql`${codes.expiresAt}>clock_timestamp()`,
   )
   const [code] = await db.select().from(codes).where(valid).for('update')
-  if (!code) return reject(candidate)
+  if (!code) {
+    const [cause] = await db
+      .select({
+        revoked: codes.revokedAt,
+        expired: sql<boolean>`${codes.expiresAt}<=clock_timestamp()`,
+      })
+      .from(codes)
+      .where(and(scoped(codes, candidate), eq(codes.hash, hash)))
+    explain?.(cause?.revoked ? 'revokedCode' : cause?.expired ? 'expiredCode' : 'invalidCode')
+    return reject(candidate)
+  }
   const deviceId = code.deviceId ?? crypto.randomUUID()
   const token = await credential({ ...input, kind: code.kind }, deviceId)
   if (code.consumedAt) {
@@ -186,14 +203,22 @@ export async function activate(
             eq(credentials.hash, await digest('device:' + token)),
           ),
         )
-      if (match && input.recovery) return 'pending' as const
+      if (match && (input.recovery || input.releaseId)) return 'pending' as const
+      if (!match) explain?.('usedCode')
       return reject(candidate, code.id)
     }
     await record(db, candidate, 'retry', deviceId)
     return activationResult.parse({ credential: token, workspace })
   }
   const prior = await latest(db, input.installationId)
-  if (prior) {
+  if (input.releaseId) {
+    if (
+      !prior ||
+      code.replaces ||
+      (await checkRelease(db, prior, requireEnrollment, input.releaseId)).state !== 'released'
+    )
+      return reject(candidate, code.id)
+  } else if (prior) {
     const sameScope =
       prior.companyId === candidate.companyId &&
       prior.branchId === candidate.branchId &&
@@ -203,12 +228,13 @@ export async function activate(
         input.recovery?.deviceId === prior.id &&
         input.recovery.companyId === prior.companyId
       : !input.recovery && !prior.blockedAt && code.replaces === prior.id
+    if (!sameScope && input.recovery) explain?.('scope')
     if (!sameScope || !authorized) return reject(candidate, code.id)
   } else if (input.recovery) return reject(candidate, code.id)
   const { companyId } = candidate
   await settle(db, companyId, code.issuedBy)
   const sub = await agreement(db, companyId)
-  if (!(await eligibility(db, site, sub, code.kind, code.replaces, requireReady)))
+  if (!(await eligibility(db, site, sub, code.kind, code.replaces, requireReady, explain)))
     return reject(candidate, code.id)
   if (recovery && code.kind === 'SERVER') {
     if (code.replaces) await sourcePoint(db, candidate, code.replaces)
@@ -247,6 +273,7 @@ export async function activate(
   }
   if (waiting(sub)) await activateTrial(db, companyId, deviceId)
   if (code.replaces) await record(db, candidate, 'replaced', code.replaces, code.issuedBy)
+  if (input.releaseId) await record(db, candidate, 'registration.changed', deviceId, code.issuedBy)
   if (input.recovery)
     await record(db, candidate, 'recovered', input.recovery.deviceId, code.issuedBy)
   await record(db, candidate, 'activated', deviceId)

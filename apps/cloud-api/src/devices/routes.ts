@@ -1,3 +1,4 @@
+import { registerRelease } from './release'
 import { registerOwner } from './owner'
 import { registerRestore } from '../restore'
 import { restorationEnabled } from '../recovery-data'
@@ -5,7 +6,12 @@ import { registerSync } from '../sync'
 import type { Adapters } from '@saree/sync-core'
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
-import { devicePaths, activateRequest, desktopCheck } from '@saree/api-contracts/devices'
+import {
+  type ActivationIssue,
+  devicePaths,
+  activateRequest,
+  desktopCheck,
+} from '@saree/api-contracts/devices'
 import { digest } from '@saree/db-postgres'
 import { transaction, Conflict, type Run, type Tx } from '../admin/core'
 import { authenticate, throttle, type Principal } from '../auth/store'
@@ -53,6 +59,7 @@ export function deviceRouter(run: Run = transaction, adapters: Adapters = new Ma
         : c.json({ code: 'CONFLICT' }, 409)
     return unavailable(c, 'devices', error)
   })
+  registerRelease(app, run)
   registerOwner(app, run)
   app.post(devicePaths.service, async (c) => {
     if (c.env.SERVER_ENROLLMENT_ENABLED !== 'true') return c.json({ code: 'DISABLED' }, 403)
@@ -118,14 +125,19 @@ export function deviceRouter(run: Run = transaction, adapters: Adapters = new Ma
     const input = activateRequest.safeParse(await c.req.json().catch(() => null))
     if (!input.success) return c.json({ code: 'INVALID_REQUEST' }, 400)
     return run(c.env, async (db) => {
+      let reason: ActivationIssue | undefined
       const result = await activate(
         db,
         input.data,
         c.env.REQUIRE_MAIN_SERVER_READY === 'true',
         restorationEnabled(c.env),
+        (value) => {
+          if (input.data.kind === 'COMPUTER') reason = value
+        },
+        c.env.SERVER_ENROLLMENT_ENABLED === 'true',
       )
       if (result === 'pending') return c.json({ code: 'ACTIVATION_PENDING' }, 409)
-      return result ? c.json(result) : c.json({ code: 'ACTIVATION_DENIED' }, 401)
+      return result ? c.json(result) : c.json({ code: 'ACTIVATION_DENIED', reason }, 401)
     })
   })
   return app

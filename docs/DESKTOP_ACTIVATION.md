@@ -73,3 +73,35 @@ Phase 2.6.1 connects a prepared desktop to the existing online owner invitation 
 Local Main Server setup remains restricted to the trusted controlled environment. The workstation requires its authenticated LAN connection and the branch needs trusted server readiness. Existing restoration, signed grant, storage and enrollment checks still apply. A disconnected device cannot establish ownership. Activation and licensed offline behavior are unchanged.
 
 The Windows Electron test uses a temporary profile and a simulated service with a lost response. The Hono device integration suite uses disposable database records to verify actual invitation and authorization behavior. Run pnpm --filter @saree/desktop e2e and pnpm --filter @saree/cloud-api test from the repository root with test database overrides unset.
+
+## Change Registration on Windows
+
+Use **Resume Setup** to continue the current setup. Use **Enter New Activation Code** and **Reactivate Software** after revocation to recover the same company, branch and device type. **Change Registration** is for abandoning a verified unused registration before provisioning. It retains the installation identity and sends you to the original activation form. No account password changes.
+
+1. Confirm the computer has never run an operational workspace. Keep all files. If in doubt, stop for administrator review. Revocation affects the device even if a later change is refused.
+2. On Setup pending choose Change Registration and confirm. Before revocation the desktop tells you administrator action is required. In Super Admin open Licenses & Devices for the original company. Verify the exact unused device and branch. Choose Revoke, give the reason and complete fresh MFA and confirmation. A previously revoked registration with the required audit evidence needs no second revocation.
+3. Online, choose Change Registration again from setup, restricted access or the reactivation form. Confirm only for this unused computer. Wait for offline authorization to expire if requested. A service reservation, paired workstation, database or unknown files require review. Never clear the profile, delete files or remove services to pass a check.
+4. On **Activate Sigma ERP**, enter a fresh one-hour code for the intended company, branch and device type. Check all displayed details. For a cloud desktop choose Continue Setup to check the owner account. An eligible local server remains subject to existing provisioning restrictions.
+5. If interrupted, reopen the same profile online. Retry the change if the original binding remains. After release the fresh activation page survives restart. Pending activation requests reuse their encrypted retry inputs. Expired or withdrawn codes require a new code after reviewing device history. Provide only the support reference when available.
+
+### Disposable Windows profile
+
+Close the development window and stop its dev server before switching builds. For a complete isolated test with no live registrations, use the desktop release test below from the repository root. It builds the app and uses a temporary Windows profile, mock loopback service and synthetic records. The cloud device test separately exercises disposable PGlite when the optional test database override is unset.
+
+```powershell
+Set-Location E:\saree_erp
+pnpm --filter @saree/desktop build
+if ($LASTEXITCODE -eq 0) { pnpm --filter @saree/desktop exec playwright test tests/release.spec.ts }
+```
+
+For manual work use an isolated profile per test environment. Point DESKTOP_API_ORIGIN at the authorized disposable API origin. Do not supply credentials or a path. Use only disposable companies and codes. A different profile does not isolate the server database, Windows service or machine-wide files. Each real activation can consume a slot, start a trial or replace a device. Never use profile changes to evade restrictions.
+
+```powershell
+Set-Location E:\saree_erp
+$env:DESKTOP_API_ORIGIN = Read-Host "Disposable API origin"
+$profileDir = Join-Path $env:LOCALAPPDATA ("SigmaERP-Dev-" + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $profileDir -ErrorAction Stop
+pnpm --filter @saree/desktop exec electron-vite dev -- "--user-data-dir=$profileDir"
+```
+
+Keep the printed path. Reuse the last command in the same PowerShell session for restart tests. For another isolated test generate a separate directory. Only unpackaged Electron accepts this development workflow. The ordinary desktop command still uses your original profile. Remove the temporary shell override with Remove-Item Env:DESKTOP_API_ORIGIN when done.

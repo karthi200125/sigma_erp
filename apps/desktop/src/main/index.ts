@@ -1,3 +1,4 @@
+import { clearForChange } from './release'
 import { ownerSetup } from './owner'
 import {
   app,
@@ -87,7 +88,9 @@ function trusted(event: Electron.IpcMainInvokeEvent) {
   )
     throw new Error('Untrusted frame')
 }
-if (!app.requestSingleInstanceLock()) app.quit()
+// Separate test profiles are for unpackaged Electron only.
+if (app.isPackaged && process.argv.some((arg) => /^--user-data-dir(?:=|$)/i.test(arg))) app.quit()
+else if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', () => {
     if (win?.isMinimized()) win.restore()
@@ -113,6 +116,7 @@ else {
     })
     app.once('before-quit', () => lan.stop())
     const store = vault(app.getPath('userData'), safeStorage)
+    const cache = offlineCache(app.getPath('userData'), safeStorage, publicKeys)
     const perform = activation(
       origin,
       store,
@@ -121,9 +125,19 @@ else {
           win.webContents.send('device:progress', phase)
       },
       app.isPackaged,
-      offlineCache(app.getPath('userData'), safeStorage, publicKeys),
+      cache,
       undefined,
       lan,
+      {
+        clear: async (id) =>
+          lan.unpaired(id) && (await clearForChange(app.getPath('userData'), id)),
+        forget: async (id) => {
+          if (!lan.unpaired(id, true)) throw Error('PROTECTED')
+          await cache.invalidate(true)
+          await session.defaultSession.clearCache()
+          await session.defaultSession.clearStorageData({ storages: ['cookies'] })
+        },
+      },
     )
     let last: Screen | undefined
     let next = Infinity,
@@ -203,6 +217,20 @@ else {
     ipcMain.handle('device:activate', (event, code: unknown) => {
       trusted(event)
       return run({ op: 'activate', code })
+    })
+    ipcMain.handle('device:change', async (event) => {
+      trusted(event)
+      if (!win || inFlight) return { page: 'unavailable', error: 'busy' }
+      const answer = dialog.showMessageBoxSync(win, {
+        type: 'warning',
+        message: 'Start a new registration?',
+        detail:
+          'Only continue if your Super Admin revoked this unused registration. This clears the old activation and requires a new code. Business files will not be removed.',
+        buttons: ['Cancel', 'Change Registration'],
+        defaultId: 0,
+        cancelId: 0,
+      })
+      return answer === 1 ? run({ op: 'change' }) : (last ?? run({ op: 'start' }))
     })
     ipcMain.handle('device:continue', (event) => {
       trusted(event)

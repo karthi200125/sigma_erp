@@ -1,4 +1,4 @@
-import type { OwnerAction, OwnerResponse } from '@saree/api-contracts/devices'
+import type { ActivationIssue, OwnerAction, OwnerResponse } from '@saree/api-contracts/devices'
 import type { DesktopWorkspace } from '@saree/api-client'
 
 import type { Summary } from './setup'
@@ -16,10 +16,11 @@ export type Details = Pick<
   | 'readOnly'
 > & { computer: string; offline: boolean; expires: number | undefined; checkedAt: number }
 export type Screen =
-  | { page: 'activate'; error?: 'invalid' | 'denied'; recovery?: boolean }
+  | { page: 'activate'; error?: 'invalid' | 'denied' | ActivationIssue; recovery?: boolean }
   | { page: 'verified' | 'pending'; setup?: Summary | undefined; details: Details }
   | {
       page: 'unavailable'
+      reference?: string | undefined
       error:
         | 'expired'
         | 'clock'
@@ -31,6 +32,9 @@ export type Screen =
         | 'network'
         | 'service'
         | 'limited'
+        | 'revoke'
+        | 'protected'
+        | 'grant'
         | 'busy'
     }
 export type LanStatus =
@@ -56,6 +60,7 @@ export interface DesktopBridge {
   version(): Promise<string>
   start(): Promise<Screen>
   activate(code: string): Promise<Screen>
+  changeRegistration(): Promise<Screen>
   continueSetup(): Promise<Screen>
   onStatus(listener: (screen: Screen) => void): () => void
   onProgress(listener: (phase: Progress) => void): () => void

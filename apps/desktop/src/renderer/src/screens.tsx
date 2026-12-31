@@ -57,6 +57,18 @@ const errors = {
     'Service unavailable',
     'The activation service could not complete this check. Try again later. Your saved registration is preserved.',
   ],
+  revoke: [
+    'Administrator revocation required',
+    'Ask your Super Admin to revoke this unused device under Licenses & Devices with a reason. Then choose Change Registration again. To keep this registration, choose Try again.',
+  ],
+  protected: [
+    'Registration change blocked',
+    'Existing data, server authority or an unverified setup prevents a safe change. Keep all files and contact your Super Admin for review. Do not delete this profile.',
+  ],
+  grant: [
+    'Offline access has not expired',
+    'Wait for the previous offline license to expire, then reconnect and choose Change Registration again. Your Super Admin can check the reported expiry.',
+  ],
   limited: ['Too many attempts', 'Wait a few minutes before trying again.'],
   busy: ['Activation in progress', 'Wait for the current request to finish, then try again.'],
 }
@@ -104,6 +116,7 @@ export function Unavailable({
   return (
     <div role="alert">
       <Heading icon={ShieldAlert} title={title} description={description} />
+      {screen.reference && <p>Support reference {screen.reference}</p>}
       {screen.error === 'recoverable' && (
         <button onClick={recover}>
           <KeyRound />
@@ -123,15 +136,30 @@ export function Activate({
   cancel,
 }: {
   cancel?: (() => void) | undefined
-  error: 'invalid' | 'denied' | undefined
+  error: Extract<Screen, { page: 'activate' }>['error']
   submit: (code: string) => void
 }) {
   const [value, setValue] = useState('')
   const [invalid, setInvalid] = useState(error === 'invalid')
   const message = invalid
     ? 'Enter all 64 characters using only 0–9 and A–F.'
-    : error === 'denied' && !value
-      ? 'Activation denied. Check whether the code is invalid, expired, revoked or already used. Ask your administrator to check available slots, company and subscription access, branch mode and any existing Main Server before issuing a replacement.'
+    : error && error !== 'invalid' && !value
+      ? {
+          denied:
+            'Activation denied. Check the code and ask your administrator to verify registration and subscription access.',
+          scope:
+            'This code does not match the original company, branch or device type. Use a matching code or choose Change Registration for an eligible incomplete setup.',
+          invalidCode: 'Check the activation code and device type or request a new code.',
+          expiredCode: 'This code has expired. Request a new one-hour activation code.',
+          revokedCode: 'This code was withdrawn. Ask your administrator for a new code.',
+          usedCode:
+            'This code has already been redeemed. Check the registered device before requesting another code.',
+          capacity: 'No device slots are available. Ask your administrator to review device usage.',
+          serverConflict:
+            'Main Server registration conflicts with the current branch authority. Ask your administrator to review the existing server.',
+          serverPending:
+            'The branch Main Server is not ready. Complete server setup before trying again.',
+        }[error]
       : null
   return (
     <>

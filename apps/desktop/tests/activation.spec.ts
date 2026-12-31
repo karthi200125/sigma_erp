@@ -193,6 +193,7 @@ test('activation survives interruption and relaunch in an isolated Windows profi
     expect(await page.evaluate(() => typeof window.require)).toBe('undefined')
     expect(await page.evaluate(() => Object.keys(window.desktop).sort())).toEqual([
       'activate',
+      'changeRegistration',
       'connectLan',
       'continueSetup',
       'lanStatus',

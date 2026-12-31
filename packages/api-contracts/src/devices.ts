@@ -7,6 +7,7 @@ import { terms, limit, setup } from './admin'
 
 export const devicePaths = {
   service: '/api/v1/devices/service',
+  release: '/api/v1/devices/release',
   owner: '/api/v1/devices/owner',
   admin: '/api/v1/admin/devices',
   manage: '/api/v1/devices/manage',
@@ -95,6 +96,22 @@ export const desktopCheck = recoveryRef.extend({
   lanKey: lanKey.optional(),
 })
 export type DesktopCheck = z.infer<typeof desktopCheck>
+export const releaseRequest = recoveryRef.extend({ installationId: id })
+export const releaseResult = z.discriminatedUnion('state', [
+  z.strictObject({ state: z.literal('released'), releaseId: id }),
+  z.strictObject({ state: z.enum(['revoke', 'protected', 'grant']) }),
+])
+export const activationIssue = z.enum([
+  'scope',
+  'invalidCode',
+  'expiredCode',
+  'revokedCode',
+  'usedCode',
+  'capacity',
+  'serverConflict',
+  'serverPending',
+])
+export type ActivationIssue = z.infer<typeof activationIssue>
 export const activateRequest = z
   .strictObject({
     code: secret,
@@ -103,7 +120,9 @@ export const activateRequest = z
     kind: deviceKind.or(z.literal('COMPUTER')),
     retrySecret: secret,
     recovery: recoveryRef.optional(),
+    releaseId: id.optional(),
   })
+  .refine((input) => !input.releaseId || (!input.recovery && input.kind === 'COMPUTER'))
   .refine((input) => !input.recovery || input.kind === 'COMPUTER')
   .refine((input) => input.code !== input.retrySecret)
 export type ActivateRequest = z.infer<typeof activateRequest>

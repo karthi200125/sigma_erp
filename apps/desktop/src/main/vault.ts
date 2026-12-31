@@ -14,10 +14,11 @@ const previous = z.strictObject({
   setup: checkpoint.optional(),
 })
 const registration = z.discriminatedUnion('phase', [
-  z.strictObject({ ...installation, phase: z.literal('new') }),
+  z.strictObject({ ...installation, phase: z.literal('new'), releaseId: z.uuid().optional() }),
   z.strictObject({
     ...installation,
     phase: z.literal('redeeming'),
+    releaseId: z.uuid().optional(),
     code: secret,
     retrySecret: secret,
     previous: previous.optional(),

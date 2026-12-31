@@ -1,4 +1,9 @@
+import { incidentId } from '@saree/api-contracts/reliability'
 import {
+  activationIssue,
+  type ActivationIssue,
+  releaseRequest,
+  releaseResult,
   ownerRequest,
   ownerResponse,
   activateRequest,
@@ -23,6 +28,8 @@ export class DeviceError extends Error {
   constructor(
     reason:
       'denied' | 'recoverable' | 'restricted' | 'temporary' | 'limited' | 'network' | 'service',
+    readonly issue?: ActivationIssue,
+    readonly reference?: string,
   ) {
     super(reason)
   }
@@ -66,8 +73,16 @@ export function deviceClient(origin: string, request = fetch) {
       throw new DeviceError('restricted')
     if (res.status === 429) throw new DeviceError('limited')
     if (res.status === 401 && data?.code === (credential ? 'UNAUTHENTICATED' : 'ACTIVATION_DENIED'))
-      throw new DeviceError(credential ? 'restricted' : 'denied')
-    if ([500, 502, 503, 504].includes(res.status)) throw new DeviceError('temporary')
+      throw new DeviceError(
+        credential ? 'restricted' : 'denied',
+        activationIssue.safeParse(data?.reason).data,
+      )
+    if ([500, 502, 503, 504].includes(res.status))
+      throw new DeviceError(
+        'temporary',
+        undefined,
+        incidentId.safeParse(res.headers?.get('X-Sigma-Incident')).data,
+      )
     if (res.status === 401 || res.status === 403) throw new DeviceError('restricted')
     if (!res.ok) throw new DeviceError('service')
     try {
@@ -80,7 +95,11 @@ export function deviceClient(origin: string, request = fetch) {
     owner(credential: string, input: unknown) {
       return post(devicePaths.owner, ownerResponse, ownerRequest.parse(input), credential)
     },
+    release(input: unknown) {
+      return post(devicePaths.release, releaseResult, releaseRequest.parse(input))
+    },
     activate(input: {
+      releaseId?: string
       code: string
       installationId: string
       retrySecret: string

@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import type { Workstation } from './lan'
+import { incomplete } from './release'
 import { configure } from './setup'
 import { summary } from '../setup'
 import { hostname } from 'node:os'
@@ -8,7 +9,7 @@ import { deviceClient, DeviceError, type DesktopWorkspace } from '@saree/api-cli
 import type { Progress, Screen } from '../bridge'
 import type { vault, Registration } from './vault'
 
-type Action = { op: 'start' | 'continue' } | { op: 'activate'; code: unknown }
+type Action = { op: 'start' | 'continue' | 'change' } | { op: 'activate'; code: unknown }
 export function activation(
   origin: string,
   store: ReturnType<typeof vault>,
@@ -20,6 +21,7 @@ export function activation(
     installationId: string,
   ) => Parameters<typeof configure>[4],
   lan?: Workstation,
+  release?: { clear: (id: string) => Promise<boolean>; forget: (id: string) => Promise<void> },
 ) {
   let busy = false
   return async (action: Action): Promise<Screen> => {
@@ -42,6 +44,34 @@ export function activation(
         installationId: saved?.installationId ?? randomUUID(),
       }
       let state: Registration = saved ?? { ...identity, phase: 'new' }
+      if (action.op === 'change') {
+        if (state.phase !== 'registered' || !release || !incomplete(state))
+          return { page: 'unavailable', error: 'protected' }
+        const { companyId, deviceId, installationId } = state
+        try {
+          if (!(await release.clear(installationId)))
+            return { page: 'unavailable', error: 'protected' }
+          const result = await api.release({ companyId, deviceId, installationId })
+          if (result.state !== 'released')
+            return { page: 'unavailable', error: result.state, reference: state.setup?.reference }
+          if (!(await release.clear(installationId)))
+            return { page: 'unavailable', error: 'protected' }
+          await release.forget(installationId)
+          await store.save({ ...identity, phase: 'new', releaseId: result.releaseId })
+          return { page: 'activate' }
+        } catch (error) {
+          if (error instanceof DeviceError) throw error
+          return { page: 'unavailable', error: 'protected' }
+        }
+      }
+      if ((state.phase === 'new' || state.phase === 'redeeming') && state.releaseId) {
+        try {
+          if (!release || !(await release.clear(state.installationId)))
+            return { page: 'unavailable', error: 'protected' }
+        } catch {
+          return { page: 'unavailable', error: 'protected' }
+        }
+      }
       async function workspace(reg: Extract<Registration, { phase: 'registered' }>) {
         const { installationId, companyId, deviceId } = reg
         try {
@@ -85,6 +115,7 @@ export function activation(
         state = {
           ...identity,
           phase: 'redeeming',
+          ...(state.phase === 'new' && state.releaseId ? { releaseId: state.releaseId } : {}),
           previous,
           code: action.code.trim().toLowerCase(),
           retrySecret: randomBytes(32).toString('hex'),
@@ -98,6 +129,7 @@ export function activation(
         try {
           result = await api.activate({
             code: state.code,
+            ...(state.releaseId ? { releaseId: state.releaseId } : {}),
             installationId: state.installationId,
             retrySecret: state.retrySecret,
             ...(state.previous
@@ -113,10 +145,14 @@ export function activation(
           if (e instanceof DeviceError && e.message === 'denied') {
             if (state.previous) {
               await store.save({ ...identity, phase: 'registered', ...state.previous })
-              return { page: 'activate', error: 'denied', recovery: true }
+              return { page: 'activate', error: e.issue ?? 'denied', recovery: true }
             }
-            await store.save({ ...identity, phase: 'new' })
-            return { page: 'activate', error: 'denied' }
+            await store.save({
+              ...identity,
+              phase: 'new',
+              ...(state.releaseId ? { releaseId: state.releaseId } : {}),
+            })
+            return { page: 'activate', error: e.issue ?? 'denied' }
           }
           throw e
         }
@@ -237,6 +273,7 @@ export function activation(
       if (error instanceof DeviceError) {
         const reason = error.message
         return {
+          ...(error.reference ? { reference: error.reference } : {}),
           page: 'unavailable',
           error:
             reason === 'recoverable' ||

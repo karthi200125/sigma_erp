@@ -1,7 +1,7 @@
 import { backoff, refreshDecision } from '@saree/api-contracts/reliability'
 import { createPrivateKey, generateKeyPairSync, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, writeFileSync, unlinkSync } from 'node:fs'
 import { z } from 'zod'
 import {
   verifyLicense,
@@ -210,6 +210,23 @@ export function workstation(
     access = { scope, keys, ticket: grant.lan, now }
     void search()
   }
-  return { key, accept, stop, manual: (ip: string) => search(ip), current: () => state }
+  function unpaired(id: string, forget = false) {
+    if (access || link || (installation && installation !== id)) return false
+    const file = join(dir, 'lan-' + z.uuid().parse(id) + '.bin')
+    try {
+      const prior = saved.parse(JSON.parse(secure.decryptString(readFileSync(file))))
+      if (prior.scope || prior.pin || prior.ip) return false
+      if (forget) unlinkSync(file)
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e
+    }
+    if (forget) {
+      stop()
+      profile = undefined
+      installation = ''
+    }
+    return true
+  }
+  return { key, accept, stop, unpaired, manual: (ip: string) => search(ip), current: () => state }
 }
 export type Workstation = ReturnType<typeof workstation>

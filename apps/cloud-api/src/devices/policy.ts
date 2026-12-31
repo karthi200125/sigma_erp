@@ -40,6 +40,7 @@ export async function eligibility(
   kind: DeviceKind,
   replaces: string | null,
   requireReady = false,
+  explain?: (reason: 'capacity' | 'serverConflict' | 'serverPending') => void,
 ) {
   if (
     !active(site) ||
@@ -51,15 +52,19 @@ export async function eligibility(
   if (
     kind === 'SERVER' &&
     (site.branch.deploymentMode !== 'LOCAL' || (await server(db, scope)) !== replaces)
-  )
+  ) {
+    if (site.branch.deploymentMode === 'LOCAL') explain?.('serverConflict')
     return false
+  }
   if (
     requireReady &&
     kind === 'DESKTOP' &&
     site.branch.deploymentMode === 'LOCAL' &&
     !(await ready(db, scope))
-  )
+  ) {
+    explain?.('serverPending')
     return false
+  }
   if (replaces) {
     const [old] = await db
       .select({ id: d.id })
@@ -76,5 +81,9 @@ export async function eligibility(
     if (!old) return false
   }
   const { available } = await slots(db, scope.companyId, sub.terms.maxDevices)
-  return !!replaces || !counted.includes(kind) || available !== 0
+  if (!replaces && counted.includes(kind) && available === 0) {
+    explain?.('capacity')
+    return false
+  }
+  return true
 }

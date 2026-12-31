@@ -14,6 +14,7 @@ const desktop: DesktopBridge = {
   version: () => ipcRenderer.invoke('app:version'),
   start: () => ipcRenderer.invoke('device:start'),
   activate: (code) => ipcRenderer.invoke('device:activate', code),
+  changeRegistration: () => ipcRenderer.invoke('device:change'),
   continueSetup: () => ipcRenderer.invoke('device:continue'),
   onStatus(listener) {
     const handler = (_: Electron.IpcRendererEvent, screen: Screen) => listener(screen)

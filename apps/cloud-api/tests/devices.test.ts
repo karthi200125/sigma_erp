@@ -93,7 +93,8 @@ async function verifyLifecycle(recoveryTest: boolean) {
     await run('plan.status', { id: planId, status: 'PUBLISHED' })
     const branch = { name: 'Store', code: 'ST', deploymentMode: 'LOCAL', isHeadOffice: true }
     const invites = new Map<string, string>()
-    for (const key of [companyId, other]) {
+    const incompleteCompany = id()
+    for (const key of [companyId, other, incompleteCompany]) {
       const invitation = await run(
         'company.create',
         {
@@ -889,6 +890,65 @@ async function verifyLifecycle(recoveryTest: boolean) {
       409,
     )
     await workspace(otherDevice.credential)
+    const emptySite = {
+      companyId: incompleteCompany,
+      branchId: String((await list('branches', { companyId: incompleteCompany })).rows[0]!.id),
+    }
+    const initial = input(
+      (await manage('issue', { ...emptySite, kind: 'SERVER' })).code,
+      'COMPUTER',
+    )
+    const abandoned = activationResult.parse((await register(initial)).data)
+    const old = {
+      companyId: incompleteCompany,
+      deviceId: abandoned.workspace.deviceId,
+      installationId: initial.installationId,
+    }
+    const release = async (fields: object = {}) =>
+      (await call(paths.release, { ...old, ...fields })).data
+    expect(await release()).toEqual({ state: 'revoke' })
+    expect(await release({ companyId: other })).toEqual({ state: 'protected' })
+    await manage('revoke', { ...emptySite, deviceId: old.deviceId, reason: 'Unused setup' })
+    await workspace(abandoned.credential, 401)
+    await db.insert(s.syncReports).values({ ...emptySite, pending: 1 })
+    expect(await release()).toEqual({ state: 'protected' })
+    await db.delete(s.syncReports).where(eq(s.syncReports.branchId, emptySite.branchId))
+    const receipt = await release()
+    expect(receipt.state).toBe('released')
+    expect(await release()).toEqual(receipt)
+    const newSite = { companyId: other, branchId: otherBranch }
+    await manage('revoke', {
+      ...newSite,
+      deviceId: otherDevice.workspace.deviceId,
+      reason: 'Unused slot',
+    })
+    const freshCode = await manage('issue', { ...newSite, kind: 'DESKTOP' })
+    const newActivation = {
+      ...input(freshCode.code, 'COMPUTER'),
+      installationId: old.installationId,
+    }
+    expect(
+      (
+        await register(
+          { ...newActivation, recovery: { deviceId: old.deviceId, companyId: old.companyId } },
+          401,
+        )
+      ).data.reason,
+    ).toBe('scope')
+    await register({ ...newActivation, releaseId: id() }, 401)
+    await register(newActivation, 401)
+    const authorizedChange = { ...newActivation, releaseId: receipt.releaseId }
+    const changed = activationResult.parse((await register(authorizedChange)).data)
+    expect(changed.workspace).toMatchObject({
+      ...newSite,
+      kind: 'DESKTOP',
+      deploymentMode: 'CLOUD',
+    })
+    expect((await register(authorizedChange)).data.credential === changed.credential).toBe(true)
+    await workspace(abandoned.credential, 401)
+    await remoteOwner(statusRequest, 403)
+    expect(await release()).toEqual({ state: 'protected' })
+    expect((await manage('usage', newSite)).available).toBe(0)
     const one = { ...(await provision()), kind: 'COMPUTER' },
       two = await provision('MOBILE')
     expect((await manage('usage')).available).toBe(1)
@@ -1043,6 +1103,15 @@ async function verifyLifecycle(recoveryTest: boolean) {
     await workspace(fresh.credential, 401)
     await run('subscription.change', down)
     await manage('revoke', blockedServer)
+    expect(
+      (
+        await call(paths.release, {
+          companyId,
+          deviceId: serverId,
+          installationId: original.installationId,
+        })
+      ).data,
+    ).toEqual({ state: 'protected' })
     await report(401)
     expect(await stage()).toBe('REVOKED')
     await register(original === first ? second : first, 401)

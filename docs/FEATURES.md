@@ -41,3 +41,7 @@ For future business features use the [approval and file contracts](ARCHITECTURE.
 ## Desktop company owner setup
 
 After activation choose Continue Setup. For example, a new cloud company owner uses the private invitation to confirm their identity and choose a password. Existing owners reach the login entry directly. Online verification is required. See [steps, restrictions and recovery](DESKTOP_ACTIVATION.md#company-owner-setup).
+
+## Registration recovery
+
+For example, an unused local server registration can switch to a cloud desktop after Super Admin revocation, online safety checks and a new activation code. For a fresh code matching the original company, branch and device type, use the existing reactivation flow. See [choices, limitations and isolated verification](DESKTOP_ACTIVATION.md#change-registration-on-windows).

@@ -74,3 +74,9 @@ The optional Worker string REQUIRE_MAIN_SERVER_READY defaults to false for compa
 ## Phase 2.5.2
 
 Only a reserved service enrollment can transition setup through the disabled-by-default service endpoint. Keep both staging flags disabled until cloud reconstruction and trusted installation pass. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).
+
+## Incomplete registration release
+
+POST /api/v1/devices/release checks the protected company, device and installation binding after administrator revocation. It cannot revoke, activate, read customer records or authenticate a user. The device API uses strict input validation, no-store and IP throttling. A release receipt is the stable audit event ID scoped to the retired registration. It can be retrieved again after interruption. No schema migration is needed.
+
+The activation contract accepts a separate optional releaseId on COMPUTER requests without recovery. Recheck the latest registration, revocation and evidence under locks before accepting a fresh non-replacement code. Normal activation validates availability and consumes the code atomically. A successful change emits device.registration.changed. A retry of that same redemption still requires the original installation, code and retry secret. No receipt ever overrides the standard recovery scope checks. See [Windows steps](DESKTOP_ACTIVATION.md#change-registration-on-windows).

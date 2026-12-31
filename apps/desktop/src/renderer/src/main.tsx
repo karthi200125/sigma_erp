@@ -47,6 +47,16 @@ function App() {
       stop()
     }
   }, [])
+  const changeable =
+    screen &&
+    ((screen.page === 'activate' && screen.recovery) ||
+      (screen.page === 'unavailable' &&
+        ['recoverable', 'restricted', 'revoke', 'grant'].includes(screen.error)) ||
+      (screen.page === 'pending' &&
+        screen.setup?.mode === 'server' &&
+        screen.setup.status === 'failed' &&
+        !screen.setup.recovery) ||
+      screen.page === 'verified')
   const path = '/' + (screen?.page ?? 'checking')
   return (
     <div className="shell">
@@ -95,6 +105,15 @@ function App() {
               />
             </Routes>
           </MemoryRouter>
+          {changeable && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => void run(api.changeRegistration)}
+            >
+              Change Registration
+            </button>
+          )}
         </Card>
       </main>
       <footer>

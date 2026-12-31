@@ -74,13 +74,15 @@ export function offlineCache(
       throw new LicenseError('invalidLicense')
     }
   }
-  async function invalidate() {
+  async function invalidate(strict = false) {
     denied = true
     // The independent checkpoint is the commit marker. A torn update cannot authorize the prior grant.
     try {
       await write(guard, null)
     } finally {
-      await unlink(file).catch(() => {})
+      await unlink(file).catch((error: NodeJS.ErrnoException) => {
+        if (strict && error.code !== 'ENOENT') throw error
+      })
     }
   }
   async function accept(d: DesktopWorkspace, r: Registered) {

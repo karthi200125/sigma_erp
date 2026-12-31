@@ -124,3 +124,7 @@ Keep one transaction per authority and use durable, reconciled handoffs between 
 Use the existing company invitation, user, membership, password derivation and setup audit. Online device verification selects the company and branch. Only a current private invitation for an eligible owner can establish a password. Owner invitations are company-scoped. The registration branch does not grant the owner operational permissions. No new account, offline ownership claim, session or database migration is introduced.
 
 Approved multiple-owner behavior defaults to login when any active enrolled owner exists. A different invited owner may still verify their own link. Hide the owner directory and reveal the selected name and masked email only after verification. Preserve restrictions on multi-company credential changes. See [desktop verification](DESKTOP_ACTIVATION.md#company-owner-setup).
+
+## Phase 2.6.1A - Changing an unused registration
+
+Approved prerequisite is audited Super Admin revocation with fresh MFA and a reason. Keep the installation anchor and registration history. Confirm online, retain an idempotent release reference in the protected activation state and require a new code. Same-scope reactivation remains separate. Uncertain storage or authority blocks a change. No customer installation or data removal is authorized.
