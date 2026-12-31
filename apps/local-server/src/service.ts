@@ -122,8 +122,15 @@ function start() {
                 '127.0.0.1',
                 '255.0.0.0',
                 true,
+                session.users.peer,
               )
-              const closePrivate = publishLan(session.authority, tls, session.denied, config.lan)
+              const closePrivate = publishLan(
+                session.authority,
+                tls,
+                session.denied,
+                config.lan,
+                session.users.peer,
+              )
               stopLan = () => {
                 closeTest()
                 closePrivate()

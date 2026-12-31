@@ -147,7 +147,11 @@ export function Editor({
   const [requestId] = useState(() => crypto.randomUUID())
   const [fresh, verify] = useState(session.fresh),
     [error, fail] = useState(''),
-    [result, show] = useState<{ token?: string | undefined; codes?: string[] | undefined }>()
+    [result, show] = useState<{
+      temporaryPassword?: string | undefined
+      token?: string | undefined
+      codes?: string[] | undefined
+    }>()
   const form = useForm<Record<string, unknown>>({ defaultValues: values })
   const {
     register,
@@ -249,6 +253,7 @@ export function Editor({
         'command',
         z.object({
           ok: z.literal(true),
+          temporaryPassword: z.string().optional(),
           token: z.string().optional(),
           codes: z.array(z.string()).optional(),
         }),
@@ -259,7 +264,7 @@ export function Editor({
       draft.commit()
       await refresh(client, action, page)
       task.onSaved?.()
-      if (response.token || response.codes) show(response)
+      if (response.token || response.codes || response.temporaryPassword) show(response)
       else {
         toast.success('Changes saved')
         close()
@@ -508,6 +513,16 @@ export function Editor({
   )
   const content = result?.codes ? (
     <Secrets items={result.codes} close={close} />
+  ) : result?.temporaryPassword ? (
+    <>
+      <h2>Temporary password</h2>
+      <p>
+        Share privately with the employee. It will only be shown once and must be changed at
+        sign-in.
+      </p>
+      <code>{String(result.temporaryPassword)}</code>
+      <button onClick={close}>Close</button>
+    </>
   ) : result?.token ? (
     <div className="stack">
       <h2>One-time password setup link</h2>

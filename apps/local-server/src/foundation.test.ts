@@ -407,7 +407,24 @@ it('pairs three workstations offline and refreshes committed revisions over TLS'
   }
   await a.acceptOnline(f.issue({ lan: make('SERVER', serverPin) }), f.now)
   let blocked = false
-  const listen = () => listenLan(a, tls, () => blocked, ip, '255.0.0.0', true)
+  const listen = () =>
+    listenLan(
+      a,
+      tls,
+      () => blocked,
+      ip,
+      '255.0.0.0',
+      true,
+      async (peer, expires, body) => {
+        if (
+          !peer ||
+          expires <= f.now ||
+          JSON.stringify(body) !== JSON.stringify({ command: { input: { action: 'status' } } })
+        )
+          return { state: 'denied' }
+        return { state: 'expired' }
+      },
+    )
   let close = await listen()
   const links: Link[] = []
   const keys = Array.from({ length: 3 }, () => generateKeyPairSync('ed25519').privateKey)
@@ -443,6 +460,10 @@ it('pairs three workstations offline and refreshes committed revisions over TLS'
     blocked = false
     const t = performance.now()
     links.push(...(await Promise.all(keys.map((k) => pair(ip, access(k), k)))))
+    for (const link of links)
+      expect(await link.user?.({ command: { input: { action: 'status' } } })).toEqual({
+        result: { state: 'expired' },
+      })
     const connected = performance.now() - t
     expect(await links[0]!.read()).toBe(0)
     const latest = [-1, -1, -1]

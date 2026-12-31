@@ -132,3 +132,7 @@ Approved prerequisite is audited Super Admin revocation with fresh MFA and a rea
 ## LOCAL development provisioning
 
 Phase 2.6.1B authorizes an explicit [developer-only launcher](LOCAL_LAB.md) for disposable companies. Use the existing PGlite adapter persisted per profile, real Hono admin and device routes, Ed25519 grants, desktop state machine and SQLCipher provider. Windows user DPAPI protects development keys. A managed Node host uses an independent machine credential and a one-use enrollment reservation. No customer configuration selects this path. All customer installer and recovery gates remain in force. This extends the previous CI-only development boundary solely to isolated laptop testing.
+
+## Phase 2.6.2 - Desktop user policy
+
+Approved [desktop authentication policy](DESKTOP_AUTH.md) requires online initial and temporary credentials, separate offline user proof bounded by seven days and signed licenses, minute and reconnect checks, 15-minute access and idle windows, OS locking, seven-day maximum sessions and one user per installation across multiple authorized devices.

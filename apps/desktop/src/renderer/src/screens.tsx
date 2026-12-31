@@ -313,22 +313,16 @@ export function Workspace({
   }, [waiting])
   const complete =
     !d.readOnly &&
-    (waiting ? lan.phase === 'connected' : setup?.status === 'complete' && !d.offline)
+    (waiting
+      ? lan.phase === 'connected'
+      : setup?.status === 'complete' && (!d.offline || setup.mode === 'server'))
   const description = server
     ? 'Main Server registered. Local database setup is incomplete on this computer.'
     : d.deploymentMode === 'LOCAL'
       ? 'Connection to your local branch server is pending.'
       : 'Cloud workspace setup is pending.'
-  if (login && complete && !d.offline)
-    return <Owner company={d.company} workstation={waiting} back={() => setLogin(false)} />
-  if (login && complete && d.offline)
-    return (
-      <>
-        <h1>User login</h1>
-        <p>Sign-in is not available yet. Connect online for owner setup.</p>
-        <button onClick={() => setLogin(false)}>Back to setup</button>
-      </>
-    )
+  if (login && complete)
+    return <Owner company={d.company} offline={d.offline} back={() => setLogin(false)} />
   const rows = [
     ['Company', d.company],
     ['Company code', d.companyCode],

@@ -220,7 +220,7 @@ export function activation(
         !setup?.recovery &&
         (setup?.status === 'running' ||
           (setup?.status === 'failed' && setup.issue === 'interrupted'))
-      if (serverResume && (offline || data.readOnly))
+      if (serverResume && ((offline && (!controlled || packaged)) || data.readOnly))
         return { page: 'unavailable', error: 'restricted' }
       if ((action.op === 'continue' || serverResume || interrupted) && !offline && !data.readOnly) {
         const installer = !packaged && data.kind === 'SERVER' ? controlled : undefined

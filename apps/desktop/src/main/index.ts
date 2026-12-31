@@ -1,4 +1,5 @@
-import { labInstaller, labLog } from './lab'
+import { companyUser } from './company-user'
+import { labInstaller, labLog, labUser } from './lab'
 declare const __SIGMA_LAB__: boolean
 import { clearForChange } from './release'
 import { ownerSetup } from './owner'
@@ -123,6 +124,7 @@ else {
     const trace = (event: string) => {
       if (laboratory) labLog(app.getPath('userData'), event)
     }
+    const self = laboratory ? labUser() : undefined
     const perform = activation(
       origin,
       store,
@@ -236,6 +238,36 @@ else {
     ipcMain.handle('app:version', (event) => {
       trusted(event)
       return app.getVersion()
+    })
+    const users = companyUser(
+      origin,
+      join(app.getPath('userData'), 'desktop-session.bin'),
+      store,
+      () => last,
+      () => lan.current().phase === 'connected',
+      lan.user,
+      self,
+      (value) => {
+        if (win?.webContents.getURL().split('#')[0] === target.href)
+          win.webContents.send('user:status', value)
+      },
+    )
+    ipcMain.handle('user:action', (event, request: unknown) => {
+      trusted(event)
+      return users.run(request)
+    })
+    powerMonitor.on('lock-screen', users.lock)
+    powerMonitor.on('suspend', users.lock)
+    let online = net.isOnline()
+    const timer = setInterval(() => {
+      const next = net.isOnline()
+      users.tick(next && !online)
+      online = next
+    }, 1000)
+    app.once('before-quit', () => clearInterval(timer))
+    app.on('browser-window-created', (_, w) => {
+      w.webContents.on('before-input-event', users.activity)
+      w.webContents.on('before-mouse-event', users.activity)
     })
     const owner = ownerSetup(
       origin,

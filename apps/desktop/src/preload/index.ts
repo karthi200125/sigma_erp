@@ -1,6 +1,15 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { LanStatus, DesktopBridge, Progress, Screen } from '../bridge'
 const desktop: DesktopBridge = {
+  user: (input) => ipcRenderer.invoke('user:action', input),
+  onUser(listener) {
+    const handler = (_: Electron.IpcRendererEvent, screen: Parameters<typeof listener>[0]) =>
+      listener(screen)
+    ipcRenderer.on('user:status', handler)
+    return () => {
+      ipcRenderer.removeListener('user:status', handler)
+    }
+  },
   owner: (request) => ipcRenderer.invoke('owner:setup', request),
   lanStatus: () => ipcRenderer.invoke('lan:read'),
   connectLan: (ip) => ipcRenderer.invoke('lan:connect', ip),

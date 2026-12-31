@@ -161,7 +161,7 @@ export async function host(profile, cloud, log, interruptOnce = false) {
     socket.setTimeout(90000, () => socket.destroy())
     socket.on('data', async (chunk) => {
       body += chunk
-      if (body.length > 2048) return socket.destroy()
+      if (body.length > 16384) return socket.destroy()
       if (!body.endsWith('\n')) return
       socket.pause()
       let input
@@ -173,6 +173,13 @@ export async function host(profile, cloud, log, interruptOnce = false) {
       if (input?.capability !== capability) {
         log('Setup connection rejected')
         return socket.end('restricted')
+      }
+      if (input.step === 'user') {
+        try {
+          if (!busy && connected && session && (await verify()))
+            return socket.end(JSON.stringify(await session.users.self(input.body)))
+        } catch {}
+        return socket.end(JSON.stringify({ state: 'unavailable' }))
       }
       if (busy) return socket.end('interrupted')
       busy = true
@@ -233,7 +240,7 @@ export async function host(profile, cloud, log, interruptOnce = false) {
       session?.authority.deny()
       if (!busy) shutdown()
       log('Authorization withdrawn')
-    }
+    } else void session.users.recheck()
   }
   return {
     nonce,

@@ -1,6 +1,6 @@
 import type { TLSSocket } from 'node:tls'
 import { X509Certificate, type KeyObject } from 'node:crypto'
-import { get } from 'node:https'
+import { get, request } from 'node:https'
 import { verifyTicket, signedLicense } from '@saree/api-contracts/devices'
 import { z } from 'zod'
 import { WebSocket, lanPort, lanPath, pin, prove, revision, publicKey, type Access } from './index'
@@ -9,6 +9,7 @@ export type Link = {
   socket: WebSocket
   revision: number
   read: () => Promise<number>
+  user?: (body: unknown) => Promise<unknown>
   watch: (fn: (revision: number) => void) => void
 }
 export async function pair(
@@ -113,6 +114,47 @@ export async function pair(
             socket: ws,
             fingerprint,
             revision: result.revision,
+            async user(body) {
+              if (ws.readyState !== WebSocket.OPEN) throw Error('DISCONNECTED')
+              return new Promise<unknown>((done, failed) => {
+                const req = request(
+                  {
+                    hostname: ip,
+                    port: lanPort,
+                    path: lanPath + '/user',
+                    method: 'POST',
+                    headers: { authorization: bearer, 'Content-Type': 'application/json' },
+                    agent: false,
+                    ca,
+                    minVersion: 'TLSv1.3',
+                    rejectUnauthorized: true,
+                    checkServerIdentity: (_, cert) =>
+                      pin(cert.raw) === fingerprint ? undefined : Error('LAN_DENIED'),
+                    signal: AbortSignal.timeout(30000),
+                  },
+                  (res) => {
+                    let data = ''
+                    res.setEncoding('utf8')
+                    res.on('data', (chunk) => {
+                      data += chunk
+                      if (data.length > 131072) res.destroy(Error('INVALID_RESPONSE'))
+                    })
+                    res.on('error', failed)
+                    res.on('end', () => {
+                      try {
+                        if (res.statusCode !== 200 || ws.readyState !== WebSocket.OPEN)
+                          throw Error()
+                        done(JSON.parse(data))
+                      } catch {
+                        failed(Error('LAN_DENIED'))
+                      }
+                    })
+                  },
+                )
+                req.on('error', failed)
+                req.end(JSON.stringify(body))
+              })
+            },
             async read() {
               if (ws.readyState !== WebSocket.OPEN) throw Error('DISCONNECTED')
               return new Promise<number>((resolveRead, rejectRead) => {

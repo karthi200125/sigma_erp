@@ -224,6 +224,30 @@ export async function manageMember(
       if (x.operation === 'ACTIVE' && member.status !== 'ACTIVE')
         await capacity(db, companyId, 'members')
       if (x.operation === 'REVOKE') return {}
+      if (x.operation === 'TEMPORARY') {
+        if (owner || shared || member.status !== 'ACTIVE') throw new Conflict()
+        await db.delete(i).where(eq(i.membershipId, membershipId))
+        const temporaryPassword = s.randomSecret()
+        requireRow(
+          (
+            await db
+              .update(s.employees)
+              .set({
+                passwordHash: await s.hashPassword(temporaryPassword, undefined, derive),
+                mustChange: true,
+                version: sql`version+1`,
+              })
+              .where(
+                and(
+                  eq(s.employees.companyId, companyId),
+                  eq(s.employees.membershipId, membershipId),
+                ),
+              )
+              .returning({ id: s.employees.membershipId })
+          )[0],
+        )
+        return { temporaryPassword }
+      }
       if (x.operation === 'RESET') {
         if ((shared && owner) || member.status !== 'ACTIVE') throw new Conflict()
         if (owner)

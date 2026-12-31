@@ -227,6 +227,22 @@ export function workstation(
     }
     return true
   }
-  return { key, accept, stop, unpaired, manual: (ip: string) => search(ip), current: () => state }
+  async function user(input: unknown) {
+    const active = link
+    if (state.phase !== 'connected' || !active?.user) throw Error('DISCONNECTED')
+    const response = await active.user(input)
+    if (active !== link || !response || typeof response !== 'object' || !('result' in response))
+      throw Error('DISCONNECTED')
+    return response.result
+  }
+  return {
+    key,
+    accept,
+    stop,
+    user,
+    unpaired,
+    manual: (ip: string) => search(ip),
+    current: () => state,
+  }
 }
 export type Workstation = ReturnType<typeof workstation>

@@ -332,7 +332,67 @@ async function verifyLifecycle(recoveryTest: boolean) {
     expect(await stage()).toBe('SETUP_INCOMPLETE')
     await manage('issue', { kind: 'DESKTOP' }, 409)
     const cloudCode = await manage('issue', { branchId: cloud })
-    const cloudClient = activationResult.parse((await register(input(cloudCode.code))).data)
+    const cloudInput = input(cloudCode.code)
+    const cloudClient = activationResult.parse((await register(cloudInput)).data)
+    {
+      const staffId = id()
+      await run(
+        'member.create',
+        {
+          companyId,
+          role: 'EMPLOYEE',
+          branches: [cloud],
+          username: 'cloudstaff',
+          fullName: 'Cloud Staff',
+        },
+        staffId,
+      )
+      const reset = await run('member.access', { companyId, id: staffId, operation: 'TEMPORARY' })
+      if (!('temporaryPassword' in reset)) throw Error('Temporary password required')
+      const desktop = async (input: object, keys?: unknown, extra = {}) =>
+        (
+          await call(
+            paths.user,
+            {
+              companyId,
+              branchId: cloud,
+              installationId: cloudInput.installationId,
+              deviceId: cloudClient.workspace.deviceId,
+              licenseId: cloudClient.workspace.licenseId,
+              command: { input, keys },
+              ...extra,
+            },
+            'Device ' + cloudClient.credential,
+          )
+        ).data
+      const attempt = {
+        action: 'login',
+        identifier: 'cloudstaff',
+        password: reset.temporaryPassword,
+      }
+      expect((await desktop(attempt, undefined, { companyId: other })).state).toBe('denied')
+      expect((await desktop(attempt, undefined, { branchId })).state).toBe('denied')
+      const provisional = await desktop(attempt)
+      expect(provisional.principal).toMatchObject({ change: true })
+      const updated = id()
+      expect(
+        (
+          await desktop(
+            { action: 'password', currentPassword: attempt.password, newPassword: updated },
+            provisional.keys,
+          )
+        ).state,
+      ).toBe('changed')
+      expect((await desktop(attempt)).state).toBe('invalid')
+      const signed = await desktop({ ...attempt, password: updated })
+      expect(signed.principal).toMatchObject({
+        change: false,
+        access: { companyId, branchId: cloud },
+      })
+      await run('member.access', { companyId, id: staffId, operation: 'REVOKE' })
+      expect((await desktop({ action: 'status' }, signed.keys)).state).toBe('expired')
+      await run('member.access', { companyId, id: staffId, operation: 'INACTIVE' })
+    }
     expect(cloudClient.workspace.deploymentMode).toBe('CLOUD')
     await manage('revoke', {
       branchId: cloud,

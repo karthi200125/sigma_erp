@@ -10,13 +10,18 @@ import {
 } from '@saree/db-postgres'
 import { tokensSchema } from '@saree/validation'
 import { active, audit, publicSession, type Principal, type Account, type DB } from './store'
-export async function issue(db: DB, account: Account, previous?: { hash: string; id: string }) {
+export async function issue(
+  db: DB,
+  account: Account,
+  previous?: { hash: string; id: string },
+  device?: string,
+) {
   const now = new Date()
   const accessToken = randomSecret(),
     refreshToken = randomSecret()
   const data = {
-    accessHash: await digest(accessToken),
-    tokenHash: await digest(refreshToken),
+    accessHash: await digest((device ?? '') + accessToken),
+    tokenHash: await digest((device ?? '') + refreshToken),
     lastUsedAt: now,
     accessExpiresAt: new Date(now.getTime() + 900000),
   }
@@ -32,6 +37,7 @@ export async function issue(db: DB, account: Account, previous?: { hash: string;
         .values({
           ...data,
           id: crypto.randomUUID(),
+          device: device ?? null,
           createdAt: now,
           expiresAt: new Date(now.getTime() + 7 * 86400000),
           userId: account.user.id,

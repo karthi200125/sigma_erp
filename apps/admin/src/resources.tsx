@@ -228,7 +228,7 @@ export function RecordBody({
               : [
                   ...access,
                   ...(status === 'ACTIVE'
-                    ? ['RESET', ...(row.role === 'COMPANY_OWNER' ? ['TRANSFER'] : [])]
+                    ? ['RESET', ...(row.role === 'COMPANY_OWNER' ? ['TRANSFER'] : ['TEMPORARY'])]
                     : []),
                   'BAN',
                   'REMOVE',
@@ -256,13 +256,15 @@ export function RecordBody({
                         ? 'Suspend'
                         : operation === 'REVOKE'
                           ? 'Force logout'
-                          : operation === 'RESET'
-                            ? 'Reset password'
-                            : operation === 'REMOVE'
-                              ? 'Remove membership'
-                              : operation === 'ACTIVE'
-                                ? 'Activate'
-                                : 'Deactivate'}
+                          : operation === 'TEMPORARY'
+                            ? 'Issue temporary password'
+                            : operation === 'RESET'
+                              ? 'Reset password'
+                              : operation === 'REMOVE'
+                                ? 'Remove membership'
+                                : operation === 'ACTIVE'
+                                  ? 'Activate'
+                                  : 'Deactivate'}
               </button>
             ))}
           </>

@@ -200,8 +200,10 @@ test('activation survives interruption and relaunch in an isolated Windows profi
       'onLan',
       'onProgress',
       'onStatus',
+      'onUser',
       'owner',
       'start',
+      'user',
       'version',
     ])
     const field = page.getByLabel('Activation code')

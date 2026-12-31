@@ -1,6 +1,7 @@
+import { SignIn } from './sign-in'
 import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { KeyRound, CheckCircle2, ArrowRight } from 'lucide-react'
+import { KeyRound, ArrowRight } from 'lucide-react'
 import { setup } from '@saree/api-contracts/admin'
 import type { OwnerAction } from '@saree/api-contracts/devices'
 import { problem, presentProblem } from '@saree/api-contracts/reliability'
@@ -15,11 +16,11 @@ function extract(value: string) {
 }
 export function Owner({
   company,
-  workstation,
+  offline,
   back,
 }: {
   company: string
-  workstation: boolean
+  offline: boolean
   back: () => void
 }) {
   const [step, set] = useState<OwnerStep>()
@@ -88,21 +89,17 @@ export function Owner({
     }
   }
   useEffect(() => {
-    void run({ action: 'status' })
-  }, [])
+    if (!offline) void run({ action: 'status' })
+  }, [offline])
   const login = step?.state === 'login' || step?.state === 'completed'
   const ready = step?.state === 'verified'
   const entry = step?.state === 'pending' || step?.state === 'reissue' || step?.state === 'invalid'
   const restricted = step?.state === 'restricted' || step?.state === 'preparing'
-  const title = login
-    ? workstation
-      ? 'User login'
-      : 'Owner login'
-    : restricted
-      ? 'Workspace unavailable'
-      : !step
-        ? 'Checking account'
-        : 'Company owner setup'
+  const title = restricted
+    ? 'Workspace unavailable'
+    : !step
+      ? 'Checking account'
+      : 'Company owner setup'
   const submit = handleSubmit((values) => {
     if (failure || busy) return
     const token = extract(values.link)
@@ -119,20 +116,25 @@ export function Owner({
       back()
     }
   }
+  if (login || offline || (!step && failure))
+    return (
+      <SignIn
+        company={company}
+        notice={step?.state === 'completed'}
+        invitation={() => {
+          fail('')
+          set({ state: 'pending' })
+        }}
+        back={leave}
+      />
+    )
   return (
     <section className="owner" aria-busy={busy}>
-      <div className="badge">{login ? <CheckCircle2 /> : <KeyRound />}</div>
+      <div className="badge">
+        <KeyRound />
+      </div>
       <h1>{title}</h1>
       <strong>{company}</strong>
-      {login && (
-        <>
-          {step.state === 'completed' && <p role="status">Your password has been saved.</p>}
-          <p>An owner account is ready. Sign-in is not available yet. No one is signed in.</p>
-          <button className="secondary" onClick={() => set({ state: 'pending' })}>
-            Use another owner invitation
-          </button>
-        </>
-      )}
       {restricted && (
         <p role="alert">
           {step.state === 'preparing'

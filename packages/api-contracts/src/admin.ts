@@ -137,6 +137,7 @@ export const command = z.discriminatedUnion('action', [
       'INACTIVE',
       'REVOKE',
       'RESET',
+      'TEMPORARY',
       'REMOVE',
       'BAN',
       'UNBAN',

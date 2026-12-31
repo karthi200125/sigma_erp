@@ -1,3 +1,4 @@
+import { registerDesktop } from '../auth/desktop'
 import { registerRelease } from './release'
 import { registerOwner } from './owner'
 import { registerRestore } from '../restore'
@@ -59,6 +60,7 @@ export function deviceRouter(run: Run = transaction, adapters: Adapters = new Ma
         : c.json({ code: 'CONFLICT' }, 409)
     return unavailable(c, 'devices', error)
   })
+  registerDesktop(app, run)
   registerRelease(app, run)
   registerOwner(app, run)
   app.post(devicePaths.service, async (c) => {

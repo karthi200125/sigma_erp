@@ -65,6 +65,7 @@ export function lanIdentity(root: string, key: Buffer, device: string) {
 
 const hello = z.strictObject({ ticket: signedLicense, proof: z.base64().length(88) })
 type TLS = ReturnType<typeof certificate>
+export type PeerLogin = (peer: string, expires: number, body: unknown) => Promise<unknown>
 export async function listenLan(
   authority: Authority,
   tls: TLS,
@@ -72,6 +73,7 @@ export async function listenLan(
   address: string,
   mask: string,
   isolated = false,
+  login?: PeerLogin,
 ) {
   if (
     isolated
@@ -82,7 +84,8 @@ export async function listenLan(
   const fingerprint = pin(new X509Certificate(tls.cert).raw)
   const app = new Hono()
   const statePath = lanPath + '/revision'
-  app.get(statePath, async (c) => {
+  const userPath = lanPath + '/user'
+  app.use('*', async (c) => {
     c.header('Cache-Control', 'no-store')
     const token = /^Bearer ([a-f0-9]{64})$/.exec(c.req.header('authorization') ?? '')?.[1]
     const match =
@@ -99,23 +102,58 @@ export async function listenLan(
       peer.expiresAt <= a.now
     )
       return c.json({ code: 'FORBIDDEN' }, 403)
+    if (c.req.path === userPath && login) {
+      const result = await login(peer.peer, peer.expiresAt, await c.req.json())
+      const after = await access().catch(() => null)
+      if (
+        !after ||
+        !clients.has(socket) ||
+        socket.readyState !== WebSocket.OPEN ||
+        denied(peer.peer) ||
+        peer.expiresAt <= after.now
+      )
+        return c.json({ code: 'FORBIDDEN' }, 403)
+      return c.json({ result })
+    }
     return c.json({ revision: sequence.get() })
   })
-  // Expose only the pairing socket and session-bound revision endpoint. Never mount the loopback management API here.
+  // Only expose session-bound routes. Never mount the loopback management API here.
   const server = createServer(
     { ...tls, minVersion: 'TLSv1.3', handshakeTimeout: 4000 },
-    (req, res) => {
+    async (req, res) => {
+      const user =
+        login &&
+        req.method === 'POST' &&
+        req.url === userPath &&
+        req.headers['content-type'] === 'application/json'
       if (
-        req.method !== 'GET' ||
-        req.url !== statePath ||
+        (!user && (req.method !== 'GET' || req.url !== statePath)) ||
         req.headers.origin ||
         req.headers['sec-fetch-site']
       ) {
         res.writeHead(403).end()
         return
       }
+      let body = ''
+      if (user) {
+        try {
+          req.setEncoding('utf8')
+          for await (const part of req) {
+            body += part
+            if (body.length > 16384) {
+              res.writeHead(413).end()
+              return
+            }
+          }
+          JSON.parse(body)
+        } catch {
+          res.writeHead(400).end()
+          return
+        }
+      }
       void Promise.resolve(
-        app.request('https://localhost' + statePath, {
+        app.request('https://localhost' + (user ? userPath : statePath), {
+          ...(user ? { method: 'POST', body } : {}),
           headers: {
             authorization: req.headers.authorization ?? '',
             'x-peer': req.socket.remoteAddress ?? '',
@@ -252,6 +290,7 @@ export function publishLan(
   tls: TLS,
   denied: (peer: string) => boolean,
   approved: string[],
+  login?: PeerLogin,
 ) {
   const running = new Map<string, () => void>()
   let stopped = false,
@@ -270,7 +309,7 @@ export function publishLan(
         }
       for (const i of active)
         if (!running.has(i.address) && !stopped) {
-          const stop = await listenLan(authority, tls, denied, i.address, i.netmask)
+          const stop = await listenLan(authority, tls, denied, i.address, i.netmask, false, login)
           if (stopped) {
             stop()
             return

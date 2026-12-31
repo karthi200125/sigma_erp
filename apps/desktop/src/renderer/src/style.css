@@ -253,3 +253,18 @@ button.secondary:hover:enabled {
   font-weight: 600;
   color: var(--primary);
 }
+
+.password-field {
+  display: flex;
+  align-items: center;
+  gap: var(--small);
+}
+.password-field input {
+  min-width: 0;
+  flex: 1;
+}
+.owner .password-field button.secondary {
+  margin: 0;
+  width: calc(var(--input) + var(--unit));
+  padding: 0;
+}

@@ -95,3 +95,31 @@ export function labInstaller(
         )
       })
 }
+
+export function labUser() {
+  const nonce = process.env.SIGMA_LAB_PIPE,
+    capability = process.env.SIGMA_LAB_CAPABILITY
+  return (body: unknown) =>
+    new Promise<unknown>((done, reject) => {
+      const socket = createConnection('\\\\.\\pipe\\sigma-lab-' + nonce)
+      socket.setTimeout(30000, () => socket.destroy())
+      socket.once('error', reject)
+      socket.once('close', () => reject(Error('Disconnected')))
+      socket.once('connect', () =>
+        socket.write(JSON.stringify({ capability, step: 'user', body }) + '\n'),
+      )
+      let result = ''
+      socket.setEncoding('utf8')
+      socket.on('data', (chunk) => {
+        result += chunk
+        if (result.length > 131072) socket.destroy()
+      })
+      socket.on('end', () => {
+        try {
+          done(JSON.parse(result))
+        } catch {
+          reject(Error('Disconnected'))
+        }
+      })
+    })
+}

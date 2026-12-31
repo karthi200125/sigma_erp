@@ -1,3 +1,4 @@
+import { localUsers } from './users'
 import { reconstruct } from './restore'
 import { synchronizer } from './sync'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -131,13 +132,27 @@ export function machineSession(
     client.start(online ? 900000 : 30000)
     return true
   }
+  const users = localUsers(
+    authority,
+    key,
+    join(storage.root, 'users.enc'),
+    databaseId,
+    origin,
+    state.credential,
+    request,
+    (peer) => !!state.denied?.includes(peer),
+  )
+  const checkUsers = setInterval(() => void users.recheck(), 60000)
+  checkUsers.unref()
   return {
     authority,
+    users,
     denied: (peer: string) => !!state.denied?.includes(peer),
     connect,
     stop() {
       sync.stop()
       client.stop()
+      clearInterval(checkUsers)
       key.fill(0)
     },
   }

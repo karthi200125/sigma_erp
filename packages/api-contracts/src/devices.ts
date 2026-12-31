@@ -1,11 +1,13 @@
 import { lanKey } from './lan'
 export * from './lan'
+export * from './company-user'
 import { signedLicense } from './offline'
 export * from './offline'
 import { z } from 'zod'
 import { terms, limit, setup } from './admin'
 
 export const devicePaths = {
+  user: '/api/v1/devices/user',
   service: '/api/v1/devices/service',
   release: '/api/v1/devices/release',
   owner: '/api/v1/devices/owner',

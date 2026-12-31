@@ -79,6 +79,24 @@ export async function exercise({ backend, credentials, service, args, env, play,
     companyId,
   )
   const branchId = (await api('branches', { companyId })).rows[0].id
+  const employee = id()
+  await command(
+    'member.create',
+    {
+      companyId,
+      role: 'EMPLOYEE',
+      branches: [branchId],
+      username: 'operator',
+      fullName: 'Test Employee',
+    },
+    employee,
+  )
+  const { temporaryPassword } = await command('member.access', {
+    companyId,
+    id: employee,
+    operation: 'TEMPORARY',
+  })
+  assert(temporaryPassword)
   const manage = (action, fields, status) =>
     api(
       'devices',
@@ -134,7 +152,14 @@ export async function exercise({ backend, credentials, service, args, env, play,
     await page.getByLabel('New password').fill(password)
     await page.getByLabel('Confirm password').fill(password)
     await page.getByText('Save password').click()
-    await page.getByRole('heading', { name: 'Owner login' }).waitFor()
+    await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+    const login = async (identifier, pwd) => {
+      await page.locator('#identifier').fill(identifier)
+      await page.locator('#password').fill(pwd)
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    }
+    await login('owner@example.org', password)
+    await page.getByRole('heading', { name: 'Signed in' }).waitFor()
     const readId = async () =>
       (await backend.db.select({ id: serverEnrollments.databaseId }).from(serverEnrollments))[0].id
     const original = await readId()
@@ -143,7 +168,38 @@ export async function exercise({ backend, credentials, service, args, env, play,
     app = undefined
     ;({ service, backend } = await restart())
     await launch()
-    await page.getByRole('heading', { name: 'Owner login' }).waitFor()
+    await page.getByRole('heading', { name: 'Signed in' }).waitFor()
+    await page.getByText('Switch user').click()
+    await login('owner@example.org', secret())
+    await page.getByRole('alert').waitFor()
+    await login('owner@example.org', password)
+    await page.getByRole('heading', { name: 'Signed in' }).waitFor()
+    await page.getByText('Sign out').click()
+    await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+    await login('operator', temporaryPassword)
+    await page.getByRole('heading', { name: 'Change password' }).waitFor()
+    const newPassword = secret()
+    await page.locator('#password').fill(temporaryPassword)
+    await page.locator('#next').fill(newPassword)
+    await page.locator('#confirm').fill(newPassword)
+    await page.getByRole('button', { name: 'Save password' }).click()
+    await page.getByText('Password saved. Sign in to continue.').waitFor()
+    await login('operator', newPassword)
+    await page.getByRole('heading', { name: 'Signed in' }).waitFor()
+    await page.getByText('Sign out').click()
+    const send = backend.send
+    backend.send = (url, init) =>
+      url.endsWith('/api/v1/devices/user')
+        ? Promise.reject(new TypeError('Connection lost'))
+        : send(url, init)
+    try {
+      await login('operator', newPassword)
+      await page.getByRole('heading', { name: 'Signed in' }).waitFor()
+      await page.getByText(/Disposable Mill .*Offline/).waitFor()
+      await page.getByText('Sign out').click()
+    } finally {
+      backend.send = send
+    }
     assert.equal(await readId(), original)
     assert(await service.check())
     const [{ deviceId }] = await backend.db.select({ deviceId: devices.id }).from(devices)
@@ -164,6 +220,7 @@ export async function exercise({ backend, credentials, service, args, env, play,
         .innerText({ timeout: 1000 })
         .catch(() => ''),
     )
+    console.log('Verification location', String(error.stack).match(/verify[.]mjs:[0-9]+/)?.[0])
     throw error
   } finally {
     await app?.close()

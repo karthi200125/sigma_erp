@@ -59,7 +59,10 @@ export type LanStatus =
   | { phase: 'connected'; revision: number }
 export type OwnerStep =
   OwnerResponse | { state: 'offline' | 'restricted' | 'limited' | 'unavailable' }
+import type { DesktopAction, UserScreen } from '@saree/api-contracts/devices'
 export interface DesktopBridge {
+  user: (action: DesktopAction) => Promise<UserScreen>
+  onUser: (listener: (screen: UserScreen) => void) => () => void
   owner(request: OwnerAction): Promise<OwnerStep>
   lanStatus(): Promise<LanStatus>
   connectLan(ip: string): Promise<void>

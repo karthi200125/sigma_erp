@@ -134,3 +134,7 @@ Controlled [pre-provisioning changes](DESKTOP_ACTIVATION.md#change-registration-
 [Windows console recovery](LOCAL_LAB.md#resume-after-a-stalled-windows-console) covers blocked terminal output, API probes, lost activation responses and authorized checkpoint replay. Verify a single device after a dropped response, stable database identity across restart and rejection after revocation on the disposable Windows runner. Keep manual acceptance of existing profiles separate from CI evidence.
 
 See the [laptop guide](LOCAL_LAB.md) and [development boundary](DECISIONS.md#local-development-provisioning). The isolated Windows desktop exercise uses lab Super Admin MFA, real Hono requests, persisted PGlite, device activation, SQLCipher and a signed grant. It forces one interruption after migration, resumes setup, enrolls the machine, verifies local authority and the owner invitation, reopens the same database and tests revocation. CI service installation remains separate. Human acceptance on a second computer, power loss, real hosted provisioning and production installer qualification remain open. Stop at owner login.
+
+## Phase 2.6.2 - Owner and employee authentication
+
+[Desktop authentication](DESKTOP_AUTH.md) covers company login, employee credentials, bounded offline verification and a minimal session screen. Windows disposable owner and employee sign-in, restart, simulated disconnection and isolated CLOUD credential tests passed. Physical LAN and hosted qualification remain pending. Employee management and business modules are outside this phase.
