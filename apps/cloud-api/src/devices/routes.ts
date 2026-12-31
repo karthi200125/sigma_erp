@@ -1,3 +1,4 @@
+import { registerOwner } from './owner'
 import { registerRestore } from '../restore'
 import { restorationEnabled } from '../recovery-data'
 import { registerSync } from '../sync'
@@ -52,6 +53,7 @@ export function deviceRouter(run: Run = transaction, adapters: Adapters = new Ma
         : c.json({ code: 'CONFLICT' }, 409)
     return unavailable(c, 'devices', error)
   })
+  registerOwner(app, run)
   app.post(devicePaths.service, async (c) => {
     if (c.env.SERVER_ENROLLMENT_ENABLED !== 'true') return c.json({ code: 'DISABLED' }, 403)
     const input = serviceCommand.safeParse(await c.req.json().catch(() => null))

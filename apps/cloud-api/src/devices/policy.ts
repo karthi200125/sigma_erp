@@ -23,6 +23,7 @@ type Subscription = Awaited<ReturnType<typeof agreement>>
 export function active({ company, branch }: Site) {
   return (
     company.status === 'ACTIVE' &&
+    !company.bannedAt &&
     !company.archived &&
     !company.suspended &&
     branch.status === 'ACTIVE' &&

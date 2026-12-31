@@ -1,3 +1,4 @@
+import { Owner } from './owner'
 import { useState, useEffect } from 'react'
 import {
   ArrowRight,
@@ -261,7 +262,7 @@ export function Workspace({
   next: () => void
 }) {
   const server = d.kind === 'SERVER'
-  const [login, setLogin] = useState(false)
+  const [login, setLogin] = useState(true)
   const waiting = setup?.status === 'waiting'
   const [lan, setLan] = useState<LanStatus>({ phase: 'waiting' })
   useEffect(() => {
@@ -286,14 +287,13 @@ export function Workspace({
     : d.deploymentMode === 'LOCAL'
       ? 'Connection to your local branch server is pending.'
       : 'Cloud workspace setup is pending.'
-  if (login && complete)
+  if (login && complete && !d.offline)
+    return <Owner company={d.company} workstation={waiting} back={() => setLogin(false)} />
+  if (login && complete && d.offline)
     return (
       <>
-        <Heading
-          icon={MonitorCog}
-          title="Owner login"
-          description="Owner authentication is not available yet. No one is signed in."
-        />
+        <h1>User login</h1>
+        <p>Sign-in is not available yet. Connect online for owner setup.</p>
         <button onClick={() => setLogin(false)}>Back to setup</button>
       </>
     )
@@ -365,7 +365,7 @@ export function Workspace({
       {setup && <SetupStatus state={setup} />}
       <button onClick={complete ? () => setLogin(true) : next}>
         {complete ? (
-          'Continue to Login'
+          'Continue to account'
         ) : waiting || d.readOnly || d.offline ? (
           <>
             <RefreshCw />

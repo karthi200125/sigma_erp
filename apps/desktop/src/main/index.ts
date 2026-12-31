@@ -1,4 +1,14 @@
-import { app, BrowserWindow, net, powerMonitor, ipcMain, safeStorage, session } from 'electron'
+import { ownerSetup } from './owner'
+import {
+  app,
+  dialog,
+  BrowserWindow,
+  net,
+  powerMonitor,
+  ipcMain,
+  safeStorage,
+  session,
+} from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { offlineCache } from './offline'
@@ -46,6 +56,20 @@ function openWindow() {
     },
   })
   win = window
+  window.webContents.on('will-prevent-unload', (event) => {
+    if (
+      dialog.showMessageBoxSync(window, {
+        type: 'warning',
+        message: 'Leave owner setup?',
+        detail:
+          'Unsaved fields will be cleared. If you submitted a password, check account status when you return.',
+        buttons: ['Stay', 'Leave'],
+        defaultId: 0,
+        cancelId: 0,
+      }) === 1
+    )
+      event.preventDefault()
+  })
   window.once('closed', () => {
     win = undefined
   })
@@ -88,9 +112,10 @@ else {
       if (typeof ip === 'string' && ip.length <= 15) return lan.manual(ip)
     })
     app.once('before-quit', () => lan.stop())
+    const store = vault(app.getPath('userData'), safeStorage)
     const perform = activation(
       origin,
-      vault(app.getPath('userData'), safeStorage),
+      store,
       (phase) => {
         if (win?.webContents.getURL().split('#')[0] === target.href)
           win.webContents.send('device:progress', phase)
@@ -159,6 +184,17 @@ else {
     ipcMain.handle('app:version', (event) => {
       trusted(event)
       return app.getVersion()
+    })
+    const owner = ownerSetup(
+      origin,
+      store,
+      app.isPackaged,
+      () => last,
+      () => lan.current(),
+    )
+    ipcMain.handle('owner:setup', (event, request: unknown) => {
+      trusted(event)
+      return inFlight ? { state: 'unavailable' } : owner(request)
     })
     ipcMain.handle('device:start', (event) => {
       trusted(event)

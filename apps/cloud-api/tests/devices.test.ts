@@ -92,12 +92,13 @@ async function verifyLifecycle(recoveryTest: boolean) {
     await run('plan.save', { name: planId, terms }, planId)
     await run('plan.status', { id: planId, status: 'PUBLISHED' })
     const branch = { name: 'Store', code: 'ST', deploymentMode: 'LOCAL', isHeadOffice: true }
-    for (const key of [companyId, other])
-      await run(
+    const invites = new Map<string, string>()
+    for (const key of [companyId, other]) {
+      const invitation = await run(
         'company.create',
         {
           company: { code: key.slice(0, 8), name: 'Textiles' },
-          branch,
+          branch: key === other ? { ...branch, deploymentMode: 'CLOUD' } : branch,
           planId,
           owner: { email: key + '@example.org', fullName: 'Owner' },
           status: 'TRIAL',
@@ -105,6 +106,9 @@ async function verifyLifecycle(recoveryTest: boolean) {
         },
         key,
       )
+      if (!('token' in invitation) || !invitation.token) throw Error('Missing invitation')
+      invites.set(key, String(invitation.token))
+    }
     const branchId = String((await list('branches', { companyId })).rows[0]!.id)
     const scope = { companyId, branchId }
     const cloud = id()
@@ -288,6 +292,16 @@ async function verifyLifecycle(recoveryTest: boolean) {
       installationId: original.installationId,
       licenseId: activationResult.parse(server.data).workspace.licenseId,
     }
+    const ownerCall = async (request: object = { action: 'status' }, status = 200, extra = {}) =>
+      (
+        await call(
+          paths.owner,
+          { client: 'desktop', ...identityFields, ...extra, request },
+          'Device ' + server.data.credential,
+          status,
+        )
+      ).data
+    expect(await ownerCall()).toEqual({ state: 'preparing' })
     const enroll = {
       ...identityFields,
       action: 'enroll',
@@ -664,10 +678,53 @@ async function verifyLifecycle(recoveryTest: boolean) {
         .from(s.users)
         .where(eq(s.users.email, companyId + '@example.org'))
     )[0]!
+    expect(await ownerCall()).toEqual({ state: 'pending' })
+    await ownerCall(undefined, 403, { branchId: cloud })
+    await ownerCall(undefined, 403, { companyId: other })
+    await ownerCall(undefined, 403, { installationId: id() })
+    const finishOwner = { action: 'complete', password: id(), token: invites.get(companyId)! }
+    expect(await ownerCall({ ...finishOwner, token: invites.get(other) })).toEqual({
+      state: 'invalid',
+    })
+    await ownerCall({ ...finishOwner, password: 'short' }, 400)
+    const [pending] = await db
+      .select()
+      .from(s.invitations)
+      .where(eq(s.invitations.userId, owner.id))
     await db
-      .update(s.users)
-      .set({ passwordHash: await s.hashPassword(id()), mustChange: false, status: 'ACTIVE' })
-      .where(eq(s.users.id, owner.id))
+      .update(s.invitations)
+      .set({ createdAt: new Date(Date.now() - 25 * 3600000) })
+      .where(eq(s.invitations.userId, owner.id))
+    expect(await ownerCall()).toEqual({ state: 'reissue' })
+    expect(await ownerCall(finishOwner)).toEqual({ state: 'invalid' })
+    const replaceLink = async () => {
+      const issued = await run('member.access', {
+        companyId,
+        id: pending!.membershipId,
+        operation: 'RESET',
+      })
+      if (!('token' in issued)) throw Error('No link')
+      return String(issued.token)
+    }
+    const superseded = await replaceLink()
+    finishOwner.token = await replaceLink()
+    expect(await ownerCall({ ...finishOwner, token: superseded })).toEqual({ state: 'invalid' })
+    const verified = await ownerCall({ action: 'inspect', token: finishOwner.token })
+    expect(verified).toEqual({
+      state: 'verified',
+      name: 'Owner',
+      email: companyId[0] + '***@example.org',
+    })
+    const results = await Promise.all([ownerCall(finishOwner), ownerCall(finishOwner)])
+    expect(results.map((r) => r.state).sort()).toEqual(['completed', 'invalid'])
+    expect(await ownerCall({ ...finishOwner, password: id() })).toEqual({ state: 'invalid' })
+    expect(await ownerCall()).toEqual({ state: 'login' })
+    const setupEvents = await db
+      .select()
+      .from(s.authEvents)
+      .where(eq(s.authEvents.event, 'setup.owner'))
+    expect(setupEvents.filter((e) => e.userId === owner.id)).toHaveLength(1)
+    expect(JSON.stringify(setupEvents)).not.toContain(finishOwner.password)
     const ownerSession = (await issue(db, (await identity(db, { userId: owner.id }))!))!
     const issueAs = (token: string, fields: object = {}, expected = 200) =>
       call(
@@ -739,6 +796,7 @@ async function verifyLifecycle(recoveryTest: boolean) {
       ).data.code
     const spare = await provision()
     await manage('block', blockedServer)
+    await ownerCall(undefined, 403)
     await syncCall({ mode: 'poll' }, 403)
     await report(401)
     expect(await stage()).toBe('BLOCKED')
@@ -769,6 +827,7 @@ async function verifyLifecycle(recoveryTest: boolean) {
         branches: [branchId],
       })
       if (!('token' in setup) || !setup.token) throw Error('Missing invitation')
+      expect(await ownerCall({ ...finishOwner, token: setup.token })).toEqual({ state: 'invalid' })
       await db.transaction((tx) => redeem(tx, { token: String(setup.token), password: id() }))
       const employee = (await identity(db, { companyId, branchId, username }))!
       const credentials = (await issue(db, employee))!
@@ -782,7 +841,47 @@ async function verifyLifecycle(recoveryTest: boolean) {
       branchId: otherBranch,
       kind: 'DESKTOP',
     })
-    const otherDevice = activationResult.parse((await register(input(otherCode.code))).data)
+    const remoteInput = input(otherCode.code)
+    const otherDevice = activationResult.parse((await register(remoteInput)).data)
+    const remoteOwner = async (request: object, expected = 200) =>
+      (
+        await call(
+          paths.owner,
+          {
+            client: 'desktop',
+            companyId: other,
+            branchId: otherBranch,
+            deviceId: otherDevice.workspace.deviceId,
+            licenseId: otherDevice.workspace.licenseId,
+            installationId: remoteInput.installationId,
+            request,
+          },
+          'Device ' + otherDevice.credential,
+          expected,
+        )
+      ).data
+    const statusRequest = { action: 'status' }
+    expect(await remoteOwner(statusRequest)).toEqual({ state: 'pending' })
+    expect(await remoteOwner({ ...finishOwner, token: invites.get(other) })).toEqual({
+      state: 'completed',
+    })
+    const extraOwner = await run('member.create', {
+      companyId: other,
+      role: 'COMPANY_OWNER',
+      email: id() + '@example.org',
+      fullName: 'Another owner',
+      branches: [otherBranch],
+    })
+    if (!('token' in extraOwner)) throw Error('Missing second invitation')
+    expect(await remoteOwner(statusRequest)).toEqual({ state: 'login' })
+    expect(await remoteOwner({ ...finishOwner, token: extraOwner.token })).toEqual({
+      state: 'completed',
+    })
+    await run('company.status', { companyId: other, status: 'BAN' })
+    await remoteOwner(statusRequest, 403)
+    await run('company.status', { companyId: other, status: 'UNBAN' })
+    await remoteOwner(statusRequest, 403)
+    await run('company.status', { companyId: other, status: 'ACTIVE' })
     expect(otherDevice.workspace.subscription).toBe('TRIAL')
     await manage(
       'revoke',
@@ -1009,6 +1108,18 @@ async function verifyLifecycle(recoveryTest: boolean) {
     expect((await workspace(desktop.credential)).data.subscription).toBe('GRACE')
     await manage('issue', { kind: 'SERVER', branchId: cloud }, 409)
     await age(-9)
+    await call(
+      paths.owner,
+      {
+        client: 'desktop',
+        ...identityFields,
+        deviceId: desktop.workspace.deviceId,
+        installationId: entry.installationId,
+        request: statusRequest,
+      },
+      'Device ' + desktop.credential,
+      403,
+    )
     expect((await refresh()).offlineLicense).toBeNull()
     expect((await workspace(desktop.credential)).data.readOnly).toBe(true)
     await manage('replace', { deviceId: desktop.workspace.deviceId, reason: 'Expired' }, 409)

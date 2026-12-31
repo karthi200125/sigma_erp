@@ -23,15 +23,21 @@ export async function redeem(
   db: Tx,
   x: { token: string; password: string },
   derive?: s.PasswordDerivation,
+  ownerCompany?: string,
 ) {
   const [row] = await db
     .delete(i)
     .where(
-      and(eq(i.hash, await s.digest(x.token)), gt(i.createdAt, sql`now()-interval '24 hours'`)),
+      and(
+        eq(i.hash, await s.digest(x.token)),
+        gt(i.createdAt, sql`clock_timestamp()-interval '24 hours'`),
+        ownerCompany ? and(eq(i.kind, 'owner'), eq(i.companyId, ownerCompany)) : undefined,
+      ),
     )
     .returning()
   if (!row) return false
   const { userId, companyId, membershipId, kind } = row
+  if (kind === 'owner' && (!companyId || !membershipId)) throw new Conflict()
   if (companyId && membershipId) {
     requireRow(
       (
@@ -46,6 +52,12 @@ export async function redeem(
               eq(m.userId, userId),
               eq(m.status, 'ACTIVE'),
               eq(s.companies.status, 'ACTIVE'),
+              eq(s.companies.archived, false),
+              eq(s.companies.suspended, false),
+              sql`${s.companies.bannedAt} is null and ${m.bannedAt} is null`,
+              kind === 'owner'
+                ? sql`exists(select 1 from membership_roles mr join roles r on r.id=mr.role_id and r.company_id=mr.company_id where mr.company_id=${companyId} and mr.membership_id=${membershipId} and r.key='COMPANY_OWNER')`
+                : undefined,
             ),
           )
           .for('update')
@@ -81,7 +93,7 @@ export async function redeem(
             and(
               eq(u.id, userId),
               kind === 'owner'
-                ? sql`(select count(*) from company_memberships where user_id=${userId})=1 and not exists(select 1 from platform_user_roles where user_id=${userId})`
+                ? sql`password_hash is null and status='ACTIVE' and (select count(*) from company_memberships where user_id=${userId})=1 and not exists(select 1 from platform_user_roles where user_id=${userId})`
                 : sql`password_hash is null`,
             ),
           )

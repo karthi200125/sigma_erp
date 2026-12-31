@@ -50,8 +50,26 @@ The launch commands above run online. Set DESKTOP_OFFLINE_PUBLIC_KEYS before lau
 
 ## Phase 2.5.2
 
-Continue Setup saves progress in encrypted registration state. Cloud setup leads to a login placeholder. Workstations await pairing. Main Server setup stops safely before customer provisioning. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).
+Continue Setup saves progress in encrypted registration state. Cloud setup checks online owner status before the login placeholder. Workstations await pairing. Main Server setup stops safely before customer provisioning. See the [Main Server setup guide](MAIN_SERVER_SETUP.md).
 
 ## Phase 2.5.3
 
 Continue Setup searches for the registered Main Server. A valid signed LAN grant requires an online refresh before first use. The same protected profile can reconnect offline while authorized. Use the private address field if multicast discovery fails. See [LAN security and verification](LAN.md).
+
+## Company owner setup
+
+Phase 2.6.1 connects a prepared desktop to the existing online owner invitation service. The activation code registers the computer. The separate private owner invitation establishes access to the named account. Keep the two secrets separate. Never share passwords or paste links into support tickets.
+
+### Manual verification
+
+1. Use a disposable company, an eligible subscription and a CLOUD branch on an isolated test backend. In Super Admin create the company and owner, retain the private setup link from the result and deliver it only to the verified intended recipient. Generate a Desktop activation code for that branch separately. Automatic email and SMS delivery are deferred.
+2. In a separate Windows test profile run the desktop using the Windows development commands above with DESKTOP_API_ORIGIN set to that test backend. Verify the environment before launch. Activate the desktop, check company and branch, then choose **Continue Setup**. A prepared workspace checks account status automatically.
+3. For a first owner paste the complete private link in **Private invitation link** and choose **Verify invitation**. The desktop extracts the fragment locally without navigating. Confirm the company, owner name and masked email. Stop and contact the issuing administrator if they do not match.
+4. Create a unique password of 16 to 1,024 characters and enter it twice. Test a mismatch before saving the correct value. Verify **Owner login** and the saved message. Check the setup.owner success event in the isolated audit history. This screen is the entry point for a future sign-in phase. Nobody is signed in.
+5. Restart or prepare a separately activated computer for the same company. Expect login without repeating account creation. A connected local workstation shows **User login** for an enrolled company. Another invited owner may choose **Use another owner invitation**. A company login entry does not confirm any particular person's identity.
+6. Try an expired, superseded, staff, foreign-company or used link. Verify no account change. Invitations expire after 24 hours. For a still-pending user the authorized Super Admin can verify identity, open Companies, Users and use the existing **Reset password** action to issue a replacement link. Confirm the target first. This action can revoke sessions and clear an existing password. Never use it to check enrollment or retry a lost response.
+7. Interrupt connectivity after submission. Choose **Retry account check** or reopen the application to check authoritative status. Never automatically repeat a password write. Unsaved fields are memory-only and must be entered again after restart. Leave registration and encrypted storage intact.
+
+Local Main Server setup remains restricted to the trusted controlled environment. The workstation requires its authenticated LAN connection and the branch needs trusted server readiness. Existing restoration, signed grant, storage and enrollment checks still apply. A disconnected device cannot establish ownership. Activation and licensed offline behavior are unchanged.
+
+The Windows Electron test uses a temporary profile and a simulated service with a lost response. The Hono device integration suite uses disposable database records to verify actual invitation and authorization behavior. Run pnpm --filter @saree/desktop e2e and pnpm --filter @saree/cloud-api test from the repository root with test database overrides unset.

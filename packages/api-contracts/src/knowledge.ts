@@ -50,6 +50,26 @@ function entry(
   }
 }
 export const catalogue = registry([
+  {
+    version: 1,
+    id: 'owner-setup',
+    title: 'Company owner setup',
+    route: '/pending',
+    permission: 'device.workspace.ready',
+    help: 'docs/DESKTOP_ACTIVATION.md',
+    aliases: {
+      en: ['owner invitation', 'create password'],
+      ta: ['\u0b89\u0bb0\u0bbf\u0bae\u0bc8\u0baf\u0bbe\u0bb3\u0bb0\u0bcd'],
+    },
+    actions: [{ id: 'owner.complete', permission: 'owner.invitation', freshMfa: false }],
+    errors: ['OFFLINE', 'RESTRICTED', 'RATE_LIMITED'],
+    steps: [
+      'Verify the private owner invitation online.',
+      'Check the owner identity.',
+      'Create and confirm a password.',
+    ],
+    availability: 'controlled',
+  },
   entry(
     'overview',
     'Dashboard',

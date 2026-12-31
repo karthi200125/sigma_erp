@@ -1,3 +1,4 @@
+import type { OwnerAction, OwnerResponse } from '@saree/api-contracts/devices'
 import type { DesktopWorkspace } from '@saree/api-client'
 
 import type { Summary } from './setup'
@@ -45,7 +46,10 @@ export type LanStatus =
         | 'denied'
     }
   | { phase: 'connected'; revision: number }
+export type OwnerStep =
+  OwnerResponse | { state: 'offline' | 'restricted' | 'limited' | 'unavailable' }
 export interface DesktopBridge {
+  owner(request: OwnerAction): Promise<OwnerStep>
   lanStatus(): Promise<LanStatus>
   connectLan(ip: string): Promise<void>
   onLan(listener: (value: LanStatus) => void): () => void

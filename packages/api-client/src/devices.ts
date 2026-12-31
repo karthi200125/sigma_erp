@@ -1,4 +1,6 @@
 import {
+  ownerRequest,
+  ownerResponse,
   activateRequest,
   activationResult,
   devicePaths,
@@ -75,6 +77,9 @@ export function deviceClient(origin: string, request = fetch) {
     }
   }
   return {
+    owner(credential: string, input: unknown) {
+      return post(devicePaths.owner, ownerResponse, ownerRequest.parse(input), credential)
+    },
     activate(input: {
       code: string
       installationId: string

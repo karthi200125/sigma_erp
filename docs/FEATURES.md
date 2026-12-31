@@ -37,3 +37,7 @@ The version 1 catalogue in packages/api-contracts/src/knowledge.ts covers primar
 In Super Admin open Companies, filter the directory and choose Export CSV. For example, filter by active status before exporting. The online export uses the existing platform read authorization, current filters and selected directory fields including contact details. Keep the downloaded file private. It contains text values, with no financial calculation or configurable rounding. If the count changes, a row repeats or a page is incomplete, refresh and retry. A connection failure requires a fresh authorized read. Separate pages can still include edits made during download. Never treat this as an accounting snapshot. Verify with the API client CSV tests and the isolated portal workflow.
 
 For future business features use the [approval and file contracts](ARCHITECTURE.md#business-foundations-for-module-authors), [storage rules](DATABASE.md#business-records-and-posting-requirements) and [master selection guide](DESIGN_SYSTEM.md#future-master-selection).
+
+## Desktop company owner setup
+
+After activation choose Continue Setup. For example, a new cloud company owner uses the private invitation to confirm their identity and choose a password. Existing owners reach the login entry directly. Online verification is required. See [steps, restrictions and recovery](DESKTOP_ACTIVATION.md#company-owner-setup).

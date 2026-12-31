@@ -199,6 +199,7 @@ test('activation survives interruption and relaunch in an isolated Windows profi
       'onLan',
       'onProgress',
       'onStatus',
+      'owner',
       'start',
       'version',
     ])

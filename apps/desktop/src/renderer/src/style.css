@@ -235,3 +235,21 @@ button.secondary:hover:enabled {
 .setup-issue p:last-child {
   font-size: var(--caption);
 }
+
+.owner {
+  max-width: 26rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+.owner p,
+.owner button,
+.owner fieldset label {
+  margin-top: var(--gap);
+}
+.owner fieldset label {
+  display: block;
+}
+.owner legend {
+  font-weight: 600;
+  color: var(--primary);
+}

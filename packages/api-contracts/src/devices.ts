@@ -3,10 +3,11 @@ export * from './lan'
 import { signedLicense } from './offline'
 export * from './offline'
 import { z } from 'zod'
-import { terms, limit } from './admin'
+import { terms, limit, setup } from './admin'
 
 export const devicePaths = {
   service: '/api/v1/devices/service',
+  owner: '/api/v1/devices/owner',
   admin: '/api/v1/admin/devices',
   manage: '/api/v1/devices/manage',
   activate: '/api/v1/devices/activate',
@@ -168,3 +169,20 @@ export const serverStage = z.enum([
 export function activationChoice(mode: unknown, hasServer: boolean): 'SERVER' | 'DESKTOP' {
   return mode === 'LOCAL' && !hasServer ? 'SERVER' : 'DESKTOP'
 }
+
+export const ownerAction = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('status') }),
+  setup.pick({ token: true }).extend({ action: z.literal('inspect') }),
+  setup.extend({ action: z.literal('complete') }),
+])
+export type OwnerAction = z.infer<typeof ownerAction>
+export const ownerRequest = desktopCheck
+  .omit({ offlineVersion: true, lanKey: true })
+  .extend({ branchId: id, licenseId: id, request: ownerAction })
+export const ownerResponse = z.discriminatedUnion('state', [
+  z.strictObject({
+    state: z.enum(['login', 'pending', 'reissue', 'invalid', 'completed', 'preparing']),
+  }),
+  z.strictObject({ state: z.literal('verified'), name: z.string(), email: z.string() }),
+])
+export type OwnerResponse = z.infer<typeof ownerResponse>

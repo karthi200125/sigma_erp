@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { LanStatus, DesktopBridge, Progress, Screen } from '../bridge'
 const desktop: DesktopBridge = {
+  owner: (request) => ipcRenderer.invoke('owner:setup', request),
   lanStatus: () => ipcRenderer.invoke('lan:read'),
   connectLan: (ip) => ipcRenderer.invoke('lan:connect', ip),
   onLan(listener) {
