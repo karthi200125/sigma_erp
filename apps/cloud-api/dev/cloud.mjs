@@ -13,13 +13,15 @@ import { deviceRouter } from '../src/devices/routes.ts'
 import { createApp } from '../src/auth/routes.ts'
 import { prepareRoot } from '../../local-server/src/storage.ts'
 
-export async function cloud(profile, credentials) {
+export async function cloud(profile, credentials, log) {
   const { root, config, fresh } = profile
+  log('Opening isolated PostgreSQL store')
   const pg = new PGlite(prepareRoot(join(root, 'cloud')))
   const db = drizzle(pg)
   await migrate(db, {
     migrationsFolder: join(import.meta.dirname, '../../../packages/db-postgres/migrations'),
   })
+  log('Lab migrations verified')
   const email = 'admin@example.test'
   if (fresh) {
     const userId = crypto.randomUUID(),
@@ -50,6 +52,23 @@ export async function cloud(profile, credentials) {
   const health = createApp(() => db)
   let origin, env
   const server = createServer(async (req, res) => {
+    const start = performance.now()
+    const path = req.url.split('?')[0]
+    const operation = /^\/api\/v1\/devices\/(activate|workspace|owner|release)$/.exec(path)?.[1]
+    if (operation) {
+      log('API ' + operation + ' received')
+      res.once('close', () =>
+        log(
+          'API ' +
+            operation +
+            ' ' +
+            (res.writableFinished ? res.statusCode : 'disconnected') +
+            ' ' +
+            Math.round(performance.now() - start) +
+            'ms',
+        ),
+      )
+    }
     try {
       if (
         !origin ||
@@ -112,6 +131,7 @@ export async function cloud(profile, credentials) {
     OFFLINE_SIGNING_KEY: config.signing,
   }
   if (fresh) profile.save()
+  log('Lab API listening ' + origin + ' with local enrollment and licensing')
   const instance = {
     db,
     origin,

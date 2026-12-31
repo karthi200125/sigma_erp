@@ -213,9 +213,16 @@ export function activation(
       )
         return { page: 'unavailable', error: 'restricted' }
       const serverResume = data.kind === 'SERVER' && setup?.status === 'complete'
+      const interrupted =
+        !packaged &&
+        controlled &&
+        data.kind === 'SERVER' &&
+        !setup?.recovery &&
+        (setup?.status === 'running' ||
+          (setup?.status === 'failed' && setup.issue === 'interrupted'))
       if (serverResume && (offline || data.readOnly))
         return { page: 'unavailable', error: 'restricted' }
-      if ((action.op === 'continue' || serverResume) && !offline && !data.readOnly) {
+      if ((action.op === 'continue' || serverResume || interrupted) && !offline && !data.readOnly) {
         const installer = !packaged && data.kind === 'SERVER' ? controlled : undefined
         if (
           installer &&

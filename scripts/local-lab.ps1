@@ -9,7 +9,41 @@ $Name = $Name.ToLowerInvariant()
 $root = Join-Path $env:LOCALAPPDATA "SigmaERP-Lab\$Name"
 Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
- if ($Action -eq 'logs') { Get-Content -LiteralPath (Join-Path $root 'setup.log') -Tail 40; return }
+ if ($Action -eq 'logs') {
+   Get-Content -LiteralPath (Join-Path $root 'setup.log') -Tail 40
+   $registered = Test-Path -LiteralPath (Join-Path $root 'desktop\activation-v1.bin')
+   $database = Test-Path -LiteralPath (Join-Path $root 'encrypted\branch.sqlite')
+   Write-Host "Saved activation file present = $registered. Local database file present = $database."
+   try {
+     Add-Type -AssemblyName System.Security
+     $sealed = [IO.File]::ReadAllBytes((Join-Path $root 'lab.dpapi'))
+     $bytes = [Security.Cryptography.ProtectedData]::Unprotect($sealed,$null,'CurrentUser')
+     try { $port = [int]([Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json).port }
+     finally { [Array]::Clear($bytes, 0, $bytes.Length) }
+     if ($port -lt 1024 -or $port -gt 65535) { throw 'Invalid port' }
+   } catch {
+     Write-Warning 'Lab configuration unavailable. Check the name and Windows account. Keep existing files.'
+     return
+   }
+   try {
+     $probe = [Net.HttpWebRequest]::Create("http://127.0.0.1:$port/api/v1/health")
+     $probe.Host = "localhost:$port"
+     $probe.Proxy = $null
+     $probe.AllowAutoRedirect = $false
+     $probe.Timeout = 5000
+     $probe.ReadWriteTimeout = 5000
+     $response = $probe.GetResponse()
+     try {
+       $reader = [IO.StreamReader]::new($response.GetResponseStream())
+       $health = $reader.ReadToEnd() | ConvertFrom-Json
+       if ($response.StatusCode -ne 200 -or $health.service -ne 'cloud' -or $health.status -ne 'ok') { throw 'Invalid health response' }
+       Write-Host "Lab API responding at http://localhost:$port. Setup requires separate authorization."
+     } finally { $response.Dispose() }
+   } catch {
+     Write-Warning "No healthy lab API response on port $port. Press Esc in the original console to clear a selection. If stopped, resume the same profile. Do not reactivate."
+   }
+   return
+ }
  if ((node -p "process.platform+'-'+process.arch+'-'+process.versions.node") -ne 'win32-x64-24.14.0') { throw 'Use Node 24.14.0 x64 on Windows' }
  $runner = 'packages/db-postgres/node_modules/tsx/dist/cli.mjs'
  if (!(Test-Path $runner)) { throw 'Run pnpm install --frozen-lockfile first' }
@@ -31,6 +65,7 @@ try {
     if ($LASTEXITCODE) { throw 'Desktop build failed' }
  }
  if ($Action -eq 'verify') { $Name = 'verify-' + [guid]::NewGuid().ToString('N').Substring(0,12) }
+ # Keep interactive console selection outside the Node host. Only startup and exit use stdout.
  if ($Action -eq 'start' -and !(Test-Path -LiteralPath $root)) {
    Write-Host "New disposable profile $Name. Use a password manager. No staging accounts or keys."
    $pass = Read-Host 'New lab admin password (16+ characters)' -AsSecureString
@@ -39,11 +74,11 @@ try {
    try {
      $inputData = @{password=[Net.NetworkCredential]::new('',$pass).Password;enrollmentKey=[Net.NetworkCredential]::new('',$key).Password}
      if ($inputData.password -ceq $inputData.enrollmentKey) { throw 'Use different values' }
-     [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($inputData | ConvertTo-Json -Compress))) | node $runner apps/cloud-api/dev/lab.mjs $Action $Name
+     [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($inputData | ConvertTo-Json -Compress))) | node $runner apps/cloud-api/dev/lab.mjs $Action $Name | Out-Host
    } finally { $pass.Dispose(); $key.Dispose(); $inputData = $null }
  } else {
    if ($Action -eq 'start') { $Action='resume' }
-   node $runner apps/cloud-api/dev/lab.mjs $Action $Name
+   node $runner apps/cloud-api/dev/lab.mjs $Action $Name | Out-Host
  }
  if ($LASTEXITCODE) { throw 'Lab stopped. Check the setup log and profile name.' }
 } finally { Pop-Location }

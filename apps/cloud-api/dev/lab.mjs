@@ -23,11 +23,16 @@ async function main() {
     Object.assign(credentials, JSON.parse(Buffer.from(input.trim(), 'base64').toString('utf8')))
   }
   const log = (message) => {
-    console.log(message)
-    appendFileSync(join(root, 'setup.log'), new Date().toISOString() + ' ' + message + '\n')
+    // Win32 console selection can block synchronous writes on the entire API thread.
+    // Write directly to the profile even when the terminal stops consuming output.
+    try {
+      appendFileSync(join(root, 'setup.log'), new Date().toISOString() + ' ' + message + '\n')
+    } catch {
+      // A locked diagnostic file must not interrupt an enrollment or a database commit.
+    }
   }
-  log('Disposable profile ' + name)
-  let backend = await cloud(workspace, credentials)
+  log('Disposable profile ' + name + (fresh ? ' initializing' : ' resuming'))
+  let backend = await cloud(workspace, credentials, log)
   let service = await host(workspace, backend, log, mode === 'verify')
   const directory = prepareRoot(join(root, 'desktop'))
   const args = [
@@ -51,6 +56,7 @@ async function main() {
   }
 
   console.log('Disposable Super Admin', backend.origin, backend.email)
+  console.log('Follow setup.log with .\\scripts\\local-lab.ps1 -Name ' + name + ' -Action logs')
   let child, closing
   function close() {
     return (closing ??= (async () => {
@@ -73,7 +79,7 @@ async function main() {
         restart: async () => {
           await close()
           workspace = await profile(name, 'resume')
-          backend = await cloud(workspace, credentials)
+          backend = await cloud(workspace, credentials, log)
           service = await host(workspace, backend, log)
           closing = undefined
           env.SIGMA_LAB_PIPE = service.nonce
@@ -91,6 +97,7 @@ async function main() {
     }
   } finally {
     await close()
+    console.log('Stopped')
   }
 }
 main().catch((e) => {

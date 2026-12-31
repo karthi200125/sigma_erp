@@ -1,8 +1,20 @@
 import { createConnection } from 'node:net'
+import { appendFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { activation } from './activation'
 import { issues } from '../setup'
 import type { Issue } from '../setup'
+
+export function labLog(profile: string, event: string) {
+  try {
+    appendFileSync(
+      resolve(profile, '../setup.log'),
+      new Date().toISOString() + ' Desktop ' + event + '\n',
+    )
+  } catch {
+    // Diagnostic output never gates a registration.
+  }
+}
 
 // Only the separate unpackaged lab build has this adapter. No renderer IPC for provisioning.
 export function labInstaller(
@@ -30,12 +42,23 @@ export function labInstaller(
     async (step) =>
       new Promise<Issue | undefined>((done) => {
         const socket = createConnection('\\\\.\\pipe\\sigma-lab-' + nonce)
+        let settled = false
         const finish = (issue?: Issue) => {
+          if (settled) return
+          settled = true
+          labLog(profile, step + ' ' + (issue ?? 'confirmed'))
           socket.destroy()
           done(issue)
         }
-        socket.setTimeout(90000, () => finish('interrupted'))
-        socket.on('error', () => finish('interrupted'))
+        socket.setTimeout(90000, () => {
+          labLog(profile, 'setup host timeout')
+          finish('interrupted')
+        })
+        socket.once('close', () => finish('interrupted'))
+        socket.on('error', () => {
+          labLog(profile, 'setup host disconnected')
+          finish('interrupted')
+        })
         socket.on('connect', () =>
           socket.write(
             JSON.stringify({
@@ -61,11 +84,13 @@ export function labInstaller(
         })
         socket.on('end', () =>
           finish(
-            response === 'ok'
-              ? undefined
-              : Object.hasOwn(issues, response)
-                ? (response as Issue)
-                : 'failed',
+            !response
+              ? 'interrupted'
+              : response === 'ok'
+                ? undefined
+                : Object.hasOwn(issues, response)
+                  ? (response as Issue)
+                  : 'failed',
           ),
         )
       })

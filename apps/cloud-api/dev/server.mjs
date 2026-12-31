@@ -170,7 +170,10 @@ export async function host(profile, cloud, log, interruptOnce = false) {
       } catch {
         return socket.destroy()
       }
-      if (input?.capability !== capability) return socket.end('restricted')
+      if (input?.capability !== capability) {
+        log('Setup connection rejected')
+        return socket.end('restricted')
+      }
       if (busy) return socket.end('interrupted')
       busy = true
       let result = 'failed'
@@ -180,6 +183,7 @@ export async function host(profile, cloud, log, interruptOnce = false) {
             input.step,
           )
         ) {
+          if (socket.destroyed) return
           log('Checking ' + input.step)
           result = await perform(input)
         }
@@ -194,7 +198,23 @@ export async function host(profile, cloud, log, interruptOnce = false) {
           ].includes(e.message)
         )
           result = 'existing'
-        if (/^[A-Z_]{3,40}$/.test(e.message)) log(e.message)
+        if (
+          [
+            'KEY_BINDING',
+            'RECOVERY_REQUIRED',
+            'KEY_ACCESS',
+            'UNSAFE_PATH',
+            'UNBOUND_DATABASE',
+            'CIPHER_OPEN_FAILED',
+            'CIPHER_POLICY',
+            'DPAPI',
+            'INTEGRITY',
+            'LOW_DISK',
+            'CIPHER_BINARY',
+            'CIPHER_ABI',
+          ].includes(e.message)
+        )
+          log(e.message)
       } finally {
         if (result !== 'ok') {
           log('Stopped ' + result)
@@ -206,6 +226,7 @@ export async function host(profile, cloud, log, interruptOnce = false) {
     })
   }).listen('\\\\.\\pipe\\sigma-lab-' + nonce)
   await once(pipe, 'listening')
+  log('Private setup connection listening')
   cloud.onChange = async () => {
     if (!session || !binding) return
     if (!(await db.transaction((tx) => valid(tx, binding, deviceSecret)).catch(() => false))) {

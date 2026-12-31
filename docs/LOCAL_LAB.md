@@ -39,7 +39,9 @@ Set-Location E:\saree_erp
 .\scripts\local-lab.ps1 -Name mill -Action logs
 $lab = Join-Path $env:LOCALAPPDATA 'SigmaERP-Lab\mill'
 Get-Item -LiteralPath (Join-Path $lab 'encrypted\branch.sqlite') | Select-Object Name,Length
-$line = Get-Content -LiteralPath (Join-Path $lab 'setup.log') -Tail 1
+$line = Get-Content -LiteralPath (Join-Path $lab 'setup.log') |
+  Where-Object { $_ -match ' READY | Disposable profile | Stopped| Authorization withdrawn' } |
+  Select-Object -Last 1
 if ($line -match ' READY (http://127\.0\.0\.1:[0-9]+/api/v1/ready)$') {
   Invoke-RestMethod -Uri $Matches[1]
 }
@@ -79,13 +81,28 @@ No user-edited environment file or external service is needed. The lab uses only
 
 The launcher runs Hono and the managed Main Server in Node. The enrollment bootstrap lasts ten minutes, is hash-reserved for the authorized server and never reaches Electron. Service requests use the actual Hono handlers in process. The internal HTTPS request origin does not resolve over the network. The lab shares the developer Windows identity, not the production virtual service account. Protect the OS account. The desktop receives no machine key or service credential. Local Hono binds loopback on an available port. No LAN or R2 traffic is required. Existing signed license, access and device restrictions apply. Test with an offline-entitled trial, active or paid grace subscription. Known denials stop authority. Disconnected stations cannot learn new denials instantly.
 
+## Resume after a stalled Windows console
+
+An active console selection can stop the original Windows launcher at its first synchronous setup message. The browser may still display the portal and the port can still accept TCP connections. An offline label means the desktop verified a cached grant while the API request failed. An online authorization check is still required before provisioning.
+
+Press Esc in the original terminal to release any selection. Close the desktop normally and wait for Stopped. Keep the same Windows account, profile and registration. Run the following once after updating.
+
+```powershell
+Set-Location E:\saree_erp
+.\scripts\local-lab.ps1 -Name mill -Action resume -Build
+```
+
+Use the same command without -Build on subsequent starts. Resume refuses missing profiles. Do not reset, revoke or enter another activation code for a transport interruption. A lost response reuses the protected request and installation identity. A concurrent startup observes the existing request. Authorization failures, recovery requirements and missing files remain restricted.
+
+In another PowerShell window run the logs command above. It reports saved file presence and checks the stored loopback API port directly with a bounded health request. A healthy endpoint alone does not prove readiness. During setup follow setup.log for request outcomes, elapsed milliseconds, online or cached state, the setup reference, each confirmed step and READY. A disconnected pipe or timeout keeps the checkpoint for a verified retry. Logs omit credentials, codes, payloads and company details. Share only the failing step and support reference.
+
 ## Troubleshooting
 
 - Driver unavailable or ABI error. Check exact Node version, Git access, archive age, matching driver version and completed workflow. Never load an unreviewed binary or disable hash checks.
 - Profile missing, unreadable, in use, damaged cloud or missing anchor material. Verify the profile name and Windows user. Close the existing launcher. Preserve files for review. Do not create an empty database in an existing lab.
 - Port in use. The lab keeps its original admin origin to preserve the registration. Retry when available or start a different named lab. Do not kill unrelated services.
 - Activation denied. Verify the lab origin, company, branch and type, code age, subscription, active branch, signed offline entitlement and existing authority. A hosted activation code cannot work here.
-- Interrupted setup. Restart the same lab, choose **Resume Setup** and read the log. Save only the support reference and failing step. For an unused registration see [registration recovery](DESKTOP_ACTIVATION.md#change-registration-on-windows). Never clear a provisioned database to change companies.
+- Interrupted setup. Restart the same lab. Running or interrupted lab checkpoints resume automatically after a fresh online device and grant check. If a manual retry is offered, choose **Resume Setup** and read the log. Save only the support reference and failing step. For an unused registration see [registration recovery](DESKTOP_ACTIVATION.md#change-registration-on-windows). Never clear a provisioned database to change companies.
 - Manual login issue. Use the matching browser profile and local URL, check Windows time, MFA and enrollment key. Never reset a staging account for a lab issue.
 
 ## Further qualification

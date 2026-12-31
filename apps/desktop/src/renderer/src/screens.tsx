@@ -49,6 +49,10 @@ const errors = {
     'Device access restricted',
     'The service could not authorize this registration. Ask your administrator to check for a blocked or revoked device, invalid credentials, or company, branch and subscription restrictions.',
   ],
+  lab: [
+    'Local lab unavailable',
+    'Keep the lab terminal open. Clear any console selection with Esc. Check the lab logs and resume the same profile if the host stopped. Saved activation retries automatically.',
+  ],
   network: [
     'Connection interrupted',
     'Check your internet connection and try again. Any saved activation will resume automatically.',
@@ -499,6 +503,12 @@ function Connection({ details: d }: { details: Details }) {
               ? 'Online · read only'
               : 'Online · verified'}
         </strong>
+        {d.lab && d.offline && (
+          <p>
+            Local API unreachable. Setup will retry once the lab responds. Check the launcher and
+            setup log. Keep this registration.
+          </p>
+        )}
         {d.expires ? (
           <p className={remaining <= 48 * 3600000 ? 'warning' : ''}>
             {remaining <= 0

@@ -14,7 +14,13 @@ export type Details = Pick<
   | 'kind'
   | 'deploymentMode'
   | 'readOnly'
-> & { computer: string; offline: boolean; expires: number | undefined; checkedAt: number }
+> & {
+  computer: string
+  lab?: boolean
+  offline: boolean
+  expires: number | undefined
+  checkedAt: number
+}
 export type Screen =
   | { page: 'activate'; error?: 'invalid' | 'denied' | ActivationIssue; recovery?: boolean }
   | { page: 'verified' | 'pending'; setup?: Summary | undefined; details: Details }
@@ -29,6 +35,7 @@ export type Screen =
         | 'storage'
         | 'configuration'
         | 'restricted'
+        | 'lab'
         | 'network'
         | 'service'
         | 'limited'

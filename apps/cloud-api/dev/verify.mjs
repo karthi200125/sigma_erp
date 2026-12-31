@@ -100,9 +100,25 @@ export async function exercise({ backend, credentials, service, args, env, play,
   }
   try {
     await launch()
+    // Lose exactly one successful response after a real commit. No fabricated API results.
+    await app.evaluate(() => {
+      const originalFetch = globalThis.fetch
+      globalThis.fetch = async (...args) => {
+        const result = await originalFetch(...args)
+        if (result.ok && result.url.endsWith('/api/v1/devices/activate')) {
+          globalThis.fetch = originalFetch
+          await result.arrayBuffer()
+          throw new Error('Interrupted transport')
+        }
+        return result
+      }
+    })
     await page.getByLabel('Activation code').fill(code)
     await page.getByText('Activate Software').click()
+    await page.getByText('Local lab unavailable').waitFor()
+    // The scheduler must reuse the sealed retry secret without a second submission.
     await page.getByText('Continue Setup').waitFor()
+    assert.equal((await backend.db.select({ id: devices.id }).from(devices)).length, 1)
     await manage('issue', { kind: 'SERVER' }, 409)
     await page.getByText('Continue Setup').click()
     await page.getByText('Resume Setup').waitFor()
@@ -110,7 +126,7 @@ export async function exercise({ backend, credentials, service, args, env, play,
     app = undefined
     ;({ service, backend } = await restart())
     await launch()
-    await page.getByText('Resume Setup').click()
+    // An interrupted lab setup resumes from disk after fresh authorization.
     await page.getByLabel('Private invitation link').fill(invite.token)
     assert(await service.check())
     await page.getByText('Verify invitation').click()
