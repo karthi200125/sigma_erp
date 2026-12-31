@@ -8,10 +8,17 @@ delete process.env.ELECTRON_RUN_AS_NODE
 export default defineConfig({
   main: {
     define: {
+      // Keep ws on Electron's built-ins and JS fallbacks. Vite's development
+      // stubs for missing optional peers throw before ws can catch them.
+      'process.env.WS_NO_BUFFER_UTIL': 'true',
+      'process.env.WS_NO_UTF_8_VALIDATE': 'true',
       __SIGMA_PUBLIC_KEYS__: JSON.stringify(process.env.DESKTOP_OFFLINE_PUBLIC_KEYS ?? ''),
       __SIGMA_ORIGIN__: JSON.stringify(process.env.DESKTOP_API_ORIGIN ?? ''),
     },
-    build: { externalizeDeps: false },
+    build: {
+      externalizeDeps: false,
+      commonjsOptions: { ignore: ['bufferutil', 'utf-8-validate'] },
+    },
   },
   preload: { build: { rollupOptions: { output: { format: 'cjs', entryFileNames: 'index.cjs' } } } },
   renderer: {

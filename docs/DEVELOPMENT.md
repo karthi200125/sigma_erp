@@ -105,3 +105,7 @@ Run pnpm --filter @saree/api-client test for contracts, pnpm --filter @saree/clo
 ## Phase 2.6.0B checks
 
 Run pnpm --filter @saree/domain test and pnpm --filter @saree/api-client test. Verify cancellation of large opposite values preserves small remaining fractions and rejects malformed decimal strings. Check directory export with multiline cells, formula-like prefixes, changed counts, duplicates and incomplete pages. The isolated browser workflow downloads a Companies CSV. For real business reports require [snapshot and job checks](ARCHITECTURE.md#shared-file-and-print-operations). Review the [delivery register](PROJECT_PLAN.md#delivery-register) at the beginning and end of each task.
+
+## Desktop development startup
+
+Run pnpm --filter @saree/desktop dev from the workspace root. After changing Electron main-process build settings, stop the previous development process and restart it. Confirm the Sigma ERP window opens in development as well as in the built Electron tests. The desktop main bundle uses the built-in and JavaScript WebSocket paths. Keep the optional bufferutil and utf-8-validate imports out of Vite's development bundle. They require no separate installation.
