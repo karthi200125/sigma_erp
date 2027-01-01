@@ -10,7 +10,7 @@ Only an owner can appoint or remove administrators. Owner accounts, platform acc
 
 ## Access & Permissions
 
-Select an account and optionally one live template. Modules & Pages controls View. Actions require the matching View. Individual Deny wins over Allow and inheritance. Removing an override restores inheritance. Existing branch roles apply only at their assigned branch. Only company-level grants can be delegated through these pages. Select active branches and optionally restrict sign-in to specific authorized devices. An empty device list still requires valid registration. Only owners see device inventory. Delegated administrators cannot edit device-restricted users. A new permission must enter the shared registry, validation and database constraints, include an enforcement point and dependency tests, and default to denied. Future field, financial, mobile, printing and export capabilities remain unavailable.
+Select an account and optionally one live template. Pages & Actions controls View. Actions require the matching View. Individual Deny wins over Allow and inheritance. Removing an override restores inheritance. Existing branch roles apply only at their assigned branch. Only company-level grants can be delegated through these pages. Select active branches and optionally restrict sign-in to specific authorized devices. An empty device list still requires valid registration. Only owners see device inventory. Delegated administrators cannot edit device-restricted users. A new permission must enter the shared registry, validation and database constraints, include an enforcement point and dependency tests, and default to denied. Future field, financial, mobile, printing and export capabilities remain unavailable.
 
 ## Role Templates
 
@@ -18,7 +18,7 @@ Create, edit, duplicate or delete job templates independently of protected accou
 
 ## Sessions & Devices
 
-Review unexpired desktop sessions and Main Server grant references. Last reported use is historical. A local grant may remain after its interactive session ends. Terminate one eligible session or use Force logout on the user to revoke all of their membership sessions. A disconnected Main Server learns about remote changes at its next successful check or authorization expiry. Neither operation revokes the device registration.
+Review desktop sessions and Main Server grant references. Last reported use is historical. A local grant may remain after its interactive session ends. Terminate one eligible session or use Force logout on the user to revoke all of their membership sessions. A disconnected Main Server learns about remote changes at its next successful check or authorization expiry. Neither operation revokes the device registration.
 
 ## Activity Logs
 
@@ -31,3 +31,13 @@ Run `./scripts/local-lab.ps1 -Action verify` in Windows PowerShell from the repo
 Migration 0012 adds member_access with membership and template foreign keys scoped to the company. Job templates reuse roles and role_permissions. Existing accounts without overrides keep their existing role assignments. Hosted databases without this table retain prior sign-in support and reject directory operations. Approve and test migration separately before hosted rollout.
 
 The existing device user API accepts a manage action through the authenticated device or Main Server channel. The company lock serializes changes with membership commands. A directory version binds the saved draft to the read state. If the version changes, the server refuses to overwrite. Review the draft before using Reload, which discards local edits. Confirm with a reason. The most recent online password verification for the same session must be less than five minutes old. Refreshing a token does not renew this window.
+
+## Phase 2.6.3A walkthrough
+
+- **User Management** — Search by employee or username. Choose an account type. The default branch is the current operating branch. Change assigned branches after creating the employee. The one-time receipt links to access setup.
+- **Access & Permissions** — Choose a person on the left. Choose a template, then review Pages & Actions, Branches, Devices and Restrictions. A checked circle means enabled. Turn View off to clear dependent actions. Choosing a value that matches the template restores inheritance for that permission. Reset to template clears individual page choices only. A lock indicates a role or delegation restriction.
+- **Role Templates** — Use the same matrix to build a job. All and None apply to the row or the visible pages in a module. Confirm before including administration in a bulk selection. Review the number of affected employees before saving. Templates have no stored description field. The list summarizes their actual permissions.
+- **Sessions & Devices** — This computer identifies the registered device of the requesting session. Active indicates an unexpired session or local grant, never live presence. Ended covers revoked sessions including sign-out. The record alone cannot distinguish all reasons. The list includes recent ended and expired sessions from the past seven days, up to 30, in addition to current sessions. Employee last sign-in comes from reported desktop sessions. Sign out affects one selected session. Only authorized platform controls can block or revoke a device.
+- **Activity Logs** — Filter the latest 100 events by employee, action, local date range, branch or result. View shows the actor, employee, branch when recorded, time, result and recorded change reason. Events without an attributable branch remain unassigned.
+
+Changes remain in memory until you confirm. Review before saving. Use a non-sensitive reason and verify your password when prompted. If another person saves first, review your draft and reload the current values before reapplying changes. Reconnect to save during a connection interruption. No new database migration is needed beyond 0012.

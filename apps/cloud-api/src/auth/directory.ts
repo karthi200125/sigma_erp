@@ -21,6 +21,7 @@ export async function manageDirectory(
   p: Principal,
   change: Change,
   derive?: s.PasswordDerivation,
+  detailsRequested = false,
 ): Promise<ManagementResult> {
   const { companyId, permissions, userId } = user
   if (!(await installed(db))) return failure('migration')
@@ -33,7 +34,12 @@ export async function manageDirectory(
     .where(and(eq(s.sessions.id, p.session.id), isNull(s.sessions.revokedAt)))
     .for('update')
   if (!fresh) return failure('forbidden')
-  const { data, rows } = await readDirectory(db, user, fresh.ok)
+  const { data, rows } = await readDirectory(
+    db,
+    user,
+    fresh.ok,
+    detailsRequested && !change ? p.session.id : undefined,
+  )
   if (!change) return { state: 'management', data }
   if (change.version !== data.version) return failure('conflict')
   if (!fresh.ok || change.password) {

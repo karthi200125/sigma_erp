@@ -36,6 +36,7 @@ export const directoryChange = z.discriminatedUnion('kind', [
 export type DirectoryChange = z.infer<typeof directoryChange>
 export const management = z.strictObject({
   action: z.literal('manage'),
+  details: z.boolean().optional(),
   change: z
     .strictObject({
       version: z.string().length(64),
@@ -59,6 +60,7 @@ export const directory = z.strictObject({
       base: rights,
       protected: z.boolean(),
       pending: z.boolean(),
+      lastLogin: z.string().nullable().optional(),
     }),
   ),
   templates: z.array(
@@ -69,7 +71,18 @@ export const directory = z.strictObject({
     z.strictObject({ ...label, branchId: id, status: z.string(), seen: z.string().nullable() }),
   ),
   sessions: z.array(
-    z.strictObject({ id, member: id, device: z.string(), used: z.string(), expires: z.string() }),
+    z.strictObject({
+      id,
+      member: id,
+      device: z.string(),
+      started: z.string().optional(),
+      current: z.boolean().optional(),
+      local: z.boolean().optional(),
+      status: z.string().optional(),
+      branch: z.string().optional(),
+      used: z.string(),
+      expires: z.string(),
+    }),
   ),
   events: z.array(
     z.strictObject({
@@ -77,6 +90,8 @@ export const directory = z.strictObject({
       actor: z.string(),
       target: z.string(),
       event: z.string(),
+      branch: z.string().nullable().optional(),
+      outcome: z.string().optional(),
       time: z.string(),
       reason: z.string(),
     }),

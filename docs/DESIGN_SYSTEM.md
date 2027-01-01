@@ -54,3 +54,9 @@ Until business grants are defined, owner-only module previews are navigation sam
 ## Company settings controls
 
 Keep the curved green module rail. Desktop primary controls use charcoal and white. Secondary controls use a white surface with neutral borders and gray hover. Sidebar selection uses a neutral soft background with dark text and icons. Use shared desktop tokens across densities and keep keyboard zoom independent.
+
+## Employee settings patterns
+
+Use the [company access guide](USER_MANAGEMENT.md) for the five People & access pages. Keep the existing shell, density, zoom and keyboard focus ring. The employee list and editor scroll independently. Keep the name, template and tabs above the scrollable permissions area and the change count and actions below. At small widths collapse unavailable columns before reducing active control space.
+
+Use the shared Find and Filter toolbar, segmented template choices, round checkbox with an accessible action name and checked state, and SaveBar for review. Pair a green check with a visible mark, show unavailable actions as a dash and identify policy restrictions with a lock and explanation. Keep the charcoal primary action and neutral sidebar. Use a review dialog for sensitive changes, with plain-language effects and one explicit confirmation.

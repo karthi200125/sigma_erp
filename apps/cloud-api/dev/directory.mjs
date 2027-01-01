@@ -100,14 +100,58 @@ export async function checkDirectory(page, employee, db, password) {
     ['Sessions & Devices', 'sessions'],
     ['Activity Logs', 'activity'],
   ]) {
-    await page.getByRole('navigation', { name: 'Pages' }).getByText(name, { exact: true }).click()
+    await page
+      .getByRole('navigation', { name: 'Pages' })
+      .getByText(name, { exact: true })
+      .press('Enter')
+    await page.getByRole('heading', { name, exact: true }).waitFor({ timeout: 15000 })
     await page.locator('.directory table').first().waitFor({ timeout: 20000 })
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
       false,
     )
-    if (process.env.SIGMA_CAPTURE)
-      await page.screenshot({ path: join(import.meta.dirname, '../../../.turbo/' + file + '.png') })
+    if (file === 'access') {
+      const check = page.getByRole('checkbox', { name: 'View branches', exact: true })
+      await check.focus()
+      await page.keyboard.press('Space')
+      assert.equal(await check.getAttribute('aria-checked'), 'false')
+      assert.equal(await page.getByRole('checkbox', { name: 'Add branches' }).count(), 0)
+      await page.getByText('Discard', { exact: true }).click()
+      assert.equal(await check.getAttribute('aria-checked'), 'true')
+    }
+    if (process.env.SIGMA_CAPTURE) {
+      for (const [width, height, deviceScaleFactor] of [
+        [1280, 720, 1],
+        [1920, 1080, 1],
+        [1093, 614, 1.25],
+        [911, 512, 1.5],
+        [1366, 768, 1],
+      ]) {
+        await cdp.send('Emulation.setDeviceMetricsOverride', {
+          width,
+          height,
+          deviceScaleFactor,
+          mobile: false,
+        })
+        await page.waitForTimeout(200)
+        const issues = await page.evaluate(() =>
+          Array.from(
+            document.querySelectorAll(
+              '.directory, .directory fieldset, .matrix, .directory-list,.editor,.table-scroll,.save-bar,.editor-body',
+            ),
+          )
+            .filter((n) => n.scrollWidth > n.clientWidth + 2)
+            .map((n) => n.className),
+        )
+        if (issues.length) console.log('Horizontal overflow', file, width, issues.join(','))
+        await page.screenshot({
+          path: join(
+            import.meta.dirname,
+            '../../../.turbo/' + file + (width === 1366 ? '' : '-' + width) + '.png',
+          ),
+        })
+      }
+    }
   }
   await cdp.detach()
   return created.password

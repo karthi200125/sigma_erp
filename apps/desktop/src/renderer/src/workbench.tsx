@@ -245,13 +245,21 @@ export function Workbench(props: Props) {
       ?.querySelector('[aria-current]')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [path])
+  const draft = useRef(false)
+  const register = useMemo(
+    () => (value: boolean) => {
+      draft.current = value
+    },
+    [],
+  )
+  const guard = () => !draft.current || window.confirm('Discard unsaved changes?')
   const [selectedMember, pick] = useState('')
   const page = menu.resolve(path) ?? menu.visible[0]?.groups[0]?.pages[0]
   const section = menu.visible.find((s) => s.groups.some((g) => g.pages.includes(page!)))
   if (!page || !section)
     return <button onClick={() => run({ action: 'logout' })}>Access unavailable. Sign out</button>
   const go = (route: string) => {
-    if (menu.resolve(route)) {
+    if (menu.resolve(route) && guard()) {
       select(route)
       if (matchMedia('(max-width: 760px)').matches) collapse(true)
     }
@@ -282,6 +290,8 @@ export function Workbench(props: Props) {
         page={page.title}
         user={session.profile}
         offline={session.offline}
+        register={register}
+        guard={guard}
         selected={selectedMember}
         pick={pick}
         configure={(id) => {

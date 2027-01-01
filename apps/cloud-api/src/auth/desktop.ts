@@ -230,7 +230,16 @@ export function registerDesktop(app: Hono<Env>, run: Run) {
       if (input.action === 'manage') {
         if (principal.change || !managesUsers(principal.access) || (site.readOnly && input.change))
           return reply({ state: 'management', error: 'forbidden' })
-        return reply(await manageDirectory(db, principal.access, p, input.change, derive))
+        return reply(
+          await manageDirectory(
+            db,
+            principal.access,
+            p,
+            input.change,
+            derive,
+            input.details === true,
+          ),
+        )
       }
       if (x.server) return reply({ state: 'grant', grantId: p.session.id, principal })
       if (!keys || !refreshHash) return reply({ state: 'expired' })

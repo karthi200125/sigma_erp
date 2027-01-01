@@ -5,7 +5,12 @@ import { administrative, type CompanyPermission } from '@saree/permissions'
 import type { Tx } from '../admin/core'
 
 export const within = (values: string[], scope: string[]) => values.every((v) => scope.includes(v))
-export async function readDirectory(db: Tx, user: UserAccess, recent: boolean) {
+export async function readDirectory(
+  db: Tx,
+  user: UserAccess,
+  recent: boolean,
+  currentSession?: string,
+) {
   const { companyId: c, permissions } = user,
     owner = user.roles.includes('COMPANY_OWNER')
   const branchesInScope = user.branches.map((b) => b.id)
@@ -141,6 +146,9 @@ export async function readDirectory(db: Tx, user: UserAccess, recent: boolean) {
       id: sql<string>`s.id`,
       member: sql<string>`m.id`,
       device: sql<string>`d.id`,
+      started: sql<string>`s.created_at::text`,
+      local: sql<boolean>`s.device like 'local:%'`,
+      status: sql<string>`case when s.revoked_at is not null then 'Ended' when s.expires_at<=now() then 'Expired' when d.revoked_at is not null then 'Revoked' when d.blocked_at is not null then 'Blocked' else 'Active' end`,
       used: sql<string>`s.last_used_at::text`,
       expires: sql<string>`s.expires_at::text`,
     })
@@ -148,14 +156,48 @@ export async function readDirectory(db: Tx, user: UserAccess, recent: boolean) {
       sql`sessions s join company_memberships m on m.user_id=s.user_id join registered_devices d on d.company_id=m.company_id and s.device in ('desktop:'||d.id||':','local:'||d.id||':')`,
     )
     .where(
-      sql`m.company_id=${c} and (s.membership_id=m.id or (s.membership_id is null and s.company_id is null)) and s.revoked_at is null and s.expires_at>now()`,
+      sql`m.company_id=${c} and (s.membership_id=m.id or (s.membership_id is null and s.company_id is null)) and ((s.revoked_at is null and s.expires_at>now()) or (${!!currentSession} and s.last_used_at>now()-interval '7 days'))`,
     )
     .orderBy(sql`s.last_used_at desc`)
+  const currentDevice = sessions.find((s) => s.id === currentSession)?.device
+  const visibleSessions: Directory['sessions'] = []
+  let ended = 0
+  for (const s of sessions) {
+    const member = members.find((m) => m.id === s.member)
+    if (!member) continue
+    if (
+      currentSession &&
+      (!member.lastLogin || Date.parse(s.started) > Date.parse(member.lastLogin))
+    )
+      member.lastLogin = s.started
+    if (['Ended', 'Expired'].includes(s.status) && ++ended > 30) continue
+    const device = list.find((d) => d.id === s.device)
+    visibleSessions.push({
+      id: s.id,
+      member: s.member,
+      device: device?.name ?? 'Desktop',
+      used: s.used,
+      expires: s.expires,
+      ...(currentSession
+        ? {
+            started: s.started,
+            current: s.device === currentDevice,
+            local: s.local,
+            status: s.status,
+            branch: allBranches.find((b) => b.id === device?.branchId)?.name ?? 'Unknown',
+          }
+        : {}),
+    })
+  }
   const events = owner
     ? await db
         .select({
           id: sql<string>`a.id`,
           actor: sql<string>`coalesce(u.full_name,'Unknown')`,
+          outcome: sql<string>`a.outcome`,
+          branch: sql<
+            string | null
+          >`(select b.name from branches b where b.company_id=a.company_id and (b.id=a.branch_id or (a.branch_id is null and a.event like 'desktop.%' and exists(select 1 from registered_devices d where d.company_id=b.company_id and d.id::text=a.target and d.branch_id=b.id))) limit 1)`,
           event: sql<string>`a.event`,
           target: sql<string>`coalesce(t.full_name,case when left(a.event,8)='desktop.' then u.full_name else null end,'')`,
           reason: sql<string>`coalesce(a.reason,'')`,
@@ -180,10 +222,17 @@ export async function readDirectory(db: Tx, user: UserAccess, recent: boolean) {
     templates,
     branches: user.branches,
     devices: owner ? list : [],
-    sessions: sessions
-      .filter((s) => members.some((m) => m.id === s.member))
-      .map((s) => ({ ...s, device: list.find((d) => d.id === s.device)?.name ?? 'Desktop' })),
-    events,
+    sessions: visibleSessions,
+    events: currentSession
+      ? events
+      : events.map(({ id, actor, target, event, time, reason }) => ({
+          id,
+          actor,
+          target,
+          event,
+          time,
+          reason,
+        })),
   }
   return { data, rows }
 }

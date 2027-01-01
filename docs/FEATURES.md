@@ -45,3 +45,7 @@ After activation choose Continue Setup. For example, a new cloud company owner u
 ## Registration recovery
 
 For example, an unused local server registration can switch to a cloud desktop after Super Admin revocation, online safety checks and a new activation code. For a fresh code matching the original company, branch and device type, use the existing reactivation flow. See [choices, limitations and isolated verification](DESKTOP_ACTIVATION.md#change-registration-on-windows).
+
+## Desktop employee settings
+
+Settings → People & access includes User Management, Access & Permissions, Role Templates, Sessions & Devices and Activity Logs. See [employee access and restrictions](USER_MANAGEMENT.md). Registration, session and company scope precede every read or change. Owners manage administrators. Authorized administrators manage eligible staff. Staff never see management routes. Keep per-user drafts in memory, recheck online before changes and reload after confirmation. On conflict review the unsaved changes and explicitly reload before applying again.
