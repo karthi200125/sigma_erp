@@ -322,7 +322,14 @@ export function Workspace({
       ? 'Connection to your local branch server is pending.'
       : 'Cloud workspace setup is pending.'
   if (login && complete)
-    return <Owner company={d.company} offline={d.offline} back={() => setLogin(false)} />
+    return (
+      <Owner
+        local={d.deploymentMode === 'LOCAL'}
+        company={d.company}
+        offline={d.offline}
+        back={() => setLogin(false)}
+      />
+    )
   const rows = [
     ['Company', d.company],
     ['Company code', d.companyCode],

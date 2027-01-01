@@ -61,6 +61,7 @@ export function localUsers(
   credential: string,
   request: typeof fetch,
   denied: (peer: string) => boolean,
+  sync?: () => Extract<AuthAnswer, { state: 'verified' }>['sync'],
 ) {
   const context = 'users:' + databaseId
   function read(): Data {
@@ -298,7 +299,7 @@ export function localUsers(
       })
     }
     save(d)
-    return { state: 'verified', offline, keys: tokens, principal: grant.principal }
+    return { state: 'verified', offline, sync: sync?.(), keys: tokens, principal: grant.principal }
   }
   async function refresh() {
     if (!existsSync(file)) return

@@ -14,7 +14,7 @@ Cloud sessions use the existing session table with device-specific token hashing
 - Check connected sessions every minute and on reconnect. A known denial ends access. A disconnected server cannot discover a remote change until it reconnects or authorization expires.
 - One user per installation. The same user can sign in on multiple authorized devices. Access lasts 15 minutes with renewal within seven days. Lock on OS lock, sleep or 15 minutes of inactivity. Short restarts can recover within the idle window.
 - Issue and change passwords online only. A Super Admin or authorized owner can replace an employee credential. Deliver the displayed temporary password privately. It cannot be retrieved later. Require a new password before workspace access. If delivery is interrupted, issue another temporary password. For interrupted password changes, try the new password online first.
-- Logout and switch remove the desktop session without clearing activation or the bounded offline verifier. Offline login still requires the password. No business caches, drafts or module subscriptions exist on this verification screen.
+- Logout and switch remove the desktop session without clearing activation or the bounded offline verifier. Offline login still requires the password. Phase 3.1A replaces the verification screen with the desktop shell. Open the bottom-left profile menu for Account, Lock, Switch user, Change password and Sign out. No business caches or drafts exist in the preview pages.
 
 ## Windows verification
 

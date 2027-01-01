@@ -159,7 +159,7 @@ export async function exercise({ backend, credentials, service, args, env, play,
       await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     }
     await login('owner@example.org', password)
-    await page.getByRole('heading', { name: 'Signed in' }).waitFor()
+    await page.getByRole('navigation', { name: 'Modules' }).waitFor()
     const readId = async () =>
       (await backend.db.select({ id: serverEnrollments.databaseId }).from(serverEnrollments))[0].id
     const original = await readId()
@@ -168,12 +168,14 @@ export async function exercise({ backend, credentials, service, args, env, play,
     app = undefined
     ;({ service, backend } = await restart())
     await launch()
-    await page.getByRole('heading', { name: 'Signed in' }).waitFor()
+    await page.getByRole('navigation', { name: 'Modules' }).waitFor()
+    await page.getByRole('button', { name: 'User profile' }).click()
     await page.getByText('Switch user').click()
     await login('owner@example.org', secret())
     await page.getByRole('alert').waitFor()
     await login('owner@example.org', password)
-    await page.getByRole('heading', { name: 'Signed in' }).waitFor()
+    await page.getByRole('navigation', { name: 'Modules' }).waitFor()
+    await page.getByRole('button', { name: 'User profile' }).click()
     await page.getByText('Sign out').click()
     await page.getByRole('heading', { name: 'Sign in' }).waitFor()
     await login('operator', temporaryPassword)
@@ -185,7 +187,8 @@ export async function exercise({ backend, credentials, service, args, env, play,
     await page.getByRole('button', { name: 'Save password' }).click()
     await page.getByText('Password saved. Sign in to continue.').waitFor()
     await login('operator', newPassword)
-    await page.getByRole('heading', { name: 'Signed in' }).waitFor()
+    await page.getByRole('navigation', { name: 'Modules' }).waitFor()
+    await page.getByRole('button', { name: 'User profile' }).click()
     await page.getByText('Sign out').click()
     const send = backend.send
     backend.send = (url, init) =>
@@ -194,8 +197,9 @@ export async function exercise({ backend, credentials, service, args, env, play,
         : send(url, init)
     try {
       await login('operator', newPassword)
-      await page.getByRole('heading', { name: 'Signed in' }).waitFor()
-      await page.getByText(/Disposable Mill .*Offline/).waitFor()
+      await page.getByRole('navigation', { name: 'Modules' }).waitFor()
+      await page.getByText('Offline', { exact: true }).waitFor()
+      await page.getByRole('button', { name: 'User profile' }).click()
       await page.getByText('Sign out').click()
     } finally {
       backend.send = send

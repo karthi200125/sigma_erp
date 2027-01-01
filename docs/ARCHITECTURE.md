@@ -138,3 +138,9 @@ Use an authorized job with locale, immutable input revision, format and template
 The existing prepared workspace invokes a narrow owner:setup preload method. The Electron main process checks sender, checkpoint, origin, connectivity and local pairing as applicable. It adds the protected registration and binding fields to POST /api/v1/devices/owner. The Worker reuses the workspace resolver, active company and subscription checks, trusted local readiness, rate limiting and shared invitation redemption. The strict request combines desktop identity, branch, license and one action. Status returns a routing state. Inspect accepts the private token and returns masked identity only on success. Complete accepts the token and password. It repeats authorization and consumes the invitation with the credential update and audit in one transaction.
 
 The login entry point grants no session. Restart and interrupted delivery return to authoritative status rather than a cached account flag. See [owner setup](DESKTOP_ACTIVATION.md#company-owner-setup).
+
+## Desktop shell
+
+Phase 3.1A mounts the [desktop shell](DESIGN_SYSTEM.md) only inside a verified session, keyed by membership. Standalone setup and authentication remain available independently. Module selection, search and the current page exist only in renderer memory. Losing authorization, switching user or locking unmounts personal content. The common knowledge registry restricts page discovery and route resolution together. Preview pages are inert. A menu grants no backend access. Every future operation must reauthorize against the relevant authority.
+
+The authenticated LOCAL response can carry a small sync summary from the existing synchronizer. Do not infer successful sync from connectivity. CLOUD workspaces have no local synchronization indicator. Use the current operating branch from the signed-in scope and preserve branch ownership restrictions until authorized switching is implemented.

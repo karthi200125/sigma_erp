@@ -1,0 +1,134 @@
+import { registry, discover, type Feature } from '@saree/api-contracts/knowledge'
+import type { UserAccess } from '@saree/api-contracts/devices'
+import {
+  LayoutDashboard,
+  BookUser,
+  ShoppingBag,
+  Warehouse,
+  Handshake,
+  Waypoints,
+  Grid3X3,
+  Layers,
+  BadgeIndianRupee,
+  Landmark,
+  ChartPie,
+  SlidersHorizontal,
+  type LucideIcon,
+} from 'lucide-react'
+
+type Group = [label: string, pages: string[]]
+type Module = [title: string, icon: LucideIcon, alias: string, ...groups: Group[]]
+const modules: Module[] = [
+  [
+    'Home',
+    LayoutDashboard,
+    'முகப்பு',
+    ['Overview', ['Owner Dashboard', 'Workspace', 'Alerts', 'Recent Activity']],
+  ],
+  ['Masters', BookUser, 'பட்டியல்கள்', ['Masters', ['Ledgers', 'Designs', 'Looms', 'Colours']]],
+  [
+    'Purchase',
+    ShoppingBag,
+    'கொள்முதல்',
+    ['Purchase', ['Purchase Orders', 'Goods Received', 'Purchase Returns']],
+  ],
+  ['Inventory', Warehouse, 'சரக்கு', ['Inventory', ['Godown Stock', 'Stock Transfer']]],
+  [
+    'Job Work',
+    Handshake,
+    'வேலை',
+    [
+      'Yarn and warp',
+      ['Order to Dyer', 'Receive from Dyer', 'Order to Roller', 'Receive from Roller'],
+    ],
+  ],
+  ['Warping', Waypoints, 'பாவு', ['Warping', ['Warp Orders', 'Warp Received']]],
+  [
+    'Weaving',
+    Grid3X3,
+    'நெசவு',
+    [
+      'Weaver operations',
+      [
+        'Fabric Received',
+        'Warp Issued to Weaver',
+        'Yarn Issued',
+        'Weaver Ledger',
+        'Weaver Payment',
+        'Page Closing',
+      ],
+    ],
+  ],
+  [
+    'Stock',
+    Layers,
+    'இருப்பு',
+    ['Stock', ['Fabric Stock', 'Yarn Stock', 'Warp Stock', 'Bobbin Stock']],
+  ],
+  ['Sales', BadgeIndianRupee, 'விற்பனை', ['Sales', ['Sales Orders', 'Invoices']]],
+  ['Accounts', Landmark, 'கணக்குகள்', ['Accounts', ['Vouchers', 'Day Book']]],
+  ['Reports', ChartPie, 'அறிக்கைகள்', ['Reports', ['Production Report', 'Weaver Balance List']]],
+  [
+    'Settings',
+    SlidersHorizontal,
+    'அமைப்புகள்',
+    ['Settings', ['Account', 'Company', 'Users and Roles']],
+  ],
+]
+const slug = (s: string) => s.toLowerCase().replaceAll(' ', '-')
+const grants: Record<string, string> = {
+  'Owner Dashboard': 'COMPANY_OWNER',
+  Workspace: 'member',
+  Company: 'branches.read',
+  'Users and Roles': 'employees.read',
+  Account: 'member',
+  Alerts: 'member',
+  'Recent Activity': 'member',
+}
+const sections = modules.map(([label, icon, alias, ...groups]) => ({
+  label,
+  icon,
+  groups: groups.map(([title, names]) => ({
+    title,
+    pages: registry(
+      names.map((name) => ({
+        version: 1,
+        id: slug(label) + '.' + slug(name),
+        title: name,
+        route: '/' + slug(label) + '/' + slug(name),
+        aliases: { en: [label, name], ta: [alias] },
+        permission: grants[name] ?? 'COMPANY_OWNER',
+        help: 'docs/DESIGN_SYSTEM.md',
+        actions: [],
+        errors: ['RESTRICTED'],
+        steps: ['Open ' + label, 'Select ' + name],
+        availability: name === 'Account' ? 'enabled' : 'controlled',
+      })),
+    ),
+  })),
+}))
+export function navigation(user: UserAccess) {
+  const owner = user.roles.includes('COMPANY_OWNER')
+  const allowed = (item: Feature) =>
+    user.branches.some((b) => b.id === user.branchId) &&
+    (item.permission === 'member'
+      ? item.title !== 'Workspace' || !owner
+      : item.permission === 'COMPANY_OWNER'
+        ? owner
+        : user.permissions.includes(item.permission))
+  const visible = sections
+    .map((section) => ({
+      ...section,
+      groups: section.groups
+        .map((g) => ({ ...g, pages: g.pages.filter(allowed) }))
+        .filter((g) => g.pages.length),
+    }))
+    .filter((s) => s.groups.length)
+  const pages = visible.flatMap((section) => section.groups.flatMap((g) => g.pages))
+  const resolve = (route: string) => pages.find((p) => p.route === route)
+  return {
+    visible,
+    resolve,
+    search: (query: string) => discover(query, allowed, pages).slice(0, 8),
+  }
+}

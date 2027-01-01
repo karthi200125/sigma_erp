@@ -15,10 +15,12 @@ function extract(value: string) {
   return setup.shape.token.safeParse(token).data
 }
 export function Owner({
+  local,
   company,
   offline,
   back,
 }: {
+  local: boolean
   company: string
   offline: boolean
   back: () => void
@@ -119,6 +121,7 @@ export function Owner({
   if (login || offline || (!step && failure))
     return (
       <SignIn
+        local={local}
         company={company}
         notice={step?.state === 'completed'}
         invitation={() => {

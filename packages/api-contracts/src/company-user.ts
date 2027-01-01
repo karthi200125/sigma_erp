@@ -43,9 +43,23 @@ export const desktopAction = z.discriminatedUnion('action', [
   z.strictObject({ action: z.enum(['status', 'logout', 'switch', 'lock', 'activity']) }),
 ])
 export type DesktopAction = z.infer<typeof desktopAction>
+export const desktopSync = z.enum([
+  'Syncing',
+  'Sync needs attention',
+  'Sync pending',
+  'Sync disabled',
+  'Cloud synced',
+  'Not synced',
+  'Sync unavailable',
+])
 export type UserScreen =
   | { state: 'temporary'; password: string }
-  | { state: 'signedIn'; profile: UserAccess; offline: boolean }
+  | {
+      state: 'signedIn'
+      profile: UserAccess
+      offline: boolean
+      sync?: z.infer<typeof desktopSync> | undefined
+    }
   | {
       state:
         | 'change'
@@ -86,6 +100,7 @@ export const authAnswer = z.discriminatedUnion('state', [
     principal,
     keys: sessionKeys,
     offline: z.boolean(),
+    sync: desktopSync.optional(),
   }),
   z.strictObject({ state: z.literal('temporary'), password: z.string().min(16) }),
   z.strictObject({

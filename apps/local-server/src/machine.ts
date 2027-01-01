@@ -141,6 +141,24 @@ export function machineSession(
     state.credential,
     request,
     (peer) => !!state.denied?.includes(peer),
+    () => {
+      try {
+        const s = sync.status()
+        return s.busy
+          ? 'Syncing'
+          : s.issue
+            ? 'Sync needs attention'
+            : s.pending || s.files
+              ? 'Sync pending'
+              : !s.online
+                ? 'Sync unavailable'
+                : s.success
+                  ? 'Cloud synced'
+                  : 'Not synced'
+      } catch {
+        return 'Sync unavailable'
+      }
+    },
   )
   const checkUsers = setInterval(() => void users.recheck(), 60000)
   checkUsers.unref()

@@ -142,7 +142,7 @@ export function companyUser(
     renameSync(tmp, file)
     return change
       ? { state: 'change' }
-      : { state: 'signedIn', profile: access, offline: result.offline }
+      : { state: 'signedIn', profile: access, offline: result.offline, sync: result.sync }
   }
   function run(input: unknown, background = false) {
     const version = epoch

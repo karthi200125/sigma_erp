@@ -1,5 +1,6 @@
+import { Workbench } from './workbench'
 import { useEffect, useRef, useState } from 'react'
-import { Eye, EyeOff, KeyRound, LogOut, UserRound, LoaderCircle } from 'lucide-react'
+import { Eye, EyeOff, KeyRound, LoaderCircle } from 'lucide-react'
 import {
   passwordInput,
   signInInput,
@@ -43,11 +44,13 @@ function Password({ name, label }: { name: string; label: string }) {
   )
 }
 export function SignIn({
+  local,
   company,
   invitation,
   back,
   notice,
 }: {
+  local: boolean
   company: string
   invitation: () => void
   back: () => void
@@ -104,82 +107,16 @@ export function SignIn({
       </section>
     )
   if (screen.state === 'signedIn' && !change) {
-    const p = screen.profile
     return (
-      <section className="owner" aria-busy={busy}>
-        <div className="badge">
-          <UserRound />
-        </div>
-        <h1>Signed in</h1>
-        <strong>{p.name}</strong>
-        <p>
-          {company} / {screen.offline ? 'Offline' : 'Online'}
-          {p.readOnly ? ' / Read only' : ''}
-        </p>
-        <dl className="checklist">
-          {[
-            ['Role', p.roles.map((role) => role.replaceAll('_', ' ')).join(', ')],
-            ['Authorized branches', p.branches.map((b) => b.name).join(', ')],
-            ['Branch permissions', p.permissions.join(', ') || 'No additional permissions'],
-          ].map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-        {p.roles.includes('COMPANY_OWNER') &&
-          p.permissions.includes('employees.update') &&
-          !screen.offline &&
-          !p.readOnly && (
-            <details>
-              <summary>Issue temporary employee password</summary>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  const data = new FormData(e.currentTarget)
-                  void run({
-                    action: 'temporary',
-                    username: String(data.get('username')),
-                    reason: String(data.get('reason')),
-                  })
-                }}
-              >
-                <label>
-                  Employee username
-                  <input required name="username" maxLength={128} />
-                </label>
-                <label>
-                  Reason
-                  <input required name="reason" maxLength={300} />
-                </label>
-                <p>This replaces the employee's password and ends their sessions.</p>
-                <button disabled={busy}>Confirm password reset</button>
-              </form>
-            </details>
-          )}
-        <button disabled={busy} onClick={() => void run({ action: 'logout' })}>
-          <LogOut />
-          Sign out
-        </button>
-        <button
-          className="secondary"
-          disabled={busy}
-          onClick={() => void run({ action: 'switch' })}
-        >
-          Switch user
-        </button>
-        <button className="secondary" disabled={busy} onClick={() => void run({ action: 'lock' })}>
-          Lock
-        </button>
-        <button
-          className="secondary"
-          disabled={busy || screen.offline}
-          onClick={() => setChange(true)}
-        >
-          Change password
-        </button>
-      </section>
+      <Workbench
+        key={screen.profile.membershipId}
+        local={local}
+        session={screen}
+        company={company}
+        busy={busy}
+        run={run}
+        change={() => setChange(true)}
+      />
     )
   }
   return (

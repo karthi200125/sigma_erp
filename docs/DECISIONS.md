@@ -136,3 +136,7 @@ Phase 2.6.1B authorizes an explicit [developer-only launcher](LOCAL_LAB.md) for 
 ## Phase 2.6.2 - Desktop user policy
 
 Approved [desktop authentication policy](DESKTOP_AUTH.md) requires online initial and temporary credentials, separate offline user proof bounded by seven days and signed licenses, minute and reconnect checks, 15-minute access and idle windows, OS locking, seven-day maximum sessions and one user per installation across multiple authorized devices.
+
+## Phase 3.1A - Permanent desktop frame
+
+Implement the approved screenshot before Phase 2.6.3. Use its twelve modules, compact geometry, neutral panels and solid green strip across the desktop. Retain the shared logo, tokens, Inter and Lucide. The HTML supplies component patterns only. Permit no fabricated transactions or status values. See [the standard](DESIGN_SYSTEM.md).
