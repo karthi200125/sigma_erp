@@ -92,7 +92,7 @@ Set-Location E:\saree_erp
 .\scripts\local-lab.ps1 -Name mill -Action resume -Build
 ```
 
-Use the same command without -Build on subsequent starts. Resume refuses missing profiles. Do not reset, revoke or enter another activation code for a transport interruption. A lost response reuses the protected request and installation identity. A concurrent startup observes the existing request. Authorization failures, recovery requirements and missing files remain restricted.
+Use the same command without -Build on subsequent starts. The launcher checks desktop and shared package inputs and rebuilds the separate lab bundle on changes. Close the old desktop normally before resuming. Ctrl+0 resets zoom, Ctrl+= or keypad Plus increases zoom and Ctrl+Minus decreases it. Appearance also provides buttons. Resume refuses missing profiles. Do not reset, revoke or enter another activation code for a transport interruption. A lost response reuses the protected request and installation identity. A concurrent startup observes the existing request. Authorization failures, recovery requirements and missing files remain restricted.
 
 In another PowerShell window run the logs command above. It reports saved file presence and checks the stored loopback API port directly with a bounded health request. A healthy endpoint alone does not prove readiness. During setup follow setup.log for request outcomes, elapsed milliseconds, online or cached state, the setup reference, each confirmed step and READY. A disconnected pipe or timeout keeps the checkpoint for a verified retry. Logs omit credentials, codes, payloads and company details. Share only the failing step and support reference.
 

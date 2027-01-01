@@ -118,6 +118,26 @@ export async function exercise({ backend, credentials, service, args, env, play,
   }
   try {
     await launch()
+    await page.getByLabel('Activation code').waitFor()
+    const checkZoom = async (key, expected) => {
+      await page.keyboard.press('Control+' + key)
+      await page.waitForFunction(
+        (percent) =>
+          document.querySelector('.appearance-trigger')?.textContent?.includes(percent + '%'),
+        expected,
+        { timeout: 15000 },
+      )
+      assert.equal(
+        await app.evaluate(({ BrowserWindow }) =>
+          Math.round(BrowserWindow.getAllWindows()[0].webContents.getZoomFactor() * 100),
+        ),
+        expected,
+      )
+    }
+    await checkZoom('-', 90)
+    await checkZoom('=', 100)
+    await checkZoom('Shift+Equal', 110)
+    await checkZoom('0', 100)
     // Lose exactly one successful response after a real commit. No fabricated API results.
     await app.evaluate(() => {
       const originalFetch = globalThis.fetch

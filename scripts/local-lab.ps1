@@ -60,9 +60,21 @@ try {
     pnpm --filter @saree/admin build
     if ($LASTEXITCODE) { throw 'Admin build failed' }
  }
- if ($Build -or !(Test-Path apps/desktop/.data/lab/main/index.js)) {
+ # The normal desktop build writes out/, while the lab runs .data/lab/.
+ # Never launch a stale or partially built copy after source updates.
+ $labOutput = 'apps/desktop/.data/lab'
+ $stamp = Join-Path $labOutput 'inputs.sha256'
+ $fingerprint = node scripts/lab-desktop-inputs.mjs
+ if ($LASTEXITCODE -or !$fingerprint) { throw 'Cannot check desktop build inputs' }
+ $current = (Test-Path -LiteralPath $stamp) -and ((Get-Content -LiteralPath $stamp -Raw).Trim() -eq $fingerprint)
+ foreach ($entry in 'main/index.js','preload/index.cjs','renderer/index.html') {
+   if (!(Test-Path -LiteralPath (Join-Path $labOutput $entry) -PathType Leaf)) { $current = $false }
+ }
+ if ($Build -or !$current) {
+    Write-Host 'Building current Sigma ERP desktop for the LOCAL lab'
     pnpm --filter @saree/desktop exec electron-vite build --config electron.lab.config.ts --outDir .data/lab
     if ($LASTEXITCODE) { throw 'Desktop build failed' }
+    Set-Content -LiteralPath $stamp -Value $fingerprint -Encoding Ascii
  }
  if ($Action -eq 'verify') { $Name = 'verify-' + [guid]::NewGuid().ToString('N').Substring(0,12) }
  # Keep interactive console selection outside the Node host. Only startup and exit use stdout.
