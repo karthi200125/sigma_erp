@@ -65,11 +65,12 @@
     color: var(--placeholder);
   }
   .control {
+    border-color: var(--buttonBorder);
     padding-inline: var(--space);
     font-weight: 500;
   }
   .control:hover {
-    background: var(--background);
+    background: var(--buttonHover);
   }
   .control.primary {
     color: var(--surface);
@@ -495,12 +496,12 @@
   .field {
     border-color: var(--controlBorder);
   }
-  .control:hover:enabled,
+  .control:not(.primary):hover:enabled,
   .profile > button:hover {
     border-color: var(--controlBorder);
   }
   .control:active:enabled {
-    box-shadow: inset 0 0 0 1px var(--moduleGreen);
+    box-shadow: inset 0 0 0 1px var(--primary);
   }
   .control:disabled,
   .flyout button:disabled {

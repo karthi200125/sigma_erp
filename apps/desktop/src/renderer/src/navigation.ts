@@ -1,5 +1,5 @@
 import { registry, discover, type Feature } from '@saree/api-contracts/knowledge'
-import type { UserAccess } from '@saree/api-contracts/devices'
+import { managesUsers, type UserAccess } from '@saree/api-contracts/devices'
 import {
   LayoutDashboard,
   BookUser,
@@ -18,6 +18,13 @@ import {
 
 type Group = [label: string, pages: string[]]
 type Module = [title: string, icon: LucideIcon, alias: string, ...groups: Group[]]
+export const managementPages = [
+  'User Management',
+  'Access & Permissions',
+  'Role Templates',
+  'Sessions & Devices',
+  'Activity Logs',
+]
 const modules: Module[] = [
   [
     'Home',
@@ -72,15 +79,20 @@ const modules: Module[] = [
     'Settings',
     SlidersHorizontal,
     'அமைப்புகள்',
-    ['Settings', ['Account', 'Company', 'Users and Roles']],
+    ['Settings', ['Account', 'Company']],
+    ['People & access', managementPages],
   ],
 ]
-const slug = (s: string) => s.toLowerCase().replaceAll(' ', '-')
+const slug = (s: string) => s.toLowerCase().replaceAll('&', 'and').replaceAll(' ', '-')
 const grants: Record<string, string> = {
   'Owner Dashboard': 'COMPANY_OWNER',
   Workspace: 'member',
   Company: 'branches.read',
-  'Users and Roles': 'employees.read',
+  'User Management': 'employees.read',
+  'Access & Permissions': 'roles.manage',
+  'Role Templates': 'roles.manage',
+  'Sessions & Devices': 'employees.read',
+  'Activity Logs': 'COMPANY_OWNER',
   Account: 'member',
   Alerts: 'member',
   'Recent Activity': 'member',
@@ -98,11 +110,19 @@ const sections = modules.map(([label, icon, alias, ...groups]) => ({
         route: '/' + slug(label) + '/' + slug(name),
         aliases: { en: [label, name], ta: [alias] },
         permission: grants[name] ?? 'COMPANY_OWNER',
-        help: 'docs/DESIGN_SYSTEM.md',
-        actions: [],
+        help: managementPages.includes(name) ? 'docs/USER_MANAGEMENT.md' : 'docs/DESIGN_SYSTEM.md',
+        actions: (name === 'User Management'
+          ? ['employees.create', 'employees.update']
+          : name === 'Sessions & Devices'
+            ? ['employees.update']
+            : grants[name] === 'roles.manage'
+              ? ['roles.manage']
+              : []
+        ).map((permission) => ({ id: permission, permission, freshMfa: false })),
         errors: ['RESTRICTED'],
         steps: ['Open ' + label, 'Select ' + name],
-        availability: name === 'Account' ? 'enabled' : 'controlled',
+        availability:
+          name === 'Account' || managementPages.includes(name) ? 'enabled' : 'controlled',
       })),
     ),
   })),
@@ -111,11 +131,12 @@ export function navigation(user: UserAccess) {
   const owner = user.roles.includes('COMPANY_OWNER')
   const allowed = (item: Feature) =>
     user.branches.some((b) => b.id === user.branchId) &&
+    (!managementPages.includes(item.title) || managesUsers(user)) &&
     (item.permission === 'member'
       ? item.title !== 'Workspace' || !owner
       : item.permission === 'COMPANY_OWNER'
         ? owner
-        : user.permissions.includes(item.permission))
+        : owner || user.permissions.includes(item.permission))
   const visible = sections
     .map((section) => ({
       ...section,

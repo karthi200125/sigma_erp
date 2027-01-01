@@ -1,3 +1,4 @@
+import { checkDirectory, checkDelegate, checkTermination } from './directory.mjs'
 import { devices, serverEnrollments } from '@saree/db-postgres'
 import { createConnection } from 'node:net'
 import { once } from 'node:events'
@@ -180,6 +181,7 @@ export async function exercise({ backend, credentials, service, args, env, play,
     }
     await login('owner@example.org', password)
     await page.getByRole('navigation', { name: 'Modules' }).waitFor()
+    const adminPassword = await checkDirectory(page, employee, backend.db, password)
     const readId = async () =>
       (await backend.db.select({ id: serverEnrollments.databaseId }).from(serverEnrollments))[0].id
     const original = await readId()
@@ -198,6 +200,7 @@ export async function exercise({ backend, credentials, service, args, env, play,
     await page.getByRole('button', { name: 'User profile' }).click()
     await page.getByText('Sign out').click()
     await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+    await checkDelegate(page, login, adminPassword, employee)
     await login('operator', temporaryPassword)
     await page.getByRole('heading', { name: 'Change password' }).waitFor()
     const newPassword = secret()
@@ -208,6 +211,10 @@ export async function exercise({ backend, credentials, service, args, env, play,
     await page.getByText('Password saved. Sign in to continue.').waitFor()
     await login('operator', newPassword)
     await page.getByRole('navigation', { name: 'Modules' }).waitFor()
+    assert.equal(
+      (await page.evaluate(() => window.desktop.user({ action: 'manage' }))).error,
+      'forbidden',
+    )
     await page.getByRole('button', { name: 'User profile' }).click()
     await page.getByText('Sign out').click()
     const send = backend.send
@@ -224,6 +231,7 @@ export async function exercise({ backend, credentials, service, args, env, play,
     } finally {
       backend.send = send
     }
+    await checkTermination(page, login, password, employee)
     assert.equal(await readId(), original)
     assert(await service.check())
     const [{ deviceId }] = await backend.db.select({ deviceId: devices.id }).from(devices)

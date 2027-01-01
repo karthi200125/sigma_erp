@@ -1,0 +1,33 @@
+# Company access in Settings
+
+Phase 2.6.3 uses the existing desktop session and operating branch. Open Settings and choose a page under People & access. These tools require an online response. Subscription read-only mode prevents changes.
+
+## User Management
+
+Search names and company usernames and filter by role or status. Create a user with a full name and unique username. The account starts in the operating branch with no added permissions. The account and the temporary password are created together. Share that password privately. Closing the receipt discards it. If the response was lost, reload and reset the password for the existing account. The employee must change it online before opening the workspace.
+
+Only an owner can appoint or remove administrators. Owner accounts, platform accounts, shared identities and banned accounts are protected here. The owner can delegate staff administration to an administrator using View users and sessions plus Create staff, Edit staff or Manage permissions and templates. Administrators cannot manage themselves or other administrators. Staff cannot open these pages even with an old administrative grant. Limit checks include existing reservations. Deactivate preserves history and releases the seat.
+
+## Access & Permissions
+
+Select an account and optionally one live template. Modules & Pages controls View. Actions require the matching View. Individual Deny wins over Allow and inheritance. Removing an override restores inheritance. Existing branch roles apply only at their assigned branch. Select active branches and optionally restrict sign-in to specific authorized devices. An empty device list still requires valid registration. Only owners see device inventory. Delegated administrators cannot edit device-restricted users. A new permission must enter the shared registry, validation and database constraints, include an enforcement point and dependency tests, and default to denied. Future field, financial, mobile, printing and export capabilities remain unavailable.
+
+## Role Templates
+
+Create, edit, duplicate or delete job templates independently of protected account roles. Assign from Access & Permissions. Updates change all assigned users and revoke their sessions. Remove assignments before deletion. Only owners can change templates assigned to administrators. Templates that include user management rights cannot be assigned to staff.
+
+## Sessions & Devices
+
+Review unexpired desktop sessions and Main Server grant references. Last reported use is historical. A local grant may remain after its interactive session ends. Terminate one eligible session or use Force logout on the user to revoke all of their membership sessions. A disconnected Main Server learns about remote changes at its next successful check or authorization expiry. Neither operation revokes the device registration.
+
+## Activity Logs
+
+Owners can inspect the latest 100 company account and desktop security events. Use a non-sensitive reason for each change. Never enter credentials in a reason. Passwords and bearer tokens are excluded from audit payloads.
+
+## Verification and rollout
+
+Run `./scripts/local-lab.ps1 -Action verify` in Windows PowerShell from the repository root. The isolated lab uses a separate disposable profile. To reopen an existing lab after closing it normally use `./scripts/local-lab.ps1 -Name mill -Action resume`. The lab applies pending migrations to its own PGlite database at startup. No hosted migration is authorized.
+
+Migration 0012 adds member_access with membership and template foreign keys scoped to the company. Job templates reuse roles and role_permissions. Existing accounts without overrides keep their existing role assignments. Hosted databases without this table retain prior sign-in support and reject directory operations. Approve and test migration separately before hosted rollout.
+
+The existing device user API accepts a manage action through the authenticated device or Main Server channel. The company lock serializes changes with membership commands. A directory version binds the saved draft to the read state. If the version changes, the server refuses to overwrite. Review the draft before using Reload, which discards local edits. Confirm with a reason. The most recent online password verification for the same session must be less than five minutes old. Refreshing a token does not renew this window.

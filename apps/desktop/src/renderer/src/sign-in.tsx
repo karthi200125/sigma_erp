@@ -95,17 +95,7 @@ export function SignIn({
     }
   }, [])
   if (!screen) return <p role="status">Checking saved session...</p>
-  if (screen.state === 'temporary')
-    return (
-      <section className="owner">
-        <h1>Temporary password</h1>
-        <p>Share this privately with the employee. It is shown once. They must change it online.</p>
-        <code style={{ overflowWrap: 'anywhere' }}>{screen.password}</code>
-        <button disabled={busy} onClick={() => void run({ action: 'status' })}>
-          Done
-        </button>
-      </section>
-    )
+  if (screen.state === 'management') return null
   if (screen.state === 'signedIn' && !change) {
     return (
       <Workbench

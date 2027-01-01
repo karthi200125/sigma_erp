@@ -91,9 +91,7 @@ test('Main Server bounds disconnected sign-in by signed peer, branch, password, 
     blocked = false
     const next = await send(login)
     if (next.state !== 'verified' || !next.offline) throw Error('OFFLINE')
-    expect(
-      (await send({ action: 'temporary', username: 'staff', reason: 'Testing' }, next.keys)).state,
-    ).toBe('onlineRequired')
+    expect((await send({ action: 'manage' }, next.keys)).state).toBe('management')
     now += idleDuration
     expect((await send({ action: 'status' }, next.keys)).state).toBe('locked')
     online = revoked = true

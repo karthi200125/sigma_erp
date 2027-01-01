@@ -17,7 +17,9 @@ import { AppearanceButton } from './display'
 import { SigmaLogo } from '@saree/ui-desktop'
 import type { DesktopAction, UserScreen } from '@saree/api-contracts/devices'
 import { navigation } from './navigation'
-import { Page, Button, Field, Panel, DataTable, Dialog } from './patterns'
+import { DirectoryPage } from './directory'
+import { managementPages } from './navigation'
+import { Page, Button, Field, Panel, DataTable } from './patterns'
 import { DashboardPreview } from './dashboard'
 
 type Session = Extract<UserScreen, { state: 'signedIn' }>
@@ -160,7 +162,7 @@ function Profile({
           {role === 'Owner' && p.permissions.includes('employees.update') && !p.readOnly && (
             <button disabled={session.offline || busy} onClick={reset}>
               <KeyRound />
-              Employee password
+              User Management
             </button>
           )}
           <button disabled={busy} onClick={() => run({ action: 'lock' })}>
@@ -243,7 +245,7 @@ export function Workbench(props: Props) {
       ?.querySelector('[aria-current]')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [path])
-  const [reset, setReset] = useState(false)
+  const [selectedMember, pick] = useState('')
   const page = menu.resolve(path) ?? menu.visible[0]?.groups[0]?.pages[0]
   const section = menu.visible.find((s) => s.groups.some((g) => g.pages.includes(page!)))
   if (!page || !section)
@@ -274,6 +276,20 @@ export function Workbench(props: Props) {
       <p className="empty">{page.title} is not implemented yet.</p>
     </Panel>
   )
+  if (managementPages.includes(page.title))
+    content = (
+      <DirectoryPage
+        page={page.title}
+        user={session.profile}
+        offline={session.offline}
+        selected={selectedMember}
+        pick={pick}
+        configure={(id) => {
+          pick(id)
+          go('/settings/access-and-permissions')
+        }}
+      />
+    )
   if (overview) content = <DashboardPreview />
   if (page.id === 'settings.account' || page.id === 'home.workspace')
     content = <Account session={session} />
@@ -340,7 +356,7 @@ export function Workbench(props: Props) {
               </section>
             ))}
           </nav>
-          <Profile {...props} go={go} reset={() => setReset(true)} />
+          <Profile {...props} go={go} reset={() => go('/settings/user-management')} />
         </aside>
         <Page
           key={page.id}
@@ -356,34 +372,6 @@ export function Workbench(props: Props) {
         </Page>
       </div>
       <Status {...props} />
-      {reset && (
-        <Dialog title="Issue temporary employee password" close={() => setReset(false)}>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              const data = new FormData(e.currentTarget)
-              run({
-                action: 'temporary',
-                username: String(data.get('username')),
-                reason: String(data.get('reason')),
-              })
-            }}
-          >
-            <label>
-              Employee username
-              <Field name="username" required maxLength={128} />
-            </label>
-            <label>
-              Reason
-              <Field name="reason" required maxLength={300} />
-            </label>
-            <p>This replaces the employee's password and ends their sessions.</p>
-            <Button type="submit" className="primary" disabled={busy || session.offline}>
-              Confirm password reset
-            </Button>
-          </form>
-        </Dialog>
-      )}
     </div>,
     document.body,
   )

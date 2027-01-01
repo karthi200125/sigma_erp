@@ -81,9 +81,11 @@ export const densitySizes = {
 
 export const desktopTheme = {
   ...theme,
-  primary: '#087B37',
-  primaryHover: '#166534',
-  primarySoft: '#E4F0E8',
+  primary: '#2c2c2c',
+  primaryHover: '#1a1a1a',
+  primarySoft: '#efefef',
+  buttonBorder: '#dedede',
+  buttonHover: '#f5f5f5',
   background: '#F0F4F2',
   surface: '#FFFFFF',
   text: '#1F2937',

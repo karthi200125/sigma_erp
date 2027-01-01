@@ -31,3 +31,7 @@ Run from the repository root with the same Windows account. Close the desktop no
 2. Use a separate disposable company for employee tests. Assign an employee to the operating branch in Super Admin. Issue a temporary password. Use the company username and temporary password, change online and sign in again. Check another branch and incorrect credentials are refused.
 3. Test force logout and password reset on disposable accounts. Wait for the next authorization check. Lock Windows, suspend, and leave idle separately. Verify the old workspace cannot be opened without a password.
 4. A laptop lab hosts its own API. Turning off Wi-Fi does not simulate losing that API. Test disconnected authentication with an isolated transport fixture. For a physical LAN test use a controlled enrolled service and a paired workstation, disconnect only the upstream network, then reconnect and check revocation. Do not enable hosted provisioning for these checks.
+
+## Company access administration
+
+[Settings and user administration](USER_MANAGEMENT.md) uses the same company session, branch and device checks. The old standalone temporary password action is replaced by a checked directory mutation. Changes invalidate affected grants. Reconnect or expiry remains the enforcement boundary for disconnected servers.

@@ -192,7 +192,7 @@ body {
     margin-top: var(--small);
     background: var(--surface);
     color: var(--primary);
-    border: 1px solid var(--border);
+    border: 1px solid var(--buttonBorder);
   }
   button.secondary:hover:enabled {
     background: var(--primarySoft);

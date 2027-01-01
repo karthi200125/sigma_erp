@@ -104,17 +104,17 @@ async function verifyWorkspace(db: DB) {
     .insert(s.membershipRoles)
     .values({ companyId, membershipId: ownerMember, roleId: ownerRole })
   await db.insert(s.branchRoles).values({ companyId, membershipId, roleId, branchId })
-  await db.insert(s.permissions).values({ key: 'employees.read' }).onConflictDoNothing()
-  await db.insert(s.rolePermissions).values({ companyId, roleId, permissionKey: 'employees.read' })
+  await db.insert(s.permissions).values({ key: 'branches.read' }).onConflictDoNothing()
+  await db.insert(s.rolePermissions).values({ companyId, roleId, permissionKey: 'branches.read' })
   await db.insert(s.employees).values({ companyId, membershipId, username: 'staff', passwordHash })
   const app = createApp(() => db)
   const mutate = '/api/v1/auth/write/:companyId/:branchId'
-  const guard = tenant('branch', { permission: 'employees.read' })
+  const guard = tenant('branch', { permission: 'branches.read' })
   app.post(mutate, authenticated(), guard, (c) => c.json(true))
   app.post(
     '/api/v1/auth/export/:companyId/:branchId',
     authenticated(),
-    tenant('branch', { permission: 'employees.read' }, 'export'),
+    tenant('branch', { permission: 'branches.read' }, 'export'),
     (c) => c.json(true),
   )
   app.get('/api/v1/auth/admin', authenticated(), superAdmin('companies.create'), (c) =>
@@ -129,7 +129,7 @@ async function verifyWorkspace(db: DB) {
   app.get(
     '/api/v1/auth/read/:companyId/:branchId',
     authenticated(),
-    tenant('branch', { permission: 'employees.read' }),
+    tenant('branch', { permission: 'branches.read' }),
     (c) => c.json(true),
   )
   app.get(
@@ -202,7 +202,7 @@ async function verifyWorkspace(db: DB) {
     const visible = await db
       .select()
       .from(s.branches)
-      .where(s.authorizedBranch(userId, { companyId, branchId }, 'employees.read'))
+      .where(s.authorizedBranch(userId, { companyId, branchId }, 'branches.read'))
     expect(visible).toHaveLength(readStatus === 200 ? 1 : 0)
     expect((await call(read, undefined, staff.accessToken)).status).toBe(readStatus)
     expect((await call('write/' + companyId + '/' + branchId, {}, staff.accessToken)).status).toBe(

@@ -52,3 +52,30 @@ export const deviceManagers = {
   portal: 'COMPANY_OWNER',
   desktop: ['COMPANY_OWNER', 'COMPANY_ADMIN'],
 } as const
+
+export const administrative = (key: string) =>
+  key.startsWith('employees.') || key === 'roles.manage'
+export function effectivePermissions(
+  base: string[],
+  allow: string[],
+  deny: string[],
+  administrator: boolean,
+) {
+  const selected = companyPermissions.filter(
+    (k) =>
+      (base.includes(k) || allow.includes(k)) &&
+      !deny.includes(k) &&
+      (!administrative(k) || administrator),
+  )
+  return selected.filter(
+    (k) =>
+      k.endsWith('.read') ||
+      selected.includes(administrative(k) ? 'employees.read' : 'branches.read'),
+  )
+}
+export function managesUsers(user: { roles: string[]; permissions: string[] }) {
+  return (
+    user.roles.includes('COMPANY_OWNER') ||
+    (user.roles.includes('COMPANY_ADMIN') && user.permissions.includes('employees.read'))
+  )
+}

@@ -140,3 +140,7 @@ Approved [desktop authentication policy](DESKTOP_AUTH.md) requires online initia
 ## Phase 3.1A - Permanent desktop frame
 
 Implement the approved screenshot before Phase 2.6.3. Use its twelve modules, compact geometry, neutral panels and solid green strip across the desktop. Retain the shared logo, tokens, Inter and Lucide. The HTML supplies component patterns only. Permit no fabricated transactions or status values. See [the standard](DESIGN_SYSTEM.md).
+
+## Phase 2.6.3 - Company administration
+
+Use the [approved company access model](USER_MANAGEMENT.md). New staff and administrators start in the current branch with no additional grants. Reserve administrator appointments, inventory and activity history for owners. Limit delegates to staff within their branch and grant scope. Require a reason and a session-bound online password check within five minutes. Use one live job template with individual overrides and deny precedence. Retain existing bounded offline expiry.

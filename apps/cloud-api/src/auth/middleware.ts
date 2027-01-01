@@ -1,3 +1,4 @@
+import { resolvePolicy } from './policy'
 import { createMiddleware } from 'hono/factory'
 import type { Context } from 'hono'
 import { and, eq, inArray, notInArray, sql } from 'drizzle-orm'
@@ -138,7 +139,7 @@ export const tenant = (
         )
       if (!assignment) return denied()
     }
-    if (requirement) {
+    if (requirement || bound) {
       const read = (source: typeof membershipRoles | typeof branchRoles) =>
         db
           .select({ role: roles.key, permission: rights.permissionKey })
@@ -156,7 +157,15 @@ export const tenant = (
           )
       const grants = await read(membershipRoles)
       if (branchId) grants.push(...(await read(branchRoles)))
-      if (!hasGrant(grants, requirement)) return denied()
+      const permissions = await resolvePolicy(db, companyId, member.id, grants)
+      if (
+        !permissions ||
+        (requirement &&
+          ('permission' in requirement
+            ? !permissions.includes(requirement.permission)
+            : !hasGrant(grants, requirement)))
+      )
+        return denied()
     }
     c.set('tenant', { companyId, membershipId: member.id, branchId })
     await next()

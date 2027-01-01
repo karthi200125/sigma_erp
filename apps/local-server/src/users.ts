@@ -3,6 +3,7 @@ import { promisify } from 'node:util'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { z } from 'zod'
 import {
+  managesUsers,
   accessDuration,
   idleDuration,
   userDuration,
@@ -252,17 +253,29 @@ export function localUsers(
         return { state: 'locked' }
       }
       if (input.action === 'activity') session.active = now
+      if (
+        input.action === 'manage' &&
+        (grant.principal.change ||
+          !managesUsers(grant.principal.access) ||
+          (grant.principal.access.readOnly && input.change))
+      )
+        return { state: 'management', error: 'forbidden' }
       const result = await online(server, client, input, grant.id)
       if (!result) {
-        if (grant.principal.change || input.action === 'temporary' || input.action === 'password')
+        if (grant.principal.change || input.action === 'manage' || input.action === 'password')
           return { state: 'onlineRequired' }
         offline = true
-      } else if (result.state === 'temporary') {
-        remove(
-          d,
-          (g) => g.identifier === digest(input.action === 'temporary' ? input.username : ''),
-        )
-        save(d)
+      } else if (result.state === 'management') {
+        if (input.action !== 'manage') return { state: 'denied' }
+        if (result.invalidate?.length) {
+          const op = input.change?.operation
+          remove(d, (g) =>
+            op?.kind === 'terminate'
+              ? g.id === op.session
+              : !!result.invalidate?.includes(g.principal.access.membershipId),
+          )
+          save(d)
+        }
         return result
       } else if (result.state !== 'grant') {
         if (['expired', 'denied', 'changed'].includes(result.state)) {

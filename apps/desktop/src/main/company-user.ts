@@ -152,7 +152,7 @@ export function companyUser(
     queue = job.then((s) => {
       if (version !== epoch) return
       if (background && JSON.stringify(s) !== lastScreen) publish(s)
-      if (!background) lastScreen = s.state === 'temporary' ? '' : JSON.stringify(s)
+      if (!background && s.state !== 'management') lastScreen = JSON.stringify(s)
     })
     return job.then((answer): UserScreen => (version === epoch ? answer : { state: 'locked' }))
   }

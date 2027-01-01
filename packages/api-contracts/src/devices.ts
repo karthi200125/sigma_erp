@@ -207,3 +207,5 @@ export const ownerResponse = z.discriminatedUnion('state', [
   z.strictObject({ state: z.literal('verified'), name: z.string(), email: z.string() }),
 ])
 export type OwnerResponse = z.infer<typeof ownerResponse>
+
+export * from './directory'

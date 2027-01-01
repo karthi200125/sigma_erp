@@ -1,5 +1,5 @@
 import { and, eq, isNull, gt, sql } from 'drizzle-orm'
-import { digest, sessions, devices, employees, verifyPassword } from '@saree/db-postgres'
+import { digest, sessions, devices, verifyPassword } from '@saree/db-postgres'
 import {
   devicePaths,
   onlineRequest,
@@ -15,7 +15,8 @@ import { authenticate, identity, throttle, type Principal } from './store'
 import { issue, changePassword } from './sessions'
 import { companyAccess } from './company-access'
 import { event, type Run, type Tx } from '../admin/core'
-import { manageMember } from '../admin/members'
+import { manageDirectory } from './directory'
+import { managesUsers } from '@saree/permissions'
 import { passwordDerivation } from '../password-service'
 import { authorizeService } from '../devices/service'
 import { ready } from '../devices/setup'
@@ -97,6 +98,8 @@ export function registerDesktop(app: Hono<Env>, run: Run) {
     const ip = c.req.header('CF-Connecting-IP') ?? 'local'
     return run(c.env, async (db) => {
       const reply = (value: ServerAnswer) => c.json(serverAnswer.parse(value))
+      if (input.action === 'manage')
+        await db.execute(sql`select id from companies where id=${x.companyId} for update`)
       const site = await workspace(db, x, auth[2]!, c.env.SERVER_ENROLLMENT_ENABLED === 'true')
       if (!site) return reply({ state: 'denied' })
       if (input.action === 'login')
@@ -108,7 +111,7 @@ export function registerDesktop(app: Hono<Env>, run: Run) {
         return reply({ state: 'invalid' })
       }
       const grant = async (p: Principal) => {
-        const access = await companyAccess(db, site, p.account)
+        const access = await companyAccess(db, site, p.account, x.deviceId)
         if (!access) return
         return {
           access,
@@ -138,7 +141,7 @@ export function registerDesktop(app: Hono<Env>, run: Run) {
         )
         if (!(await verifyPassword(input.password, account?.hash ?? null, derive)) || !account)
           return deny()
-        const access = await companyAccess(db, site, account)
+        const access = await companyAccess(db, site, account, x.deviceId)
         if (!access) return deny()
         await db
           .update(sessions)
@@ -218,43 +221,10 @@ export function registerDesktop(app: Hono<Env>, run: Run) {
           state: (await changePassword(db, p, input.newPassword, derive)) ? 'changed' : 'expired',
         })
       }
-      if (input.action === 'temporary') {
-        if (
-          site.readOnly ||
-          principal.change ||
-          !principal.access.roles.includes('COMPANY_OWNER') ||
-          !principal.access.permissions.includes('employees.update')
-        )
-          return reply({ state: 'denied' })
-        const [emp] = await db
-          .select()
-          .from(employees)
-          .where(and(eq(employees.companyId, x.companyId), eq(employees.username, input.username)))
-        if (!emp) return reply({ state: 'denied' })
-        const result = await manageMember(
-          db,
-          {
-            action: 'member.access',
-            companyId: x.companyId,
-            id: emp.membershipId,
-            operation: 'TEMPORARY',
-          },
-          crypto.randomUUID(),
-          derive,
-        )
-        await event(
-          db,
-          'employee.temporary',
-          p.account.user.id,
-          emp.membershipId,
-          'success',
-          x.companyId,
-          crypto.randomUUID(),
-          input.reason,
-        )
-        if ('temporaryPassword' in result && result.temporaryPassword)
-          return reply({ state: 'temporary', password: result.temporaryPassword })
-        throw Error('RESET')
+      if (input.action === 'manage') {
+        if (principal.change || !managesUsers(principal.access) || (site.readOnly && input.change))
+          return reply({ state: 'management', error: 'forbidden' })
+        return reply(await manageDirectory(db, principal.access, p, input.change, derive))
       }
       if (x.server) return reply({ state: 'grant', grantId: p.session.id, principal })
       if (!keys || !refreshHash) return reply({ state: 'expired' })

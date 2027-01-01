@@ -204,3 +204,27 @@ export const rolePermissions = pgTable(
     index('role_permissions_reverse').on(t.permissionKey),
   ],
 )
+
+export const memberAccess = pgTable(
+  'member_access',
+  {
+    companyId: uuid('company_id').notNull(),
+    membershipId: uuid('membership_id').notNull(),
+    templateId: uuid('template_id'),
+    allowed: text('allowed').array().notNull(),
+    denied: text('denied').array().notNull(),
+    devices: uuid('devices').array().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.companyId, t.membershipId] }),
+    foreignKey({
+      columns: [t.companyId, t.membershipId],
+      foreignColumns: [companyMemberships.companyId, companyMemberships.id],
+    }),
+    foreignKey({
+      columns: [t.companyId, t.templateId],
+      foreignColumns: [roles.companyId, roles.id],
+    }),
+    index('member_template').on(t.companyId, t.templateId),
+  ],
+)

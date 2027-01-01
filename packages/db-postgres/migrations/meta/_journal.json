@@ -85,6 +85,13 @@
       "when": 1798599494072,
       "tag": "0011_recovery",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798800000000,
+      "tag": "0012_member_access",
+      "breakpoints": true
     }
   ]
 }

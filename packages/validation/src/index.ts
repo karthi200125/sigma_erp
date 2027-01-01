@@ -12,3 +12,10 @@ export type Health = z.infer<typeof healthSchema>
 
 export * from './auth'
 export * from './session'
+
+export {
+  companyPermissions,
+  administrative,
+  effectivePermissions,
+  managesUsers,
+} from '@saree/permissions'

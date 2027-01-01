@@ -1,0 +1,106 @@
+@scope (.erp .directory) {
+  fieldset {
+    display: grid;
+    min-width: 0;
+    gap: var(--space);
+    border: 0;
+    padding: 0;
+    margin: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tools,
+  .inline,
+  .checks label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--small);
+  }
+  .tools,
+  p,
+  code,
+  .checks {
+    padding: var(--small) var(--page);
+  }
+  .tools,
+  .checks,
+  p {
+    color: var(--secondary);
+  }
+  .tools {
+    padding-block: var(--space);
+  }
+  .inline {
+    flex-wrap: nowrap;
+    padding-block: var(--unit);
+  }
+  .tools > .field {
+    max-width: 18rem;
+  }
+  .grow {
+    flex: 1 1 auto;
+  }
+  label {
+    display: grid;
+    gap: var(--unit);
+    font-size: var(--caption);
+  }
+  select {
+    font: inherit;
+    color: var(--primary);
+    height: var(--input);
+    border-radius: var(--radius);
+    border: var(--rule);
+    background: var(--surface);
+    padding-inline: var(--small);
+    max-width: 100%;
+  }
+  select:disabled {
+    opacity: 0.65;
+  }
+  .tabs {
+    border-block: var(--rule);
+  }
+  .tabs button {
+    border-color: transparent;
+  }
+  .tabs [aria-pressed='true'] {
+    background: var(--primarySoft);
+    color: var(--primary);
+  }
+  .checks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: var(--space);
+  }
+  .checks label {
+    font-size: inherit;
+  }
+  input[type='checkbox'] {
+    width: var(--icon);
+    height: var(--icon);
+    accent-color: var(--primary);
+  }
+  form.tools {
+    align-items: end;
+  }
+  .details,
+  code {
+    display: block;
+    max-width: 23rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  code {
+    user-select: text;
+    background: var(--primarySoft);
+    border-radius: var(--radius);
+  }
+  [role='alert'] {
+    color: var(--danger);
+  }
+  dialog p,
+  dialog .tools {
+    padding-inline: 0;
+  }
+}

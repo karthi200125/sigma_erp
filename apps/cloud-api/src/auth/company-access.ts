@@ -1,10 +1,16 @@
+import { resolvePolicy } from './policy'
 import { sql } from 'drizzle-orm'
 import { userAccess } from '@saree/api-contracts/devices'
 import type { Account, Scope, DB } from './store'
 
 // Resolve company membership even for an owner whose email is valid in another tenant.
 // Branch permissions are always projected for the authenticated operating branch only.
-export async function companyAccess(db: DB, site: Scope & { readOnly: boolean }, account: Account) {
+export async function companyAccess(
+  db: DB,
+  site: Scope & { readOnly: boolean },
+  account: Account,
+  deviceId?: string,
+) {
   if (account.platform) return
   const { companyId, branchId } = site
   const userId = account.user.id
@@ -42,6 +48,8 @@ export async function companyAccess(db: DB, site: Scope & { readOnly: boolean },
  (r.key in ('COMPANY_OWNER','COMPANY_ADMIN') and exists(select 1 from membership_roles mr where mr.company_id=r.company_id and mr.role_id=r.id and mr.membership_id=${membershipId}))
  or (r.key not in ('COMPANY_OWNER','COMPANY_ADMIN') and exists(select 1 from branch_roles br where br.company_id=r.company_id and br.role_id=r.id and br.membership_id=${membershipId} and br.branch_id=${branchId})))`)
   const roles = [...new Set(grants.map((g) => g.role))].sort()
+  const permissions = await resolvePolicy(db, companyId, membershipId, grants, deviceId)
+  if (!permissions) return
   return userAccess.parse({
     userId,
     membershipId,
@@ -51,6 +59,6 @@ export async function companyAccess(db: DB, site: Scope & { readOnly: boolean },
     name: account.user.fullName,
     readOnly: site.readOnly,
     roles: roles.length ? roles : ['EMPLOYEE'],
-    permissions: [...new Set(grants.flatMap((g) => (g.permission ? [g.permission] : [])))].sort(),
+    permissions: permissions.sort(),
   })
 }

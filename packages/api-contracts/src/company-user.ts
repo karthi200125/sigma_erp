@@ -1,3 +1,4 @@
+import { management, managementResult, type ManagementResult } from './directory'
 import { z } from 'zod'
 import { loginSchema, changePasswordSchema } from '@saree/validation'
 
@@ -25,19 +26,11 @@ export const userAccess = z.strictObject({
 export type UserAccess = z.infer<typeof userAccess>
 
 export const desktopAction = z.discriminatedUnion('action', [
+  management,
   z.strictObject({
     action: z.literal('login'),
     identifier: z.string().trim().min(1).max(320),
     password: z.string().min(1).max(1024),
-  }),
-  z.strictObject({
-    action: z.literal('temporary'),
-    username: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .regex(/^[a-z0-9._-]{1,128}$/),
-    reason: z.string().trim().min(1).max(300),
   }),
   z.strictObject({ action: z.literal('password'), ...changePasswordSchema.shape }),
   z.strictObject({ action: z.enum(['status', 'logout', 'switch', 'lock', 'activity']) }),
@@ -53,7 +46,7 @@ export const desktopSync = z.enum([
   'Sync unavailable',
 ])
 export type UserScreen =
-  | { state: 'temporary'; password: string }
+  | ManagementResult
   | {
       state: 'signedIn'
       profile: UserAccess
@@ -95,6 +88,7 @@ export const who = z.strictObject({
 })
 export const authCommand = z.strictObject({ input: desktopAction, keys: sessionKeys.optional() })
 export const authAnswer = z.discriminatedUnion('state', [
+  managementResult,
   z.strictObject({
     state: z.literal('verified'),
     principal,
@@ -102,7 +96,7 @@ export const authAnswer = z.discriminatedUnion('state', [
     offline: z.boolean(),
     sync: desktopSync.optional(),
   }),
-  z.strictObject({ state: z.literal('temporary'), password: z.string().min(16) }),
+
   z.strictObject({
     state: z.enum([
       'invalid',
