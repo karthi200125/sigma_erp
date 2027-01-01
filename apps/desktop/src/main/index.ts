@@ -1,3 +1,4 @@
+import { appearance } from './appearance'
 import { companyUser } from './company-user'
 import { labInstaller, labLog, labUser } from './lab'
 declare const __SIGMA_LAB__: boolean
@@ -7,6 +8,7 @@ import {
   app,
   dialog,
   BrowserWindow,
+  Menu,
   net,
   powerMonitor,
   ipcMain,
@@ -41,6 +43,7 @@ if (
 app.setName('Sigma ERP')
 app.setAppUserModelId('com.saree.erp')
 let win: BrowserWindow | undefined
+let display: ReturnType<typeof appearance>
 function openWindow() {
   const window = new BrowserWindow({
     title: 'Sigma ERP',
@@ -60,6 +63,7 @@ function openWindow() {
     },
   })
   win = window
+  display = appearance(window.webContents, app.getPath('userData'))
   window.webContents.on('will-prevent-unload', (event) => {
     if (
       dialog.showMessageBoxSync(window, {
@@ -100,6 +104,11 @@ else {
     win?.focus()
   })
   void app.whenReady().then(() => {
+    Menu.setApplicationMenu(null)
+    ipcMain.handle('appearance:change', (event, action: unknown) => {
+      trusted(event)
+      return display(action)
+    })
     session.defaultSession.setPermissionRequestHandler((_wc, _p, answer) => answer(false))
     session.defaultSession.setPermissionCheckHandler(() => false)
     const publicKeys = app.isPackaged

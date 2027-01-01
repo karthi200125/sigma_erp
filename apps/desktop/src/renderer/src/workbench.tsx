@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import {
+  X,
   LayoutDashboard,
   FileText,
   ChevronsUpDown,
@@ -12,6 +13,7 @@ import {
   LogOut,
   UserRound,
 } from 'lucide-react'
+import { AppearanceButton } from './display'
 import { SigmaLogo } from '@saree/ui-desktop'
 import type { DesktopAction, UserScreen } from '@saree/api-contracts/devices'
 import { navigation } from './navigation'
@@ -150,6 +152,7 @@ function Profile({
             <UserRound />
             Account
           </button>
+          <AppearanceButton />
           <button disabled={session.offline || busy} onClick={change}>
             <KeyRound />
             Change password
@@ -193,10 +196,11 @@ function Status({ session, local, company }: Props) {
           {session.sync ?? 'Sync unavailable'}
         </span>
       )}
-      <span>
+      <span className="workspace-name">
         {company}, {branch?.name}
       </span>
       {version && <span>Version {version}</span>}
+      <AppearanceButton compact />
     </footer>
   )
 }
@@ -226,6 +230,13 @@ export function Workbench(props: Props) {
   const { session, busy, run } = props
   const menu = useMemo(() => navigation(session.profile), [session.profile])
   const [path, select] = useState('')
+  const [collapsed, collapse] = useState(() => matchMedia('(max-width: 760px)').matches)
+  useEffect(() => {
+    const media = matchMedia('(max-width: 760px)')
+    const update = () => collapse(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
   const rail = useRef<HTMLElement>(null)
   useEffect(() => {
     rail.current
@@ -238,7 +249,10 @@ export function Workbench(props: Props) {
   if (!page || !section)
     return <button onClick={() => run({ action: 'logout' })}>Access unavailable. Sign out</button>
   const go = (route: string) => {
-    if (menu.resolve(route)) select(route)
+    if (menu.resolve(route)) {
+      select(route)
+      if (matchMedia('(max-width: 760px)').matches) collapse(true)
+    }
   }
   const home = () => go(section.groups[0]!.pages[0]!.route)
   const overview = page.id === 'home.owner-dashboard'
@@ -290,7 +304,25 @@ export function Workbench(props: Props) {
         </nav>
       </header>
       <div className="work-area">
-        <aside>
+        <aside
+          hidden={collapsed}
+          id="sidebar"
+          onKeyDown={(e) => {
+            if (
+              e.key === 'Escape' &&
+              !e.defaultPrevented &&
+              matchMedia('(max-width:760px)').matches
+            )
+              collapse(true)
+          }}
+        >
+          <button
+            className="close-sidebar"
+            aria-label="Close sidebar"
+            onClick={() => collapse(true)}
+          >
+            <X />
+          </button>
           <nav aria-label="Pages">
             {section.groups.map((group) => (
               <section key={group.title}>
@@ -312,6 +344,8 @@ export function Workbench(props: Props) {
         </aside>
         <Page
           key={page.id}
+          collapsed={collapsed}
+          toggle={() => collapse(!collapsed)}
           title={page.title}
           moduleName={section.label}
           home={home}

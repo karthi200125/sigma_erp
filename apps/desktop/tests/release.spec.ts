@@ -112,6 +112,7 @@ test('only a clean revoked pre-provisioning profile can switch companies', async
     await page.getByText('Continue Setup').click()
     await expect(page.getByText('Resume Setup')).toBeVisible({ timeout: 30000 })
     const change = () => page.getByRole('button', { name: 'Change Registration' }).click()
+    await page.evaluate(() => window.desktop.appearance('compact'))
     const witness = join(dir, 'pending.sqlite')
     await writeFile(witness, 'unsynced')
     await change()

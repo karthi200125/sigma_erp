@@ -1,6 +1,14 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { LanStatus, DesktopBridge, Progress, Screen } from '../bridge'
 const desktop: DesktopBridge = {
+  appearance: (action) => ipcRenderer.invoke('appearance:change', action),
+  onAppearance(fn) {
+    const handler = (_: Electron.IpcRendererEvent, state: Parameters<typeof fn>[0]) => fn(state)
+    ipcRenderer.on('appearance:changed', handler)
+    return () => {
+      ipcRenderer.removeListener('appearance:changed', handler)
+    }
+  },
   user: (input) => ipcRenderer.invoke('user:action', input),
   onUser(listener) {
     const handler = (_: Electron.IpcRendererEvent, screen: Parameters<typeof listener>[0]) =>

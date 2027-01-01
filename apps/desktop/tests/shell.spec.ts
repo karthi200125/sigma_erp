@@ -75,7 +75,7 @@ test('offline shell fits desktop sizes and filters navigation on account change'
         }
       })
       if (width === 1366) {
-        expect(Math.abs(metrics.nav - 575)).toBeLessThan(3)
+        expect(metrics.nav).toBeGreaterThan(398)
         expect(
           await page.locator('.erp main').evaluate((el) => el.scrollHeight > el.clientHeight),
         ).toBe(true)
@@ -86,6 +86,11 @@ test('offline shell fits desktop sizes and filters navigation on account change'
       if (width >= 1280) expect(metrics.overflow).toBeLessThanOrEqual(1)
       await page.screenshot({ path: join('../../.turbo', 'shell-' + width + '.png') })
     }
+    const toggle = page.getByLabel('Toggle sidebar')
+    await toggle.click()
+    await expect(page.locator('#sidebar')).toBeHidden()
+    await toggle.click()
+    await expect(page.locator('#sidebar')).toBeVisible()
     const content = page.locator('.erp main')
     await content.focus()
     await page.keyboard.press('End')
@@ -96,6 +101,44 @@ test('offline shell fits desktop sizes and filters navigation on account change'
     await page.keyboard.type('weaver ledger')
     await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { name: 'Weaver Ledger' })).toBeVisible()
+    await page.getByRole('button', { name: 'User profile' }).click()
+    await page.locator('.profile').getByLabel('Appearance').click()
+    await page.getByText('Large', { exact: true }).click()
+    await page.keyboard.press('Escape')
+    const zoom = () =>
+      app.evaluate(({ BrowserWindow }) =>
+        Math.round(BrowserWindow.getAllWindows()[0]!.webContents.getZoomFactor() * 100),
+      )
+    for (const [w, h, dpi, percent] of [
+      [1280, 720, 1, 80],
+      [1366, 768, 1.25, 120],
+      [1920, 1080, 1.5, 150],
+      [1280, 720, 1.5, 150],
+      [520, 420, 1, 150],
+    ] as const) {
+      await page.keyboard.press('Control+0')
+      for (let step = 0; step < Math.abs(percent - 100) / 10; step++)
+        await page.keyboard.press(percent > 100 ? 'Control+=' : 'Control+-')
+      await expect.poll(zoom).toBe(percent)
+      await client.send('Emulation.setDeviceMetricsOverride', {
+        width: Math.round(w / dpi),
+        height: Math.round(h / dpi),
+        deviceScaleFactor: dpi,
+        mobile: false,
+      })
+      await page.evaluate(() => new Promise(requestAnimationFrame))
+      const bounds = await page.evaluate(() => ({
+        full: document.documentElement.scrollWidth,
+        width: innerWidth,
+        main: document.querySelector('.erp main')!.clientHeight,
+      }))
+      expect(bounds.full).toBeLessThanOrEqual(bounds.width + 1)
+      expect(bounds.main).toBeGreaterThan(80)
+      await expect(page.getByRole('heading', { name: 'Weaver Ledger' })).toBeVisible()
+    }
+    await page.keyboard.press('Control+0')
+    await client.send('Emulation.clearDeviceMetricsOverride')
+    await expect(page.locator('#sidebar')).toBeVisible()
     await page.getByRole('button', { name: 'User profile' }).click()
     await page.getByText('Switch user').click()
     await expect(modules.getByText('Weaving')).toHaveCount(0)

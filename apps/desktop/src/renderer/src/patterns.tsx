@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react'
-import { Bell, X, Ellipsis } from 'lucide-react'
+import { Bell, X, Ellipsis, PanelLeft } from 'lucide-react'
 import { Card } from '@saree/ui-desktop'
 
 export function Button({ className = '', ...props }: ComponentProps<'button'>) {
@@ -36,6 +36,8 @@ export function Dialog({
 export function Page({
   title,
   moduleName,
+  collapsed,
+  toggle,
   home,
   alerts,
   actions,
@@ -43,6 +45,8 @@ export function Page({
 }: {
   title: string
   moduleName: string
+  collapsed: boolean
+  toggle: () => void
   home: () => void
   alerts: () => void
   actions?: ReactNode
@@ -51,6 +55,14 @@ export function Page({
   return (
     <main tabIndex={0} aria-label={title}>
       <div className="page-heading">
+        <Button
+          aria-label="Toggle sidebar"
+          aria-controls="sidebar"
+          aria-expanded={!collapsed}
+          onClick={toggle}
+        >
+          <PanelLeft />
+        </Button>
         <h1>{title}</h1>
         <Button aria-label="Alerts" onClick={alerts}>
           <Bell />

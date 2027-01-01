@@ -60,7 +60,10 @@ export type LanStatus =
 export type OwnerStep =
   OwnerResponse | { state: 'offline' | 'restricted' | 'limited' | 'unavailable' }
 import type { DesktopAction, UserScreen } from '@saree/api-contracts/devices'
+import type { Appearance, AppearanceAction } from './appearance'
 export interface DesktopBridge {
+  appearance: (action: AppearanceAction) => Promise<Appearance>
+  onAppearance: (fn: (value: Appearance | null) => void) => () => void
   user: (action: DesktopAction) => Promise<UserScreen>
   onUser: (listener: (screen: UserScreen) => void) => () => void
   owner(request: OwnerAction): Promise<OwnerStep>

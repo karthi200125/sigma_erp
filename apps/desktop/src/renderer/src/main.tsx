@@ -1,3 +1,4 @@
+import { Display, AppearanceButton } from './display'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { Monitor } from 'lucide-react'
@@ -64,6 +65,7 @@ function App() {
       <header>
         <SigmaLogo />
         <span>Textile Business Management System</span>
+        <AppearanceButton />
       </header>
       <main aria-live="polite">
         <Card className={screen && 'details' in screen ? 'wide' : ''}>
@@ -124,4 +126,8 @@ function App() {
     </div>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(
+  <Display>
+    <App />
+  </Display>,
+)

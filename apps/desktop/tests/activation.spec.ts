@@ -189,14 +189,16 @@ test('activation survives interruption and relaunch in an isolated Windows profi
   try {
     let page = await launch()
     await expect(page.getByRole('heading')).toHaveText('Activate Sigma ERP')
-    await expect(page.getByRole('button')).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Activate Software' })).toBeDisabled()
     expect(await page.evaluate(() => typeof window.require)).toBe('undefined')
     expect(await page.evaluate(() => Object.keys(window.desktop).sort())).toEqual([
       'activate',
+      'appearance',
       'changeRegistration',
       'connectLan',
       'continueSetup',
       'lanStatus',
+      'onAppearance',
       'onLan',
       'onProgress',
       'onStatus',

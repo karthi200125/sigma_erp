@@ -127,6 +127,8 @@ An in-app notification references scoped recipient, event ID, category, template
 
 ### Shared file and print operations
 
+Phase 3.1B must provide common Excel and PDF exporters, print preview and one centralized printing service for applicable modules. Render approved templates in a dedicated document context at fixed scale using physical dimensions. Preview and final print must share the same authorized revision, pagination and font resources. Screen zoom, Windows scaling and density must never affect values, print geometry, PDF dimensions or spreadsheet content. Test identical outputs across display settings. The desktop shell has no print or export implementation in Phase 3.1A.
+
 Use an authorized job with locale, immutable input revision, format and template version. Return progress, validation issues, counts, scoped artifact reference and expiry. Audit generation and access. Never pass arbitrary paths or executable templates.
 
 - Import Excel, CSV or a future legacy adapter into isolated staging. Bind source fingerprint, mapping version, row identity and destination scope. Bound file, sheet, row and decompression sizes. Avoid macros, formula execution and external links. Validate encoding, required fields, types, units, references, dates, duplicates and totals. Preview inserts, skips and conflicts. Require authorized confirmation of the same preview. Stop on source or target drift. Use idempotent atomic units and checkpoints. Hide incomplete batches from posted views. Reconcile source counts, historical identifiers, balances, stock and open items before cutover. Prevent counting history again as opening balances.

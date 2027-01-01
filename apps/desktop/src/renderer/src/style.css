@@ -42,7 +42,7 @@ body {
     padding: var(--page);
   }
   [data-slot='card'] {
-    box-shadow: none;
+    box-shadow: var(--shadow);
     width: min(100%, 29rem);
     padding: clamp(var(--panel), 4vw, 2rem);
     border-radius: var(--radius);
@@ -95,6 +95,9 @@ body {
   aside {
     margin-top: var(--page);
   }
+  label {
+    font-size: var(--table);
+  }
   label,
   dd {
     font-weight: 500;
@@ -104,7 +107,7 @@ body {
     width: 100%;
     border-radius: var(--radius);
     padding: 0 var(--space);
-    min-height: calc(var(--input) + 0px);
+    min-height: var(--input);
   }
   input {
     margin: var(--small) 0;

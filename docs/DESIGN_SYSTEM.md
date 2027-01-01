@@ -30,7 +30,22 @@ Quick View opens authorized read-only context. Quick Create and Quick Edit reuse
 
 The approved sigma-1366.png takes precedence over sigma-erp-prototype.html for Electron. The earlier scale above continues to apply to the web portal. Use desktopTheme in packages/design-tokens for the standalone screens and authenticated desktop. Bundle Inter Variable, Lucide icons and the compact SigmaLogo locally. Never depend on web fonts, CDN scripts or prototype records.
 
-At 1366 by 768 use a 68 px top row, 224 px navigation column, 176 px wordmark at x16, search at x236, green module strip with a rounded lower left corner, white page at x224 y68 and a 28 px status row. Maintain 16 px page insets, 12 px grid gaps, 32 px controls and an independent 36 px contextual navigation row. Use the 16 px medium page title, 14 px panel headings, 13 px navigation, 12 px controls and 11 px system text. The module bar is solid green with a darker selected state.
+### Refined desktop defaults
+
+At 1366 by 768 keep the 68 px top row, 224 px sidebar, 176 px logo, search starting at x236 and curved module strip. Use the solid #087B37 navigation, #166534 active state, #116B34 hover, #F0F4F2 canvas, #FFFFFF surfaces, #DCE5DF dividers and #E4F0E8 selected sidebar. Primary text is #1F2937 and secondary text #526477. White on the green bar measures 5.39 to 1 and secondary on the canvas 5.49 to 1. Use Inter and the Windows Nirmala UI fallback for Tamil. Allow extra wrapping and scrolling for longer labels.
+
+| Logical CSS pixels                        | Original     | Comfortable  |
+| ----------------------------------------- | ------------ | ------------ |
+| Page / section / card title               | 16 / 14 / 13 | 22 / 16 / 14 |
+| Body / sidebar / module labels            | 12 / 13 / 10 | 14 / 13 / 11 |
+| Table / status text                       | 12 / 11      | 13 / 12      |
+| Inputs and buttons / sidebar / table rows | 32 / 36 / 44 | 36 / 38 / 44 |
+| Panel radius / page padding / grid gap    | 16 / 16 / 12 | 12 / 16 / 12 |
+| Module icon / footer height               | 22 / 28      | 22 / 32      |
+
+Use densitySizes from design-tokens for platform-independent numeric sizing. Compact controls, navigation and rows are 32, 32 and 36 px. Large uses 44, 46 and 50 px. The page heading toggle collapses the contextual sidebar. Small windows start collapsed and modules scroll horizontally. Use the wheel over the module bar, touch or Tab.
+
+Open Appearance from the standalone header, profile menu or status percentage. Ctrl plus or equals, Ctrl minus and Ctrl zero also work on the numeric keypad. Default is 100% and Comfortable. Native application zoom is independent of density and Windows scaling, in ten-point steps from 80% to 150%. Reset changes only zoom. The main process validates a fixed set of commands and atomically saves only zoom and density in appearance-v1.json under the active Electron profile. Invalid or missing settings use defaults. Reapply the selected factor on navigation to supersede historical per-origin Chromium zoom. No business records, tokens or credentials belong in this file.
 
 Use Workbench for authenticated pages. Register each destination in navigation.ts with its module, title, aliases, route, permission and availability. Resolve a route through the allowed registry for the current user. Use Page, Panel, Metric, DataTable, Dialog, Button and Field in patterns.tsx. Keep dialog focus inside native dialogs. Long lists, tables, navigation and page contents scroll independently. Use Tab to reach off-screen modules. Ctrl+K selects operation search, arrows move through matches, Enter opens a page and Escape dismisses the picker or profile menu.
 

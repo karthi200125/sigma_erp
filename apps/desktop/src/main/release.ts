@@ -31,6 +31,8 @@ const files = new Set([
   'SharedStorage-shm',
   'Local State',
   'Preferences',
+  'appearance-v1.json',
+  'appearance-v1.json.tmp',
   'lockfile',
   'offline-checkpoint.bin',
   'offline-grant.bin',
