@@ -1,6 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { memberAccess, rolePermissions } from '@saree/db-postgres'
-import { effectivePermissions } from '@saree/permissions'
+import { administrative, effectivePermissions } from '@saree/permissions'
 import type { DB } from './store'
 
 // Hosted databases can remain at 0011 until the separate rollout is approved.
@@ -17,7 +17,13 @@ export async function resolvePolicy(
   grants: { role: string; permission: string | null }[],
   deviceId?: string,
 ) {
-  const base = grants.flatMap((g) => (g.permission ? [g.permission] : []))
+  // Branch assignments cannot delegate company administration.
+  const base = grants.flatMap((g) =>
+    g.permission &&
+    (!administrative(g.permission) || g.role === 'COMPANY_ADMIN' || g.role === 'COMPANY_OWNER')
+      ? [g.permission]
+      : [],
+  )
   if (grants.some((g) => g.role === 'COMPANY_OWNER') || !(await installed(db)))
     return [...new Set(base)]
   const [p] = await db

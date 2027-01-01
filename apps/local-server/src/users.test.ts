@@ -91,16 +91,28 @@ test('Main Server bounds disconnected sign-in by signed peer, branch, password, 
     blocked = false
     const next = await send(login)
     if (next.state !== 'verified' || !next.offline) throw Error('OFFLINE')
-    expect((await send({ action: 'manage' }, next.keys)).state).toBe('management')
+    expect(await send({ action: 'manage' }, next.keys)).toEqual({
+      state: 'management',
+      error: 'forbidden',
+    })
     now += idleDuration
     expect((await send({ action: 'status' }, next.keys)).state).toBe('locked')
     online = revoked = true
     await users.recheck()
     online = false
     expect((await send(login)).state).toBe('invalid')
+    online = true
+    revoked = false
+    const active = await send(login)
+    if (active.state !== 'verified') throw Error('LOGIN')
+    access.roles = ['COMPANY_ADMIN']
+    await users.recheck()
+    online = false
+    expect((await send({ action: 'status' }, active.keys)).state).toBe('expired')
+    expect((await send(login)).state).toBe('invalid')
     now = expiry
     expect((await send(login)).state).toBe('denied')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
-})
+}, 60000)

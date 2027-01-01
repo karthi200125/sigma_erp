@@ -10,7 +10,7 @@ Only an owner can appoint or remove administrators. Owner accounts, platform acc
 
 ## Access & Permissions
 
-Select an account and optionally one live template. Modules & Pages controls View. Actions require the matching View. Individual Deny wins over Allow and inheritance. Removing an override restores inheritance. Existing branch roles apply only at their assigned branch. Select active branches and optionally restrict sign-in to specific authorized devices. An empty device list still requires valid registration. Only owners see device inventory. Delegated administrators cannot edit device-restricted users. A new permission must enter the shared registry, validation and database constraints, include an enforcement point and dependency tests, and default to denied. Future field, financial, mobile, printing and export capabilities remain unavailable.
+Select an account and optionally one live template. Modules & Pages controls View. Actions require the matching View. Individual Deny wins over Allow and inheritance. Removing an override restores inheritance. Existing branch roles apply only at their assigned branch. Only company-level grants can be delegated through these pages. Select active branches and optionally restrict sign-in to specific authorized devices. An empty device list still requires valid registration. Only owners see device inventory. Delegated administrators cannot edit device-restricted users. A new permission must enter the shared registry, validation and database constraints, include an enforcement point and dependency tests, and default to denied. Future field, financial, mobile, printing and export capabilities remain unavailable.
 
 ## Role Templates
 

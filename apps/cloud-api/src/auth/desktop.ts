@@ -111,7 +111,13 @@ export function registerDesktop(app: Hono<Env>, run: Run) {
         return reply({ state: 'invalid' })
       }
       const grant = async (p: Principal) => {
-        const access = await companyAccess(db, site, p.account, x.deviceId)
+        const access = await companyAccess(
+          db,
+          site,
+          p.account,
+          x.deviceId,
+          input.action === 'manage',
+        )
         if (!access) return
         return {
           access,

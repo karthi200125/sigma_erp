@@ -10,6 +10,7 @@ export async function companyAccess(
   site: Scope & { readOnly: boolean },
   account: Account,
   deviceId?: string,
+  companyOnly = false,
 ) {
   if (account.platform) return
   const { companyId, branchId } = site
@@ -46,7 +47,7 @@ export async function companyAccess(
       sql`roles r left join role_permissions rp on rp.role_id=r.id and rp.company_id=r.company_id`,
     ).where(sql`r.company_id=${companyId} and (
  (r.key in ('COMPANY_OWNER','COMPANY_ADMIN') and exists(select 1 from membership_roles mr where mr.company_id=r.company_id and mr.role_id=r.id and mr.membership_id=${membershipId}))
- or (r.key not in ('COMPANY_OWNER','COMPANY_ADMIN') and exists(select 1 from branch_roles br where br.company_id=r.company_id and br.role_id=r.id and br.membership_id=${membershipId} and br.branch_id=${branchId})))`)
+ or (not ${companyOnly} and r.key not in ('COMPANY_OWNER','COMPANY_ADMIN') and exists(select 1 from branch_roles br where br.company_id=r.company_id and br.role_id=r.id and br.membership_id=${membershipId} and br.branch_id=${branchId})))`)
   const roles = [...new Set(grants.map((g) => g.role))].sort()
   const permissions = await resolvePolicy(db, companyId, membershipId, grants, deviceId)
   if (!permissions) return
