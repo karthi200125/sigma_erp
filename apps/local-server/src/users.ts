@@ -256,8 +256,13 @@ export function localUsers(
       if (
         input.action === 'manage' &&
         (grant.principal.change ||
-          !managesUsers(grant.principal.access) ||
-          (grant.principal.access.readOnly && input.change))
+          (input.settings
+            ? !!input.change ||
+              !grant.principal.access.roles.some(
+                (r) => r === 'COMPANY_OWNER' || r === 'COMPANY_ADMIN',
+              )
+            : !managesUsers(grant.principal.access)) ||
+          (grant.principal.access.readOnly && (input.change || input.settings?.change)))
       )
         return { state: 'management', error: 'forbidden' }
       const result = await online(server, client, input, grant.id)

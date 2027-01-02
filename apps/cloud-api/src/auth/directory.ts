@@ -25,14 +25,7 @@ export async function manageDirectory(
 ): Promise<ManagementResult> {
   const { companyId, permissions, userId } = user
   if (!(await installed(db))) return failure('migration')
-  const proof = await s.digest('directory:' + p.session.id)
-  const [fresh] = await db
-    .select({
-      ok: sql<boolean>`created_at>clock_timestamp()-interval '5 minutes' or exists(select 1 from auth_events where company_id=${companyId} and user_id=${userId} and event='directory.verified' and target=${proof} and created_at>clock_timestamp()-interval '5 minutes')`,
-    })
-    .from(s.sessions)
-    .where(and(eq(s.sessions.id, p.session.id), isNull(s.sessions.revokedAt)))
-    .for('update')
+  const fresh = await recentCheck(db, user, p)
   if (!fresh) return failure('forbidden')
   const { data, rows } = await readDirectory(
     db,
@@ -42,15 +35,8 @@ export async function manageDirectory(
   )
   if (!change) return { state: 'management', data }
   if (change.version !== data.version) return failure('conflict')
-  if (!fresh.ok || change.password) {
-    if (!change.password) return failure('password')
-    if (!(await throttle(db, await s.digest('change:' + userId), 10))) return failure('limited')
-    if (!(await s.verifyPassword(change.password, p.account.hash, derive))) {
-      await event(db, 'directory.failed', userId, user.membershipId, 'failure', companyId)
-      return failure('password')
-    }
-    await event(db, 'directory.verified', userId, proof, 'success', companyId)
-  }
+  const error = await verifyChange(db, user, p, fresh, change.password, derive)
+  if (error) return error
   const op = change.operation,
     owner = user.roles.includes('COMPANY_OWNER')
   const id = ('id' in op && op.id) || crypto.randomUUID()
@@ -298,4 +284,37 @@ export async function manageDirectory(
     [details, change.reason].filter(Boolean).join(' / '),
   )
   return { state: 'management', target: id, invalidate, ...(password ? { password } : {}) }
+}
+
+export async function recentCheck(db: Tx, user: UserAccess, p: Principal) {
+  const { companyId, userId } = user
+  const proof = await s.digest('directory:' + p.session.id)
+  const [fresh] = await db
+    .select({
+      ok: sql<boolean>`created_at>clock_timestamp()-interval '5 minutes' or exists(select 1 from auth_events where company_id=${companyId} and user_id=${userId} and event='directory.verified' and target=${proof} and created_at>clock_timestamp()-interval '5 minutes')`,
+    })
+    .from(s.sessions)
+    .where(and(eq(s.sessions.id, p.session.id), isNull(s.sessions.revokedAt)))
+    .for('update')
+  return fresh && { ...fresh, proof }
+}
+export async function verifyChange(
+  db: Tx,
+  user: UserAccess,
+  p: Principal,
+  fresh: { ok: boolean; proof: string },
+  password?: string,
+  derive?: s.PasswordDerivation,
+) {
+  const { companyId, userId } = user
+  const { proof } = fresh
+  if (!fresh.ok || password) {
+    if (!password) return failure('password')
+    if (!(await throttle(db, await s.digest('change:' + userId), 10))) return failure('limited')
+    if (!(await s.verifyPassword(password, p.account.hash, derive))) {
+      await event(db, 'directory.failed', userId, user.membershipId, 'failure', companyId)
+      return failure('password')
+    }
+    await event(db, 'directory.verified', userId, proof, 'success', companyId)
+  }
 }

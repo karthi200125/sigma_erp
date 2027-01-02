@@ -1,3 +1,4 @@
+import { checkSettings } from './company-settings'
 import { publishProjection } from '../src/projections'
 import { configureOwner } from '../src/sync-policy'
 import { redeem } from '../src/admin/members'
@@ -389,6 +390,9 @@ async function verifyLifecycle(recoveryTest: boolean) {
         change: false,
         access: { companyId, branchId: cloud },
       })
+      expect((await desktop({ action: 'manage', settings: {} }, signed.keys)).error).toBe(
+        'forbidden',
+      )
       await run('member.access', { companyId, id: staffId, operation: 'REVOKE' })
       expect((await desktop({ action: 'status' }, signed.keys)).state).toBe('expired')
       await run('member.access', { companyId, id: staffId, operation: 'INACTIVE' })
@@ -787,6 +791,12 @@ async function verifyLifecycle(recoveryTest: boolean) {
     expect(setupEvents.filter((e) => e.userId === owner.id)).toHaveLength(1)
     expect(JSON.stringify(setupEvents)).not.toContain(finishOwner.password)
     const ownerSession = (await issue(db, (await identity(db, { userId: owner.id }))!))!
+    const signedOwner = (await authenticate(
+      db,
+      await s.digest(ownerSession.accessToken),
+      undefined,
+    ))!
+    await db.transaction((tx) => checkSettings(tx, signedOwner, companyId, branchId))
     const issueAs = (token: string, fields: object = {}, expected = 200) =>
       call(
         paths.manage,

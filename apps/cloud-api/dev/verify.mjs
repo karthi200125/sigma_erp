@@ -181,9 +181,16 @@ export async function exercise({ backend, credentials, service, args, env, play,
     }
     await login('owner@example.org', password)
     await page.getByRole('navigation', { name: 'Modules' }).waitFor()
+    await page.getByText(/Step 1 of 5/).waitFor()
+    await page.getByRole('button', { name: 'Skip for Now' }).click()
+    await page.getByRole('button', { name: 'Confirm', exact: true }).click()
+    await page.getByRole('heading', { name: 'Owner Dashboard', exact: true }).waitFor()
     const adminPassword = await checkDirectory(page, employee, backend.db, password)
     const readId = async () =>
       (await backend.db.select({ id: serverEnrollments.databaseId }).from(serverEnrollments))[0].id
+    const settings = () =>
+      page.evaluate(() => window.desktop.user({ action: 'manage', settings: {} }))
+    assert.equal((await settings()).configuration.paused, true)
     const original = await readId()
     assert(original)
     await app.close()
@@ -191,6 +198,7 @@ export async function exercise({ backend, credentials, service, args, env, play,
     ;({ service, backend } = await restart())
     await launch()
     await page.getByRole('navigation', { name: 'Modules' }).waitFor()
+    assert.equal((await settings()).configuration.paused, true)
     await page.getByRole('button', { name: 'User profile' }).click()
     await page.getByText('Switch user').click()
     await login('owner@example.org', secret())

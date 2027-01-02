@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/neon-http'
 import * as schema from '@saree/db-postgres'
 import { z } from 'zod'
 export interface Bindings {
+  COMPANY_FILE_KEY?: string
   RESTORE_ENABLED?: string
   RECOVERY_FILE_KEY?: string
   SYNC_ENABLED?: string

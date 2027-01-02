@@ -24,6 +24,7 @@ Follow [engineering standards](docs/ENGINEERING.md) and the [feature guide](docs
 - Document approved rules, examples, defaults, calculations and restrictions. Validate inputs and enforce permission, tenant, branch and device scope at the authority. Protect transactions, idempotency, retries and offline recovery.
 - Define cache scope, invalidation, post-commit updates, missed-event reconciliation and cleanup. Protect drafts and enforce atomic version checks. Never override financial or stock invariants.
 - Register search metadata, supported actions, permissions, help and error recovery. Provide safe diagnostics, audit events and scoped monitoring. Show save success only after commit.
+- Ship applicable company settings, platform controls, plan entitlements and role template permissions with each feature. Use permission-aware navigation and Universal Smart Search with English and Tamil metadata. Review Quick Create, Quick View, Quick Edit, shortcuts, usage instructions, printing, Excel, PDF, synchronization, backup and restoration. Record missing prerequisites and triggers in the delivery register. Inspect rendered screens.
 - Add automated positive, failure, isolation, concurrency and interruption tests. Review performance budgets, update linked guides and report verification gaps.
 
 ### Complete before production

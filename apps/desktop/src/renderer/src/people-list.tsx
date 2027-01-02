@@ -4,8 +4,21 @@ import { Button, DataTable, Field } from './patterns'
 import { roles, type Member } from './access-model'
 import { Filter, Find, useDraft } from './people-controls'
 import type { PageProps } from './directory'
-export const date = (s?: string | null) =>
-  s
+export const date = (s?: string | null, options?: PageProps['data']['display']) => {
+  if (s && options) {
+    const dt = new Date(s)
+    const [year, month, day] = dt.toLocaleDateString('sv-SE', { timeZone: options.zone }).split('-')
+    return (
+      options.date.replace('DD', day!).replace('MM', month!).replace('YYYY', year!) +
+      ' ' +
+      dt.toLocaleTimeString(options.numbers, {
+        timeZone: options.zone,
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    )
+  }
+  return s
     ? new Date(s).toLocaleString(undefined, {
         day: 'numeric',
         month: 'short',
@@ -14,6 +27,7 @@ export const date = (s?: string | null) =>
         minute: '2-digit',
       })
     : 'Not reported'
+}
 const state = (m: Member) =>
   m.status === 'ACTIVE'
     ? m.pending
@@ -185,7 +199,7 @@ export function Users({
                 roles[m.role],
                 assigned(m),
                 state(m),
-                date(m.lastLogin),
+                date(m.lastLogin, data.display),
                 m.protected ? (
                   'Protected'
                 ) : (

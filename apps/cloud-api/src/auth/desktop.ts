@@ -15,6 +15,7 @@ import { authenticate, identity, throttle, type Principal } from './store'
 import { issue, changePassword } from './sessions'
 import { companyAccess } from './company-access'
 import { event, type Run, type Tx } from '../admin/core'
+import { configureCompany } from './settings'
 import { manageDirectory } from './directory'
 import { managesUsers } from '@saree/permissions'
 import { passwordDerivation } from '../password-service'
@@ -228,6 +229,18 @@ export function registerDesktop(app: Hono<Env>, run: Run) {
         })
       }
       if (input.action === 'manage') {
+        if (input.settings) {
+          if (
+            principal.change ||
+            input.change ||
+            input.details ||
+            (site.readOnly && input.settings.change)
+          )
+            return reply({ state: 'management', error: 'forbidden' })
+          return reply(
+            await configureCompany(db, principal.access, p, input.settings, c.env, derive),
+          )
+        }
         if (principal.change || !managesUsers(principal.access) || (site.readOnly && input.change))
           return reply({ state: 'management', error: 'forbidden' })
         return reply(

@@ -27,7 +27,11 @@ const info = (s: Scope, digest: string) =>
   ['recovery-v1', s.companyId, s.branchId, digest].join('/')
 async function key(env: Bindings) {
   if (!env.RECOVERY_FILE_KEY || !env.FILES) throw new Conflict()
-  const raw = decode64(env.RECOVERY_FILE_KEY)
+  return fileKey(env.RECOVERY_FILE_KEY)
+}
+export async function fileKey(value?: string) {
+  if (!value) throw new Conflict()
+  const raw = decode64(value)
   if (raw.length !== 32) throw new Conflict()
   return crypto.subtle.importKey('raw', new Uint8Array(raw), 'AES-GCM', false, [
     'encrypt',

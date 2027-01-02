@@ -1,5 +1,4 @@
 import {
-  administrative,
   companyPermissions,
   effectivePermissions,
   type Directory,
@@ -11,6 +10,10 @@ export type Right = Job['permissions'][number]
 export type Draft = Extract<DirectoryChange, { kind: 'access' }>
 export const roles = { COMPANY_OWNER: 'Owner', COMPANY_ADMIN: 'Administrator', EMPLOYEE: 'Staff' }
 export const names: Record<Right, string> = {
+  'profile.read': 'View company profile',
+  'profile.update': 'Edit company profile',
+  'preferences.read': 'View business preferences',
+  'preferences.update': 'Edit business preferences',
   'branches.read': 'View branches',
   'branches.create': 'Add branches',
   'branches.update': 'Edit branches',
@@ -20,11 +23,15 @@ export const names: Record<Right, string> = {
   'roles.manage': 'Manage permissions and templates',
 }
 export const pages = [
+  { module: 'Settings', title: 'Company Profile', view: 'profile.read' as Right },
+  { module: 'Settings', title: 'Business Preferences', view: 'preferences.read' as Right },
   { module: 'Settings', title: 'Branches', view: 'branches.read' as Right },
   { module: 'Settings', title: 'User Management', view: 'employees.read' as Right },
 ]
 export const rightsFor = (page: (typeof pages)[number]) =>
-  companyPermissions.filter((k) => administrative(k) === administrative(page.view))
+  companyPermissions.filter(
+    (k) => (k === 'roles.manage' ? 'employees' : k.split('.')[0]) === page.view.split('.')[0],
+  )
 export function draft(m: Member): Draft {
   const { id, allowed, denied, branches, devices, templateId } = m
   return { kind: 'access', id, allowed, denied, branches, devices, templateId }

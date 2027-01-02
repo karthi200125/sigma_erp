@@ -18,6 +18,12 @@ it('projects only allowed pages into navigation, search and route resolution', (
   }
   const staff = navigation(user)
   expect(staff.resolve('/settings/user-management')).toBeUndefined()
+  expect(staff.search('Company Profile')).toHaveLength(0)
+  expect(staff.resolve('/settings/my-profile')).toBeDefined()
+  const delegated = navigation({ ...user, roles: ['COMPANY_ADMIN'], permissions: ['profile.read'] })
+  expect(delegated.resolve('/settings/company-profile')).toBeDefined()
+  expect(delegated.resolve('/settings/business-preferences')).toBeUndefined()
+  expect(delegated.search('நிறுவன விவரம்').some((x) => x.title === 'Company Profile')).toBe(true)
   expect(staff.search('Weaver Ledger')).toHaveLength(0)
   expect(staff.resolve('/home/workspace')).toBeDefined()
   expect(

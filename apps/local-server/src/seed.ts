@@ -2,10 +2,12 @@ import { randomUUID } from 'node:crypto'
 import { permissions, rolePermissions, roles } from '@saree/db-sqlite'
 import { companyPermissions, templates } from '@saree/permissions'
 import type { openStorage } from './storage'
+// Company settings are online-only and never delegated through SQLite.
+export const localKeys = companyPermissions.filter((k) => !/^(profile|preferences)\./.test(k))
 export function seed(db: ReturnType<typeof openStorage>['db'], companyId?: string) {
   db.transaction((tx) => {
     tx.insert(permissions)
-      .values(companyPermissions.map((key) => ({ key })))
+      .values(localKeys.map((key) => ({ key })))
       .onConflictDoNothing()
       .run()
     if (!companyId) return
@@ -19,7 +21,9 @@ export function seed(db: ReturnType<typeof openStorage>['db'], companyId?: strin
       if (result.changes && template.permissions.length)
         tx.insert(rolePermissions)
           .values(
-            template.permissions.map((permissionKey) => ({ companyId, roleId: id, permissionKey })),
+            template.permissions
+              .filter((k) => localKeys.includes(k))
+              .map((permissionKey) => ({ companyId, roleId: id, permissionKey })),
           )
           .run()
     }

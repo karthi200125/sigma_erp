@@ -86,7 +86,13 @@ export async function profile(name, mode) {
     )
       throw Error('REGISTRATION_MISSING')
   }
+  const detailKey = join(root, 'company-key.dpapi')
+  if (!existsSync(detailKey))
+    writeFileSync(detailKey, protect('seal', randomBytes(32)), { flag: 'wx', flush: true })
+  if (!lstatSync(detailKey).isFile() || lstatSync(detailKey).nlink !== 1) throw Error('PROFILE')
+  const companyKey = protect('open', readFileSync(detailKey)).toString('base64')
   return {
+    companyKey,
     root,
     config,
     fresh,

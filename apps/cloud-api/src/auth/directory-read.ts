@@ -1,3 +1,5 @@
+import { companySettings } from '@saree/db-postgres'
+import { displayOptions } from '@saree/api-contracts/devices'
 import { eq, sql } from 'drizzle-orm'
 import { digest, memberAccess, branches, devices } from '@saree/db-postgres'
 import type { Directory, UserAccess } from '@saree/api-contracts/devices'
@@ -197,7 +199,7 @@ export async function readDirectory(
           outcome: sql<string>`a.outcome`,
           branch: sql<
             string | null
-          >`(select b.name from branches b where b.company_id=a.company_id and (b.id=a.branch_id or (a.branch_id is null and a.event like 'desktop.%' and exists(select 1 from registered_devices d where d.company_id=b.company_id and d.id::text=a.target and d.branch_id=b.id))) limit 1)`,
+          >`(select b.name from branches b where b.company_id=a.company_id and (b.id=a.branch_id or (a.event like 'settings.%' and b.id::text=a.target) or (a.branch_id is null and a.event like 'desktop.%' and exists(select 1 from registered_devices d where d.company_id=b.company_id and d.id::text=a.target and d.branch_id=b.id))) limit 1)`,
           event: sql<string>`a.event`,
           target: sql<string>`coalesce(t.full_name,case when left(a.event,8)='desktop.' then u.full_name else null end,'')`,
           reason: sql<string>`coalesce(a.reason,'')`,
@@ -207,7 +209,7 @@ export async function readDirectory(
           sql`auth_events a left join users u on u.id=a.user_id left join company_memberships m on m.company_id=a.company_id and m.id::text=a.target left join users t on t.id=m.user_id`,
         )
         .where(
-          sql`a.company_id=${c} and (a.event like 'directory.%' or a.event like 'desktop.%' or a.event in ('employee.temporary','setup.staff','setup.owner'))`,
+          sql`a.company_id=${c} and (a.event like 'directory.%' or a.event like 'desktop.%' or a.event like 'settings.%' or a.event in ('employee.temporary','setup.staff','setup.owner'))`,
         )
         .orderBy(sql`a.created_at desc,a.id`)
         .limit(100)
@@ -233,6 +235,19 @@ export async function readDirectory(
           time,
           reason,
         })),
+  }
+  if (currentSession) {
+    const [ready] = await db
+      .select({ ok: sql<boolean>`to_regclass('company_settings') is not null` })
+      .from(sql`(select 1)t`)
+    if (ready?.ok) {
+      const [settings] = await db
+        .select({ v: companySettings.preferences })
+        .from(companySettings)
+        .where(eq(companySettings.companyId, c))
+      const display = displayOptions.safeParse(settings?.v)
+      if (display.success) data.display = display.data
+    }
   }
   return { data, rows }
 }

@@ -13,6 +13,10 @@ export const companyRoles = [
   'INVENTORY_MANAGER',
 ] as const
 export const companyPermissions = [
+  'profile.read',
+  'profile.update',
+  'preferences.read',
+  'preferences.update',
   'branches.create',
   'branches.read',
   'branches.update',
@@ -54,7 +58,10 @@ export const deviceManagers = {
 } as const
 
 export const administrative = (key: string) =>
-  key.startsWith('employees.') || key === 'roles.manage'
+  key.startsWith('profile.') ||
+  key.startsWith('preferences.') ||
+  key.startsWith('employees.') ||
+  key === 'roles.manage'
 export function effectivePermissions(
   base: string[],
   allow: string[],
@@ -70,7 +77,9 @@ export function effectivePermissions(
   return selected.filter(
     (k) =>
       k.endsWith('.read') ||
-      selected.includes(administrative(k) ? 'employees.read' : 'branches.read'),
+      selected.some(
+        (read) => read === (k === 'roles.manage' ? 'employees.read' : k.split('.')[0] + '.read'),
+      ),
   )
 }
 export function managesUsers(user: { roles: string[]; permissions: string[] }) {

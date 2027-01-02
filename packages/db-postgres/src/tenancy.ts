@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import {
   pgTable,
+  jsonb,
   timestamp,
   integer,
   uuid,
@@ -133,7 +134,7 @@ export const permissions = pgTable(
   (t) => [
     check(
       'tenant_keys',
-      sql`${t.key} in ('branches.create','branches.read','branches.update','employees.create','employees.read','employees.update','roles.manage')`,
+      sql`${t.key} in ('branches.create','branches.read','branches.update','employees.create','employees.read','employees.update','roles.manage','profile.read','profile.update','preferences.read','preferences.update')`,
     ),
   ],
 )
@@ -227,4 +228,17 @@ export const memberAccess = pgTable(
     }),
     index('member_template').on(t.companyId, t.templateId),
   ],
+)
+
+export const companySettings = pgTable(
+  'company_settings',
+  {
+    companyId: companyRef().primaryKey(),
+    stage: integer('stage').notNull().default(0),
+    paused: boolean('paused').notNull().default(false),
+    extra: jsonb('extra').notNull().default({}),
+    preferences: jsonb('preferences').notNull().default({}),
+    pan: text('pan'),
+  },
+  (t) => [check('company_settings_stage_check', sql`${t.stage} between 0 and 5`)],
 )

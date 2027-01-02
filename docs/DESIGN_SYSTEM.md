@@ -62,3 +62,7 @@ Use the [company access guide](USER_MANAGEMENT.md) for the five People & access 
 Use the shared Find and Filter toolbar, segmented template choices, checkbox with an accessible action name and checked state, and SaveBar for review. Pair a green check with a visible mark, show unavailable actions as a dash and identify policy restrictions with a lock and explanation. Keep the charcoal primary action and neutral sidebar. Use a review dialog for sensitive changes, with plain-language effects and one explicit confirmation.
 
 The Access & Permissions page follows screenshots 92 through 95. Use a separate employee panel, adjacent account and template cards, green, blue, purple and amber tabs, and square checks with a soft green cell background. Keep these styles scoped to that page. Role Templates retains the round controls.
+
+## Personal and company settings
+
+Use grouped Settings navigation and the existing shell. [Guided company setup](COMPANY_SETTINGS.md) wraps the same profile, branch and preference forms as the permanent pages. Keep fields grouped, use explicit confirmation for online changes, show optional identification under disclosure and keep protected values read-only. The prior Access & Permissions grid retains its approved square checks.

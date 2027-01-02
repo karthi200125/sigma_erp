@@ -20,6 +20,9 @@ import { navigation } from './navigation'
 import { DirectoryPage } from './directory'
 import { managementPages } from './navigation'
 import { Page, Button, Field, Panel, DataTable } from './patterns'
+import { personalPages, companyPages } from './settings-nav'
+import { Personal, sidebarKey } from './personal'
+import { CompanyPage, SetupPrompt } from './company-page'
 import { DashboardPreview } from './dashboard'
 
 type Session = Extract<UserScreen, { state: 'signedIn' }>
@@ -150,7 +153,7 @@ function Profile({
       </button>
       {open && (
         <div className="flyout" onClick={() => toggle(false)}>
-          <button onClick={() => go('/settings/account')}>
+          <button onClick={() => go('/settings/my-profile')}>
             <UserRound />
             Account
           </button>
@@ -231,8 +234,14 @@ function Account({ session: { profile: p } }: { session: Session }) {
 export function Workbench(props: Props) {
   const { session, busy, run } = props
   const menu = useMemo(() => navigation(session.profile), [session.profile])
-  const [path, select] = useState('')
-  const [collapsed, collapse] = useState(() => matchMedia('(max-width: 760px)').matches)
+  const [path, select] = useState(''),
+    [wizard, guide] = useState(false),
+    [prompt, dismiss] = useState(true)
+  const [collapsed, collapse] = useState(
+    () =>
+      matchMedia('(max-width: 760px)').matches ||
+      localStorage.getItem(sidebarKey(session.profile)) === 'hidden',
+  )
   useEffect(() => {
     const media = matchMedia('(max-width: 760px)')
     const update = () => collapse(media.matches)
@@ -260,6 +269,8 @@ export function Workbench(props: Props) {
     return <button onClick={() => run({ action: 'logout' })}>Access unavailable. Sign out</button>
   const go = (route: string) => {
     if (menu.resolve(route) && guard()) {
+      dismiss(false)
+      guide(false)
       select(route)
       if (matchMedia('(max-width: 760px)').matches) collapse(true)
     }
@@ -300,8 +311,46 @@ export function Workbench(props: Props) {
         }}
       />
     )
-  if (overview) content = <DashboardPreview />
-  if (page.id === 'settings.account' || page.id === 'home.workspace')
+  const start = () => {
+    if (guard()) {
+      dismiss(false)
+      select('/settings/company-profile')
+      guide(true)
+    }
+  }
+  if (overview)
+    content = (
+      <>
+        {prompt && !session.offline && !session.profile.readOnly && (
+          <SetupPrompt start={start} dismiss={() => dismiss(false)} />
+        )}
+        <DashboardPreview />
+      </>
+    )
+  if (companyPages.includes(page.title))
+    content = (
+      <CompanyPage
+        key={String(wizard)}
+        title={page.title}
+        wizard={wizard}
+        start={start}
+        leave={() => go('/home/owner-dashboard')}
+        user={session.profile}
+        offline={session.offline}
+        register={register}
+      />
+    )
+  if (personalPages.includes(page.title))
+    content = (
+      <Personal
+        title={page.title}
+        user={session.profile}
+        change={props.change}
+        lock={() => run({ action: 'lock' })}
+        offline={session.offline}
+      />
+    )
+  if (page.id === 'settings.my-profile' || page.id === 'home.workspace')
     content = <Account session={session} />
   return createPortal(
     <div className="erp" aria-busy={busy}>
@@ -372,7 +421,7 @@ export function Workbench(props: Props) {
           key={page.id}
           collapsed={collapsed}
           toggle={() => collapse(!collapsed)}
-          title={page.title}
+          title={wizard ? 'Company setup' : page.title}
           subtitle={
             page.title === 'Access & Permissions'
               ? 'Choose what each employee can see and do'

@@ -41,3 +41,7 @@ The existing device user API accepts a manage action through the authenticated d
 - **Activity Logs** — Filter the latest 100 events by employee, action, local date range, branch or result. View shows the actor, employee, branch when recorded, time, result and recorded change reason. Events without an attributable branch remain unassigned.
 
 Changes remain in memory until you confirm. Review before saving. Use a non-sensitive reason and verify your password when prompted. If another person saves first, review your draft and reload the current values before reapplying changes. Reconnect to save during a connection interruption. No new database migration is needed beyond 0012.
+
+## Company permissions
+
+See [Company Settings](COMPANY_SETTINGS.md). Profile and preferences use separate read and update grants. Changes require the corresponding view permission. Company configuration grants are administrator-only. Existing branch grants alone cannot enable company administration for staff.

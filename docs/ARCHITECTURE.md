@@ -146,3 +146,7 @@ The login entry point grants no session. Restart and interrupted delivery return
 Phase 3.1A mounts the [desktop shell](DESIGN_SYSTEM.md) only inside a verified session, keyed by membership. Standalone setup and authentication remain available independently. Module selection, search and the current page exist only in renderer memory. Losing authorization, switching user or locking unmounts personal content. The common knowledge registry restricts page discovery and route resolution together. Preview pages are inert. A menu grants no backend access. Every future operation must reauthorize against the relevant authority.
 
 The authenticated LOCAL response can carry a small sync summary from the existing synchronizer. Do not infer successful sync from connectivity. CLOUD workspaces have no local synchronization indicator. Use the current operating branch from the signed-in scope and preserve branch ownership restrictions until authorized switching is implemented.
+
+## Company configuration
+
+[Company Settings](COMPANY_SETTINGS.md) is an online-only extension of desktop management. Both CLOUD and LOCAL use the authenticated device transaction. Company locks serialize platform and company writes. Branch mutations share the platform service. No business database is created or changed on a workstation.

@@ -124,7 +124,7 @@ function Editor({
   useDraft(!!summary.length, register)
   function lock(k: Right) {
     return administrative(k) && !admin
-      ? 'Only administrators can manage employees.'
+      ? 'Only administrators can receive administrative permissions.'
       : !owner && !user.permissions.includes(k)
         ? 'You cannot give a permission you do not have.'
         : ''

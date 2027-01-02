@@ -48,7 +48,11 @@ export function deviceRouter(run: Run = transaction, adapters: Adapters = new Ma
         return c.json({ code: 'INVALID_REQUEST' }, 400)
       await next()
     },
-    bodyLimit({ maxSize: 4096, onError: (c) => c.json({ code: 'INVALID_REQUEST' }, 400) }),
+    (c, next) =>
+      bodyLimit({
+        maxSize: c.req.path === devicePaths.user ? 16384 : 4096,
+        onError: (ctx) => ctx.json({ code: 'INVALID_REQUEST' }, 400),
+      })(c, next),
   )
   app.onError((error, c) => {
     if (

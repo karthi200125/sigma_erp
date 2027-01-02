@@ -20,6 +20,10 @@ async function provision(
   derive?: s.PasswordDerivation,
 ) {
   await db.insert(s.companies).values({ id, ...x.company, ...stamp() })
+  const [ready] = await db
+    .select({ ok: sql<boolean>`to_regclass('company_settings') is not null` })
+    .from(sql`(select 1) t`)
+  if (ready?.ok) await db.insert(s.companySettings).values({ companyId: id })
   await assign(db, id, x, actor)
   const branchId = crypto.randomUUID()
   await db.insert(s.branches).values({ id: branchId, companyId: id, ...x.branch, ...stamp() })
@@ -30,7 +34,9 @@ async function provision(
       await db
         .insert(s.rolePermissions)
         .values(
-          template.permissions.map((permissionKey) => ({ permissionKey, roleId, companyId: id })),
+          template.permissions
+            .filter((k) => ready?.ok || !/^(profile|preferences)\./.test(k))
+            .map((permissionKey) => ({ permissionKey, roleId, companyId: id })),
         )
   }
   return manageMember(
@@ -107,66 +113,10 @@ export async function execute(
               where m.company_id=${x.companyId} and m.user_id=${s.sessions.userId} and m.status='ACTIVE' and r.key='COMPANY_OWNER'
             )))`)
       break
-    case 'branch.save': {
-      if (!x.id) {
-        await capacity(db, x.companyId, 'branches')
-        await db
-          .insert(s.branches)
-          .values({ id: requestId, companyId: x.companyId, ...stamp(), ...x.branch })
-      } else
-        requireRow(
-          (
-            await db
-              .update(s.branches)
-              .set({ ...x.branch, updatedAt: now })
-              .where(
-                and(
-                  eq(s.branches.companyId, x.companyId),
-                  eq(s.branches.id, x.id),
-                  eq(s.branches.archived, false),
-                  sql`xmin::text=${x.editToken ?? ''}`,
-                  eq(s.branches.deploymentMode, x.branch.deploymentMode),
-                ),
-              )
-              .returning()
-          )[0],
-        )
+    case 'branch.save':
+    case 'branch.status':
+      await saveBranch(db, x, requestId)
       break
-    }
-    case 'branch.status': {
-      const b = s.branches,
-        where = and(eq(b.companyId, x.companyId), eq(b.id, x.id))
-      const old = requireRow((await db.select().from(b).where(where))[0])
-      if (old.archived !== (x.status === 'RESTORE')) throw new Conflict()
-      if (old.archived) await capacity(db, x.companyId, 'branches')
-      if (
-        old.status === 'ACTIVE' &&
-        x.status !== 'ACTIVE' &&
-        (await usage(db, x.companyId)).active <= 1
-      ) {
-        const [company] = await db.select().from(s.companies).where(eq(s.companies.id, x.companyId))
-        if (company?.status === 'ACTIVE') throw new Conflict()
-      }
-      requireRow(
-        (
-          await db
-            .update(b)
-            .set({
-              archived: x.status === 'ARCHIVED',
-              status: x.status === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE',
-              updatedAt: now,
-            })
-            .where(where)
-            .returning()
-        )[0],
-      )
-      if (x.status !== 'ACTIVE')
-        await db
-          .update(s.sessions)
-          .set({ revokedAt: now })
-          .where(and(eq(s.sessions.companyId, x.companyId), eq(s.sessions.branchId, x.id)))
-      break
-    }
     case 'member.create':
     case 'member.edit':
     case 'member.access':
@@ -311,4 +261,74 @@ export async function execute(
     }
   }
   return {}
+}
+
+export async function saveBranch(
+  db: Tx,
+  x: Extract<Command, { action: 'branch.save' | 'branch.status' }>,
+  requestId: string,
+) {
+  const now = new Date()
+  switch (x.action) {
+    case 'branch.save': {
+      if (!x.id) {
+        await capacity(db, x.companyId, 'branches')
+        await db
+          .insert(s.branches)
+          .values({ id: requestId, companyId: x.companyId, ...stamp(), ...x.branch })
+      } else
+        requireRow(
+          (
+            await db
+              .update(s.branches)
+              .set({ ...x.branch, updatedAt: now })
+              .where(
+                and(
+                  eq(s.branches.companyId, x.companyId),
+                  eq(s.branches.id, x.id),
+                  eq(s.branches.archived, false),
+                  sql`xmin::text=${x.editToken ?? ''}`,
+                  eq(s.branches.deploymentMode, x.branch.deploymentMode),
+                ),
+              )
+              .returning()
+          )[0],
+        )
+      break
+    }
+    case 'branch.status': {
+      const b = s.branches,
+        where = and(eq(b.companyId, x.companyId), eq(b.id, x.id))
+      const old = requireRow((await db.select().from(b).where(where))[0])
+      if (old.archived !== (x.status === 'RESTORE')) throw new Conflict()
+      if (old.archived) await capacity(db, x.companyId, 'branches')
+      if (
+        old.status === 'ACTIVE' &&
+        x.status !== 'ACTIVE' &&
+        (await usage(db, x.companyId)).active <= 1
+      ) {
+        const [company] = await db.select().from(s.companies).where(eq(s.companies.id, x.companyId))
+        if (company?.status === 'ACTIVE') throw new Conflict()
+      }
+      requireRow(
+        (
+          await db
+            .update(b)
+            .set({
+              archived: x.status === 'ARCHIVED',
+              status: x.status === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE',
+              updatedAt: now,
+            })
+            .where(where)
+            .returning()
+        )[0],
+      )
+      if (x.status !== 'ACTIVE')
+        await db
+          .update(s.sessions)
+          .set({ revokedAt: now })
+          .where(and(eq(s.sessions.companyId, x.companyId), eq(s.sessions.branchId, x.id)))
+      break
+    }
+  }
 }

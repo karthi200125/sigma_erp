@@ -127,3 +127,7 @@ The desktop refuses completed, paired, interrupted provisioning or ambiguous wor
 ## Windows developer lab
 
 [Lab provisioning](LOCAL_LAB.md) assumes a private Windows account and trusted source checkout. The normal build excludes the development pipe adapter. A separate unpackaged build requires the matching profile, loopback origin and process capability. Each operation revalidates device credentials, installation, tenant, branch, server and signed offline eligibility against the isolated database. Only the managed host uses the enrollment secret and service keys. Known administrative restrictions invalidate authority. Profiles share the OS user trust boundary. Administrator cookies belong to localhost, so isolate browser profiles too. No customer data, shared Windows accounts, elevated launch, staging keys or public network exposure.
+
+## Company settings
+
+See [company configuration protections](COMPANY_SETTINGS.md#authority-and-release-gates). Verify the current online principal, membership, company grants and authorized branches independently of renderer navigation. Keep the company encryption binding separate. Never log settings bodies, images, password checks or business identifiers.

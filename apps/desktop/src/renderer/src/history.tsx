@@ -30,8 +30,8 @@ export function Sessions({ data, user, ask }: PageProps) {
                   {s.current && <strong className="here">This computer</strong>}
                   {s.device}
                 </>,
-                date(s.started),
-                date(s.used),
+                date(s.started, data.display),
+                date(s.used, data.display),
                 <>
                   {s.status ?? 'Unknown'}
                   <small>{s.local ? 'Local access' : 'Cloud access'}</small>
@@ -70,7 +70,10 @@ export function Sessions({ data, user, ask }: PageProps) {
           <h2>Registered devices</h2>
           <DataTable
             columns={['Branch & device', 'Registration', 'Last seen']}
-            rows={data.devices.map((d) => ({ id: d.id, cells: [d.name, d.status, date(d.seen)] }))}
+            rows={data.devices.map((d) => ({
+              id: d.id,
+              cells: [d.name, d.status, date(d.seen, data.display)],
+            }))}
             empty="No registered devices."
           />
         </>
@@ -80,6 +83,15 @@ export function Sessions({ data, user, ask }: PageProps) {
 }
 const verbs: Record<string, string> = {
   'directory.access': 'Changed access',
+  'settings.profile': 'Updated company profile',
+  'settings.logo': 'Changed company logo',
+  'settings.branch': 'Saved branch',
+  'settings.progress': 'Reviewed company setup',
+  'settings.preferences': 'Changed business preferences',
+  'settings.status.RESTORE': 'Restored branch',
+  'settings.status.ARCHIVED': 'Archived branch',
+  'settings.status.INACTIVE': 'Disabled branch',
+  'settings.status.ACTIVE': 'Activated branch',
   'directory.create': 'Created employee',
   'directory.edit': 'Edited account',
   'directory.TEMPORARY': 'Reset password',
@@ -111,7 +123,7 @@ export function Activity({ data }: PageProps) {
     [event, inspect] = useState<(typeof data.events)[number]>()
   const label = (k: string) => verbs[k] ?? 'Account activity'
   const list = data.events.filter((e) => {
-    const day = new Date(e.time).toLocaleDateString('sv-SE')
+    const day = new Date(e.time).toLocaleDateString('sv-SE', { timeZone: data.display?.zone })
     return (
       (!person || [e.target, e.actor].includes(person)) &&
       (!action || label(e.event) === action) &&
@@ -163,7 +175,7 @@ export function Activity({ data }: PageProps) {
         rows={list.map((e) => ({
           id: e.id,
           cells: [
-            date(e.time),
+            date(e.time, data.display),
             e.actor,
             label(e.event),
             e.target || '—',
@@ -177,7 +189,7 @@ export function Activity({ data }: PageProps) {
       {event && (
         <Dialog title={label(event.event)} close={() => inspect(undefined)}>
           <p>
-            {event.actor} · {date(event.time)}
+            {event.actor} · {date(event.time, data.display)}
           </p>
           <p>Employee · {event.target || 'Not recorded'}</p>
           <p>Branch · {event.branch || 'Not recorded'}</p>

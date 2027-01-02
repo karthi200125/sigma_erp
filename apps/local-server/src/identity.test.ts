@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { it, expect } from 'vitest'
 import * as s from '@saree/db-sqlite'
-import { companyPermissions, companyRoles } from '@saree/permissions'
+import { localKeys } from './seed'
+import { companyRoles } from '@saree/permissions'
 import { openStorage } from './storage'
 import { seed } from './seed'
 
@@ -30,7 +31,7 @@ it('migrates twice and enforces scoped memberships and grants', () => {
       seed(db, id)
     }
     expect(db.select().from(s.roles).all()).toHaveLength(companyRoles.length * 2)
-    expect(db.select().from(s.rolePermissions).all()).toHaveLength(companyPermissions.length * 2)
+    expect(db.select().from(s.rolePermissions).all()).toHaveLength(localKeys.length * 2)
     const branch = {
       companyId,
       code: 'HQ',

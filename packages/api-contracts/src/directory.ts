@@ -1,3 +1,5 @@
+import { configuration, settingsRequest, displayOptions } from './settings'
+export * from './settings'
 import { z } from 'zod'
 import { companyPermissions, usernameSchema } from '@saree/validation'
 export {
@@ -36,6 +38,7 @@ export const directoryChange = z.discriminatedUnion('kind', [
 export type DirectoryChange = z.infer<typeof directoryChange>
 export const management = z.strictObject({
   action: z.literal('manage'),
+  settings: settingsRequest.optional(),
   details: z.boolean().optional(),
   change: z
     .strictObject({
@@ -50,6 +53,7 @@ const label = { id, name: z.string() }
 export const directory = z.strictObject({
   version: z.string(),
   recent: z.boolean(),
+  display: displayOptions.optional(),
   members: z.array(
     z.strictObject({
       ...label,
@@ -112,6 +116,7 @@ export const managementResult = z.strictObject({
       'migration',
     ])
     .optional(),
+  configuration: configuration.optional(),
   data: directory.optional(),
   password: z.string().optional(),
   target: id.optional(),

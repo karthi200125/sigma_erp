@@ -96,7 +96,7 @@ test('offline shell fits desktop sizes and filters navigation on account change'
     await page.keyboard.press('End')
     await expect.poll(() => content.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
     await modules.getByText('Settings').click()
-    await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'My Profile', exact: true })).toBeVisible()
     await page.keyboard.press('Control+k')
     await page.keyboard.type('weaver ledger')
     await page.keyboard.press('Enter')

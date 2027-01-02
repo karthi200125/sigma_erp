@@ -1,0 +1,140 @@
+.erp .company-editor {
+  max-width: 64rem;
+  margin: 0 auto;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  padding-block: var(--small);
+}
+.erp .company-editor fieldset {
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.erp .company-editor h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-block: var(--small);
+}
+.erp .company-editor h3 {
+  font-size: var(--table);
+  font-weight: 600;
+  margin: 0 0 var(--small);
+}
+.erp .company-editor p {
+  margin: var(--small) 0;
+  color: var(--secondary);
+}
+.erp .company-editor section,
+.erp .company-line {
+  border: var(--rule);
+  padding: var(--space);
+  border-radius: var(--cardRadius);
+  margin-bottom: var(--space);
+}
+.erp .company-line,
+.erp .company-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--small);
+  flex-wrap: wrap;
+}
+.erp .company-line > :first-child,
+.erp .company-actions > span {
+  margin-right: auto;
+}
+.erp .company-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: var(--space);
+}
+.erp .company-editor .field {
+  display: block;
+  width: 100%;
+  margin-top: var(--unit);
+}
+.erp .company-editor label {
+  font-size: var(--table);
+}
+.erp .company-editor input:is([type='checkbox'], [type='radio']) {
+  accent-color: var(--accent);
+  vertical-align: middle;
+}
+.erp .company-editor button[aria-pressed='true'] {
+  background: var(--accent);
+  color: white;
+}
+.erp .company-actions {
+  position: sticky;
+  bottom: 0;
+  justify-content: flex-end;
+  border-top: var(--rule);
+  background: white;
+  margin-top: var(--space);
+  padding-block: var(--space);
+}
+.erp .company-editor [role='alert'] {
+  color: var(--danger);
+}
+.erp .company-editor summary {
+  cursor: pointer;
+  margin-block: var(--space);
+}
+.erp .company-editor dialog {
+  max-width: min(26rem, 92%);
+  padding: var(--space);
+  border: var(--rule);
+  border-radius: var(--cardRadius);
+}
+.erp .company-editor dialog::backdrop {
+  background: #10182060;
+}
+.erp .company-editor label.control {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+}
+.erp .company-editor label.control:focus-within {
+  outline: 2px solid var(--accent);
+}
+.erp .company-editor input[type='file'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.erp .company-editor canvas {
+  vertical-align: middle;
+  margin-right: var(--space);
+}
+
+.erp .company-editor {
+  --accent: var(--success);
+}
+.erp .company-editor .control {
+  display: inline-flex;
+}
+.erp .company-editor button[aria-pressed] {
+  margin-right: var(--small);
+  margin-block: var(--unit);
+}
+.erp .company-editor .company-logo > :first-child {
+  margin-right: 0;
+}
+.erp .company-editor .company-logo > div:last-child {
+  order: -1;
+  margin-right: auto;
+}
+.erp .company-editor .company-actions {
+  bottom: calc(-1 * var(--page));
+  padding-bottom: var(--page);
+}
+.erp .company-editor :is(input, button) {
+  scroll-margin-bottom: calc(3 * var(--input));
+}
+.erp .company-editor .control.primary:disabled {
+  color: var(--secondary);
+  background: var(--background);
+  opacity: 1;
+}

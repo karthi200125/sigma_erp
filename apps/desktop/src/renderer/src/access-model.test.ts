@@ -38,7 +38,12 @@ const data: Directory = {
 it('clears inherited actions with View and restores inheritance without sticky grants', () => {
   const initial = draft(member),
     { base } = access(data, member, initial)
-  const cleared = override(initial, base, rightsFor(pages[0]!), false)
+  const cleared = override(
+    initial,
+    base,
+    rightsFor(pages.find((p) => p.view === 'branches.read')!),
+    false,
+  )
   expect(access(data, member, cleared).enabled).toEqual([])
   expect(differences(data, member, cleared)).toHaveLength(2)
   const view = override(cleared, base, ['branches.read'], true)

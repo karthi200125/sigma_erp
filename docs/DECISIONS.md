@@ -144,3 +144,7 @@ Implement the approved screenshot before Phase 2.6.3. Use its twelve modules, co
 ## Phase 2.6.3 - Company administration
 
 Use the [approved company access model](USER_MANAGEMENT.md). New staff and administrators start in the current branch with no additional grants. Reserve administrator appointments, inventory and activity history for owners. Limit delegates to staff within their branch and grant scope. Require a reason and a session-bound online password check within five minutes. Use one live job template with individual overrides and deny precedence. Retain existing bounded offline expiry.
+
+## Phase 2.7 - Company settings
+
+Owners approved optional setup for existing companies, guided setup for new companies, shared checkpoints and resumable deferral. Reserve name, company code, branch identity and existing deployment modes for platform management. Owners control masked registration identifiers and branch lifecycle with head office and current branch protection. Only explicitly delegated administrators may view or edit assigned branches or non-sensitive company fields. Preserve existing staff grants without granting company administration. Use the approved separate protected key for small normalized logos and PAN. See [scope and limits](COMPANY_SETTINGS.md).

@@ -124,6 +124,7 @@ export async function cloud(profile, credentials, log) {
   origin = 'http://localhost:' + config.port
   env = {
     ADMIN_ORIGIN: origin,
+    COMPANY_FILE_KEY: profile.companyKey,
     ADMIN_MFA_KEY: config.mfa,
     ADMIN_ENROLLMENT_KEY: config.enrollment,
     SERVER_ENROLLMENT_ENABLED: 'true',
