@@ -1,0 +1,375 @@
+/* Access & Permissions uses the existing shell and its density scale. */
+.erp main:has(.access-page) {
+  position: relative;
+}
+.erp main:has(.access-page) .crumb,
+.erp main:has(.access-page) .page-heading > button:last-child {
+  display: none;
+}
+.erp main:has(.access-page) .page-heading {
+  height: calc(var(--header) - var(--small));
+  justify-content: flex-start;
+}
+.erp .access-heading h1 {
+  font-size: calc(var(--section) + 1px);
+}
+.erp .access-heading small {
+  display: block;
+  color: var(--secondary);
+  font-size: var(--caption);
+}
+.erp .directory.access-page {
+  --edge: 1px solid var(--accessLine);
+  --soft: color-mix(in srgb, var(--accessCanvas) 44%, white);
+  --short: calc(var(--input) - 6px);
+  --dot: 19px;
+  font-size: var(--table);
+  background: var(--accessCanvas);
+  padding: var(--small);
+}
+.erp .directory.access-page .tools.online {
+  position: absolute;
+  inset: 0 var(--space) auto auto;
+  height: calc(var(--header) - var(--small));
+  margin: 0;
+  padding: 0;
+  width: auto;
+  max-width: 49%;
+  border: 0;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+.erp .access-page .online > svg {
+  display: none;
+}
+.erp .access-page .online > span:first-of-type {
+  max-width: 100%;
+  background: var(--background);
+  padding: var(--half) var(--small);
+  border-radius: var(--cardRadius);
+}
+.erp .access-page .online .control {
+  font-size: 0;
+  gap: 0;
+  border: none;
+  padding: var(--unit);
+}
+.erp .access-page .access-layout {
+  gap: var(--small);
+  border: none;
+}
+.erp .access-page .people,
+.erp .access-page .editor {
+  border: var(--edge);
+  border-radius: var(--cardRadius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.erp .access-page .people {
+  padding: var(--small);
+}
+.erp .access-page .people h2 {
+  font-size: var(--caption);
+  color: var(--accessBlue);
+  background: var(--accessBlueSoft);
+  margin: calc(-1 * var(--small)) calc(-1 * var(--small)) 0;
+  padding: var(--small);
+}
+.erp .access-page .find svg {
+  display: none;
+}
+.erp .access-page .find input {
+  padding-inline: var(--small);
+  height: var(--short);
+  border: var(--rule);
+}
+.erp .access-page .person {
+  padding: var(--unit) var(--small);
+  min-height: var(--line);
+  line-height: 1.25;
+}
+.erp .access-page .avatar {
+  background: var(--accessGreenSoft);
+  width: calc(var(--input) - var(--small));
+}
+.erp .access-page .summary {
+  display: grid;
+  grid-template-columns: 1fr 1.04fr;
+  gap: var(--small);
+  padding: var(--small);
+  overflow: auto;
+}
+.erp .access-page .summary > div {
+  min-width: 0;
+  max-width: none;
+  padding: calc(var(--small) - var(--half)) var(--space);
+  border-radius: var(--cardRadius);
+  border: var(--edge);
+  background: color-mix(in srgb, var(--accessBlueSoft) 40%, white);
+}
+.erp .access-page .employee-card {
+  display: flex;
+  align-items: center;
+  gap: var(--small);
+  align-self: stretch;
+}
+.erp .access-page .employee-card .avatar {
+  width: var(--input);
+}
+.erp .access-page .employee-card .grow > small {
+  display: inline;
+}
+.erp .access-page .chips span:last-child {
+  color: var(--secondary);
+  background: none;
+}
+.erp .access-page .summary > div:nth-child(2) {
+  max-width: none;
+  background: color-mix(in srgb, var(--accessPurpleSoft) 32%, white);
+  border-color: color-mix(in srgb, var(--accessPurple) 23%, white);
+}
+.erp .access-page .segments {
+  background: var(--accessPurpleSoft);
+  margin-top: var(--unit);
+}
+.erp .access-page .segments button {
+  min-height: calc(var(--short) - var(--small));
+  padding-inline: calc(var(--small) - var(--half));
+  font-weight: 400;
+}
+.erp .access-page .segments button[aria-pressed='true'] {
+  background: var(--accessPurple);
+  color: white;
+  font-weight: 600;
+}
+.erp .access-page .tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: calc(var(--small) - var(--half));
+  padding: 0 var(--small);
+  border: none;
+}
+.erp .access-page .tabs button {
+  --tone: var(--success);
+  --pale: var(--accessGreenSoft);
+  color: var(--tone);
+  background: var(--pale);
+  justify-content: center;
+  gap: var(--unit);
+  font-weight: 500;
+  padding: var(--unit);
+  border: var(--edge);
+  border-radius: var(--radius);
+  min-height: calc(var(--input) - var(--half));
+  white-space: normal;
+}
+.erp .access-page .tabs button:nth-child(2),
+.erp .access-page .blue {
+  --tone: var(--accessBlue);
+  --pale: var(--accessBlueSoft);
+}
+.erp .access-page .tabs button:nth-child(3),
+.erp .access-page .purple {
+  --tone: var(--accessPurple);
+  --pale: var(--accessPurpleSoft);
+}
+.erp .access-page .tabs button:nth-child(4),
+.erp .access-page .amber {
+  --tone: var(--accessAmber);
+  --pale: var(--accessAmberSoft);
+}
+.erp .access-page .tabs button[aria-pressed='true'] {
+  color: white;
+  background: var(--tone);
+  border-color: var(--tone);
+  font-weight: 600;
+}
+.erp .access-page .tabs button:hover {
+  border-color: var(--tone);
+}
+.erp .access-page .editor-body {
+  padding: 0 var(--small) var(--small);
+  scrollbar-gutter: stable;
+}
+.erp .access-page .editor-body[data-tab='2'],
+.erp .access-page .editor-body[data-tab='3'] {
+  padding-top: var(--page);
+}
+.erp .access-page .option {
+  min-height: var(--line);
+  gap: var(--space);
+  padding: var(--small) var(--space);
+  border-radius: var(--cardRadius);
+}
+.erp .access-page .unavailable,
+.erp .access-page .platform {
+  min-height: calc(var(--line) + var(--space));
+}
+.erp .access-page .platform > svg:last-child {
+  color: var(--success);
+}
+.erp .access-page .unavailable input {
+  width: var(--icon);
+  height: var(--icon);
+  margin: 0;
+}
+.erp .access-page .option .dot {
+  --dot: 16px;
+}
+.erp .access-page .dot {
+  border-radius: 2px;
+}
+.erp .access-page .dot svg {
+  stroke-width: 3.5;
+}
+.erp .access-page .permissions .tools {
+  padding: var(--small) 0;
+}
+.erp .access-page .permissions .find {
+  width: 190px;
+}
+.erp .access-page .access-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--unit);
+}
+.erp .access-page .control {
+  height: var(--short);
+}
+.erp .access-page .matrix {
+  border: var(--edge);
+  border-radius: var(--cardRadius);
+  overflow: hidden;
+}
+.erp .access-page .matrix table {
+  table-layout: fixed;
+  width: 100%;
+}
+.erp .access-page .matrix .module td {
+  background: var(--accessCanvas);
+  border-left: var(--unit) solid var(--secondary);
+  padding-left: var(--small);
+}
+.erp .access-page .module .line {
+  flex-wrap: wrap;
+  text-align: left;
+}
+.erp .access-page .availability {
+  background: white;
+  padding: var(--half) var(--small);
+  border-radius: var(--cardRadius);
+}
+.erp .access-page .module .access-bulk button {
+  font-size: var(--caption);
+  height: auto;
+  min-height: calc(var(--short) - var(--small));
+  padding-inline: var(--small);
+}
+.erp .access-page .matrix td,
+.erp .access-page .matrix th {
+  height: var(--input);
+  padding: var(--half);
+  border: var(--rule);
+}
+.erp .access-page .matrix th {
+  background: var(--soft);
+  height: calc(var(--short) - var(--unit));
+  font-weight: 500;
+}
+.erp .access-page .matrix td:first-child,
+.erp .access-page .matrix th:first-child {
+  padding-left: var(--small);
+}
+.erp .access-page .matrix td:has([aria-checked='true']) {
+  background: var(--accessGreenSoft);
+}
+.erp .access-page .matrix .circle {
+  min-height: var(--short);
+}
+.erp .access-page .matrix .circle:hover {
+  background: var(--primarySoft);
+}
+.erp .access-page .permissions p {
+  font-size: var(--caption);
+}
+.erp .access-page .save-bar {
+  padding: var(--small) var(--page);
+  background: var(--soft);
+}
+.erp .access-page .save-bar .primary:disabled {
+  background: #999;
+  color: white;
+}
+.erp .access-page .preview {
+  display: flex;
+  align-items: center;
+  gap: var(--small);
+  border: 1px solid color-mix(in srgb, var(--tone) 28%, white);
+  border-left: var(--unit) solid var(--tone);
+  border-radius: var(--radius);
+  background: var(--pale);
+  color: var(--tone);
+  padding: var(--small) var(--page);
+  margin-top: var(--small);
+}
+@container (max-width:920px) {
+  .erp .access-page .summary > div {
+    padding: var(--unit) var(--small);
+  }
+  .erp .access-page .employee-card {
+    flex-wrap: wrap;
+  }
+  .erp .access-page .summary .employee-card .grow {
+    flex: 1 1 8rem;
+  }
+  .erp .access-page .tabs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .erp .access-page .people {
+    flex-basis: 11.5rem;
+  }
+  .erp .access-page .legend {
+    display: none;
+  }
+}
+@container (max-width:650px) {
+  .erp .access-page .people h2,
+  .erp .access-page .employee-card .avatar,
+  .erp .access-page .online span:first-of-type {
+    display: none;
+  }
+  .erp .access-page .summary {
+    grid-template-columns: 1fr;
+  }
+  .erp .access-page .people {
+    flex-basis: auto;
+  }
+  .erp .access-page .access-layout {
+    flex-direction: column;
+  }
+  .erp .access-page .people-list {
+    display: flex;
+  }
+  .erp .access-page .person {
+    flex: none;
+    width: 11rem;
+  }
+  .erp .access-page .people {
+    flex-direction: row;
+    align-items: center;
+  }
+  .erp .access-page .people .find {
+    width: 35%;
+  }
+}
+@media (max-height: 620px) {
+  .erp .access-page .summary {
+    max-height: 26%;
+  }
+  .erp .access-page .tabs button {
+    min-height: var(--short);
+  }
+  .erp .access-page .availability {
+    display: none;
+  }
+}

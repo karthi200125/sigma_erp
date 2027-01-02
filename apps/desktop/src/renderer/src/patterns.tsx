@@ -35,6 +35,7 @@ export function Dialog({
 }
 export function Page({
   title,
+  subtitle,
   moduleName,
   collapsed,
   toggle,
@@ -44,6 +45,7 @@ export function Page({
   children,
 }: {
   title: string
+  subtitle?: string | undefined
   moduleName: string
   collapsed: boolean
   toggle: () => void
@@ -63,7 +65,14 @@ export function Page({
         >
           <PanelLeft />
         </Button>
-        <h1>{title}</h1>
+        {subtitle ? (
+          <div className="access-heading">
+            <h1>{title}</h1>
+            <small>{subtitle}</small>
+          </div>
+        ) : (
+          <h1>{title}</h1>
+        )}
         <Button aria-label="Alerts" onClick={alerts}>
           <Bell />
         </Button>

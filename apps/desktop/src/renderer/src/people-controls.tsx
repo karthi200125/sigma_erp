@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronRight, LockKeyhole, Search } from 'lucide-react'
+import { Save, Check, ChevronDown, ChevronRight, LockKeyhole, Search } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { administrative, companyPermissions } from '@saree/api-contracts/devices'
 import { Button, Field } from './patterns'
@@ -104,7 +104,7 @@ export function SaveBar({
         className="primary"
         onClick={save}
       >
-        Save Changes
+        {!submit && <Save />}Save Changes
       </Button>
     </div>
   )
@@ -127,7 +127,7 @@ export function Matrix({
   enabled: Right[]
   lock: (k: Right) => string
   update: (keys: Right[], on: boolean) => void
-  reset?: () => void
+  reset?: (keys: Right[]) => void
 }) {
   const container = useRef<HTMLDivElement>(null)
   const [compact, fit] = useState(false)
@@ -140,13 +140,27 @@ export function Matrix({
   const [q, search] = useState(''),
     [closed, collapse] = useState<string[]>([]),
     [hint, explain] = useState('')
+  const heading = (
+    <tr>
+      <th>Page</th>
+      {columns.map((c) => (
+        <th
+          key={c}
+          className={['Cancel', 'Approve', 'Print', 'Download'].includes(c) ? 'future' : ''}
+        >
+          {c}
+        </th>
+      ))}
+      <th>{reset ? 'Whole page' : 'All actions'}</th>
+    </tr>
+  )
   const visible = pages.filter((p) =>
     [p.title, p.module, ...rightsFor(p).map((k) => names[k])]
       .join(' ')
       .toLowerCase()
       .includes(q.trim().toLowerCase()),
   )
-  function bulk(keys: Right[], label: string) {
+  function bulk(keys: Right[], label: string, scope: 'all' | 'group' | 'row' = 'row') {
     const usable = keys.filter((k) => !lock(k))
     function apply(on: boolean) {
       if (
@@ -160,6 +174,34 @@ export function Matrix({
       )
         return
       update(usable, on)
+    }
+    if (reset) {
+      if (scope === 'row') {
+        const all = usable.length > 0 && usable.every((k) => enabled.includes(k))
+        return (
+          <Round
+            label={label + ' whole page'}
+            locked={usable.length ? undefined : 'Restricted'}
+            on={all}
+            click={() => apply(!all)}
+          />
+        )
+      }
+      return (
+        <div className="access-bulk">
+          <Button disabled={!usable.length} onClick={() => apply(true)}>
+            {scope === 'all' ? 'Select all' : 'Tick all'}
+          </Button>
+          <Button disabled={!usable.length} onClick={() => apply(false)}>
+            {scope === 'all' ? 'Clear all' : 'Untick all'}
+          </Button>
+          {scope === 'group' && (
+            <Button disabled={!usable.length} onClick={() => reset(usable)}>
+              Reset to template
+            </Button>
+          )}
+        </div>
+      )
     }
     return (
       <div className="pair">
@@ -180,31 +222,31 @@ export function Matrix({
     <div className="permissions">
       <div className="tools">
         <Find label="Search pages" value={q} change={search} />
-        {reset && <Button onClick={reset}>Reset to template</Button>}
+        {reset && bulk(visible.flatMap(rightsFor), 'all visible pages', 'all')}
         <span className="grow" />
-        <small className="legend">
-          <span className="dot checked">
-            <Check />
-          </span>
-          Can use <span className="dot" /> Cannot use
-        </small>
+        {reset ? (
+          <small className="legend">Ticked = the employee can do it</small>
+        ) : (
+          <small className="legend">
+            <span className="dot checked">
+              <Check />
+            </span>
+            Can use <span className="dot" /> Cannot use
+          </small>
+        )}
       </div>
       <div className="matrix" ref={container}>
         <table>
-          <thead>
-            <tr>
-              <th>Page</th>
+          {reset && (
+            <colgroup>
+              <col style={{ width: compact ? '24%' : '19%' }} />
               {columns.map((c) => (
-                <th
-                  key={c}
-                  className={['Cancel', 'Approve', 'Print', 'Download'].includes(c) ? 'future' : ''}
-                >
-                  {c}
-                </th>
+                <col key={c} style={{ width: (compact ? 59 : 70) / columns.length + '%' }} />
               ))}
-              <th>All actions</th>
-            </tr>
-          </thead>
+              <col style={{ width: compact ? '17%' : '11%' }} />
+            </colgroup>
+          )}
+          {!reset && <thead>{heading}</thead>}
           {[...new Set(visible.map((p) => p.module))].map((mod) => {
             const group = visible.filter((p) => p.module === mod),
               open = !closed.includes(mod)
@@ -221,14 +263,16 @@ export function Matrix({
                         {open ? <ChevronDown /> : <ChevronRight />}
                         {mod}
                       </button>
+                      {reset && <small className="availability">Available now</small>}
                       <small className="grow">
                         {group.filter((p) => enabled.includes(p.view)).length} of {group.length}{' '}
-                        visible pages enabled
+                        allowed
                       </small>
-                      {bulk(group.flatMap(rightsFor), mod + ' · visible pages')}
+                      {bulk(group.flatMap(rightsFor), mod + ' · visible pages', 'group')}
                     </div>
                   </td>
                 </tr>
+                {open && reset && <>{heading}</>}
                 {open &&
                   group.map((p) => {
                     const keys = rightsFor(p),
@@ -277,8 +321,25 @@ export function Matrix({
         </table>
         {!visible.length && <p>No matching pages. Try another search.</p>}
       </div>
+      {reset &&
+        [
+          ['Masters', 'blue'],
+          ['Warping', 'purple'],
+          ['Weaving', 'amber'],
+        ]
+          .filter(([title]) => title?.toLowerCase().includes(q.trim().toLowerCase()))
+          .map(([title, color]) => (
+            <div key={title} className={'preview ' + color}>
+              <ChevronRight />
+              <strong>{title}</strong>
+              <small className="availability">Coming soon · preview</small>
+            </div>
+          ))}
       <p role="status">
         {hint ||
+          (reset
+            ? 'Add, Edit and other actions need View. An unticked template permission stays blocked.'
+            : '') ||
           companyPermissions.map(lock).find(Boolean) ||
           'Turn on View to choose actions. All and None apply only to the row or group shown.'}
       </p>

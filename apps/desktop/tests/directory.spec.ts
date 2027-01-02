@@ -73,6 +73,28 @@ test('large and empty employee lists, keyboard editing and conflict recovery', a
       .getByText('Settings', { exact: true })
       .click()
     await page.getByRole('navigation', { name: 'Pages' }).getByText('Access & Permissions').click()
+    const whole = page.getByRole('checkbox', { name: 'Branches whole page' })
+    await whole.click()
+    await expect(page.getByRole('checkbox', { name: 'Add branches' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    await whole.click()
+    await expect(
+      page.getByRole('checkbox', { name: 'View branches', exact: true }),
+    ).toHaveAttribute('aria-checked', 'false')
+    for (const tab of [
+      'Allowed Branches',
+      'Allowed Devices',
+      'Other Restrictions',
+      'Page & Action Access',
+    ]) {
+      await page.getByRole('button', { name: tab, exact: true }).click()
+      if (tab === 'Allowed Devices')
+        await expect(page.getByRole('checkbox', { name: /Tablets/ })).toBeDisabled()
+      if (tab === 'Other Restrictions')
+        await expect(page.getByRole('checkbox', { name: /Working hours/ })).toBeDisabled()
+    }
     const find = page.getByPlaceholder('Search employee')
     await find.fill('none found')
     await expect(page.getByText('No matching employees.')).toBeVisible()

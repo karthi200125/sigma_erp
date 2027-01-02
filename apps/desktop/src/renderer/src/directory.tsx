@@ -163,7 +163,7 @@ export function DirectoryPage({
           ?.name
       : undefined
   return (
-    <div className="directory">
+    <div className={page === 'Access & Permissions' ? 'directory access-page' : 'directory'}>
       <div className="tools online">
         <ShieldCheck />
         <span>

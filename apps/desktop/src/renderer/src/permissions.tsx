@@ -1,3 +1,14 @@
+import './access.css'
+import {
+  ShieldCheck,
+  Building2,
+  Monitor,
+  SlidersHorizontal,
+  Tablet,
+  Smartphone,
+  Clock,
+  type LucideIcon,
+} from 'lucide-react'
 import { useState } from 'react'
 import {
   administrative,
@@ -21,7 +32,32 @@ import {
 } from './access-model'
 import type { PageProps } from './directory'
 
-const tabs = ['Pages & Actions', 'Branches', 'Devices', 'Restrictions']
+const tabs: [string, LucideIcon][] = [
+  ['Page & Action Access', ShieldCheck],
+  ['Allowed Branches', Building2],
+  ['Allowed Devices', Monitor],
+  ['Other Restrictions', SlidersHorizontal],
+]
+function Unavailable({
+  icon: Icon,
+  label,
+  device = false,
+}: {
+  icon: LucideIcon
+  label: string
+  device?: boolean
+}) {
+  return (
+    <label className="option unavailable">
+      <Icon />
+      <span className="grow">
+        <strong>{label}</strong>
+        <small>{device ? 'Not available yet' : 'Coming soon. It has no effect today.'}</small>
+      </span>
+      <input type="checkbox" disabled />
+    </label>
+  )
+}
 export function Access(props: PageProps & { selected: string; pick: (id: string) => void }) {
   const { data, selected, pick, guard } = props
   const [q, search] = useState(''),
@@ -37,6 +73,7 @@ export function Access(props: PageProps & { selected: string; pick: (id: string)
   return (
     <div className="access-layout">
       <section className="people" aria-label="Employees">
+        <h2>Employees</h2>
         <Find label="Search employee" value={q} change={search} />
         <div className="people-list">
           {list.map((v) => (
@@ -111,19 +148,21 @@ function Editor({
   return (
     <section className="editor">
       <div className="summary">
-        <b className="avatar">{m.name[0]}</b>
-        <div className="grow">
-          <strong>{m.name}</strong>{' '}
-          <small>{m.username.includes('@') ? m.username : '@' + m.username}</small>
-          <div className="chips">
-            <span>{roles[m.role]}</span>
-            <span>{m.status === 'ACTIVE' ? 'Active' : m.status.toLowerCase()}</span>
-            <span>{m.role === 'COMPANY_OWNER' ? 'All branches' : assigned || 'No branch'}</span>
+        <div className="employee-card">
+          <b className="avatar">{m.name[0]}</b>
+          <div className="grow">
+            <strong>{m.name}</strong>{' '}
+            <small>{m.username.includes('@') ? m.username : '@' + m.username}</small>
+            <div className="chips">
+              <span>{roles[m.role]}</span>
+              <span>{m.status === 'ACTIVE' ? 'Active' : m.status.toLowerCase()}</span>
+              <span>{m.role === 'COMPANY_OWNER' ? 'All branches' : assigned || 'No branch'}</span>
+            </div>
           </div>
         </div>
         {!m.protected && (
           <div>
-            <small>Access template</small>
+            <small>Access template (saved settings for similar jobs)</small>
             <div className="segments">
               {[{ id: null, name: 'No template' }, ...jobs].map((t) => (
                 <button
@@ -143,32 +182,49 @@ function Editor({
       ) : (
         <>
           <div className="tabs">
-            {tabs.map((t, i) => (
+            {tabs.map(([t, Icon], i) => (
               <button aria-pressed={tab === i} key={t} onClick={() => open(i)}>
+                <Icon />
                 {t}
               </button>
             ))}
           </div>
-          <div className="editor-body">
+          <div className="editor-body" key={tab} data-tab={tab}>
             {tab === 0 && (
               <Matrix
                 enabled={enabled}
                 lock={lock}
                 update={(keys, on) => set(override(d, base, keys, on))}
-                reset={() => {
+                reset={(keys) => {
                   if (
                     (d.allowed.length || d.denied.length) &&
                     window.confirm(
-                      'Remove individual page changes and follow the selected template?',
+                      'Reset the visible permissions in this group to the selected template?',
                     )
                   )
-                    set({ ...d, allowed: [], denied: [] })
+                    set({
+                      ...d,
+                      allowed: d.allowed.filter((k) => !keys.includes(k)),
+                      denied: d.denied.filter((k) => !keys.includes(k)),
+                    })
                 }}
               />
             )}
             {tab === 1 && (
               <>
-                <p>Choose where {m.name} can work. Keep at least one branch.</p>
+                <p>
+                  {d.branches.length === 0 ? (
+                    'Choose at least one branch.'
+                  ) : (
+                    <>
+                      Can work in{' '}
+                      <strong>
+                        {d.branches.length === 1 ? 'one branch' : d.branches.length + ' branches'}
+                      </strong>
+                      {d.branches.length === 1 ? ' only.' : '.'}
+                    </>
+                  )}
+                </p>
                 {data.branches.map((b) => (
                   <Round
                     key={b.id}
@@ -179,13 +235,24 @@ function Editor({
                     {b.name}
                   </Round>
                 ))}
+                <small>Role permissions for a branch apply only at that branch.</small>
               </>
             )}
             {tab === 2 && (
               <>
+                <div className="option platform">
+                  <Monitor />
+                  <div className="grow">
+                    <strong>Windows computers</strong>
+                    <small>Use Sigma ERP on an approved office computer</small>
+                  </div>
+                  <ShieldCheck aria-label="Requires registration" />
+                </div>
+                <Unavailable icon={Tablet} label="Tablets" device />
+                <Unavailable icon={Smartphone} label="Mobile phones" device />
                 <p>
                   {owner
-                    ? 'Choose specific devices to limit sign-in. Leaving all unchecked allows any authorized computer in the chosen branches.'
+                    ? 'Choose specific computers below to limit sign-in. No selection allows all authorized computers in the chosen branches.'
                     : 'Only owners can change device access.'}
                 </p>
                 {data.devices.map((v) => {
@@ -214,18 +281,8 @@ function Editor({
             )}
             {tab === 3 && (
               <>
-                <p>Account restrictions apply automatically.</p>
-                <p>
-                  {m.pending
-                    ? 'Password change required at next online sign-in.'
-                    : 'No pending password change.'}
-                </p>
-                <p>
-                  {d.devices.length
-                    ? 'Limited to selected devices.'
-                    : 'All authorized devices at assigned branches.'}{' '}
-                  No other restrictions are available.
-                </p>
+                <Unavailable icon={Clock} label="Working hours only" />
+                <Unavailable icon={Clock} label="Office network only" />
               </>
             )}
           </div>

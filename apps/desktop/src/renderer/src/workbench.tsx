@@ -373,6 +373,11 @@ export function Workbench(props: Props) {
           collapsed={collapsed}
           toggle={() => collapse(!collapsed)}
           title={page.title}
+          subtitle={
+            page.title === 'Access & Permissions'
+              ? 'Choose what each employee can see and do'
+              : undefined
+          }
           moduleName={section.label}
           home={home}
           alerts={alerts}
